@@ -82,16 +82,20 @@ class BusinessFacts:
     language: str
     fields: tuple[tuple[str, Fact], ...]
     services: tuple[Fact, ...]
+    fictional: bool = False
 
     @classmethod
     def parse(cls, raw):
-        exact_keys(raw, ('version', 'language', 'facts'), ('services',))
-        if type(raw['version']) is not int or raw['version'] != 1 or raw['language'] not in ('he', 'en'):
+        exact_keys(raw, ('version', 'language', 'facts'), ('services', 'fictional'))
+        if type(raw['version']) is not int or raw['version'] not in (1, 2) or raw['language'] not in ('he', 'en'):
             raise ValueError('Unsupported facts version or language')
-        exact_keys(raw['facts'], REQUIRED, OPTIONAL)
+        required = REQUIRED if raw['version'] == 1 else ('name',)
+        if type(raw.get('fictional', False)) is not bool:
+            raise ValueError('Invalid fictional flag')
+        exact_keys(raw['facts'], required, tuple(set(REQUIRED + OPTIONAL) - set(required)))
         fields = tuple((k, Fact.parse(v, phone=k in {'phone', 'whatsapp'})) for k, v in sorted(raw['facts'].items()))
         for k, fact in fields:
-            if k in REQUIRED and not fact.usable:
+            if k in required and not fact.usable:
                 raise ValueError(f'Required business fact not approved: {k}')
         services = raw.get('services', [])
         if not isinstance(services, list) or len(services) > 12:
@@ -99,12 +103,13 @@ class BusinessFacts:
         service_facts = tuple(Fact.parse(item) for item in services)
         if len({x.value.casefold() for x in service_facts}) != len(service_facts):
             raise ValueError('Duplicate service facts')
-        return cls(raw['language'], fields, service_facts)
+        return cls(raw['language'], fields, service_facts, raw.get('fictional', False))
 
     def render_data(self):
         """The only business content allowed in the verified-layout renderer."""
-        return {'language': self.language, **{k: f.value for k, f in self.fields if f.usable},
-                'services': [f.value for f in self.services if f.usable]}
+        return {'language': self.language, 'category': '', **{k: f.value for k, f in self.fields if f.usable},
+                'services': [f.value for f in self.services if f.usable],
+                **({'fictional': True} if self.fictional else {})}
 
     def report(self):
         sourced = [k for k, f in self.fields if f.status == 'source_verified_for_demo']

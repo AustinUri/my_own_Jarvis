@@ -2,10 +2,11 @@
 from array import array
 from functools import lru_cache
 from math import ceil, cos, exp, pi, sin, sqrt, tau
+from random import Random
 import sys
 import wave
 
-from .stage import drop_times
+from .stage import drop_times, listening_reaction
 
 
 def action_cues(scene, edit, fps):
@@ -19,12 +20,16 @@ def action_cues(scene, edit, fps):
         events = [(.73*seconds, 'ground', .8)]
     elif action == 'discover':
         events = [(.39*seconds, 'glimmer', .68)]
+    elif action == 'listen':
+        events = [(listening_reaction(seconds), 'glimmer', .46)]
     elif action == 'cheer':
         events = [(.35*seconds, 'glimmer', .68)]
     elif action in ('follow', 'search'):
         events = [(.27*seconds, 'wings', .65)]
     else:
         events = []
+    if scene.get('cast_version', 0) >= 3 and scene.get('setting') == 'stream':
+        events.insert(0, (.08, 'water', .55))
     cues = []
     for time, sound, gain in events:
         frame = ceil(time*fps)
@@ -38,13 +43,21 @@ def action_cues(scene, edit, fps):
     return cues
 
 
-_DURATION = {'wood': .137, 'stone': .116, 'ground': .14, 'glimmer': .31, 'wings': .24}
+_DURATION = {'wood': .137, 'stone': .116, 'ground': .14, 'glimmer': .31, 'wings': .24, 'water': .91}
 
 
 @lru_cache(maxsize=32)
 def _sound(name, rate):
     length = _DURATION[name]
     out = array('h')
+    if name == 'water':
+        rng = Random(814)
+        grains = [(rng.randrange(160, 1220), rng.uniform(0, tau)) for _ in range(25)]
+        for i in range(round(length*rate)):
+            t = i/rate
+            texture = sum(sin(tau*f*t+phase) for f, phase in grains) / 7
+            out.append(round(4500*texture*sin(pi*t/length)**2))
+        return out
     for i in range(round(length*rate)):
         t = i/rate
         if name == 'wings':

@@ -9,12 +9,12 @@ from collections import Counter
 from typing import Any
 import re
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 PROPS = ("leaf", "snail", "apple", "kite", "bubble", "moon", "pebble", "cloud",
          "acorn", "balloon", "ripple", "rainbow")
 SETTINGS = ("garden", "woodland", "stream", "meadow", "orchard", "pond", "sunset",
-            "flower-field", "hill")
+            "flower-field", "hill", "stone-hollow")
 SHOTS = ("wide", "medium", "close", "tracking")
 ACTION_WORDS = {
     "enter": "enter enters entering come comes coming arrive arrives walk walks walking step steps",
@@ -26,6 +26,7 @@ ACTION_WORDS = {
     "carry": "carry carries carrying hold holds holding bring brings take takes",
     "drop": "drop drops dropping release releases",
     "watch": "watch watches watching look looks wait waits listen listens see sees",
+    "listen": "listen listens listening hear hears heard",
     "cheer": "cheer cheers hooray hurrah yay bravo hurray",
     "wave": "wave waves waving goodbye goodnight hello",
 }
@@ -40,11 +41,11 @@ _PERFORMED = {
     "enters":"enter", "walks":"enter", "searches":"search", "points":"point",
     "hops":"hop", "jumps":"hop", "follows":"follow", "discovers":"discover",
     "carries":"carry", "holds":"carry", "watches":"watch", "cheers":"cheer", "waves":"wave",
-    "drops":"drop", "releases":"drop",
+    "drops":"drop", "releases":"drop", "listens":"listen",
     **dict.fromkeys(("places", "puts", "throws", "juggles", "folds", "pushes",
                      "kicks", "catches", "opens", "digs", "paints", "flies"), "unstaged"),
 }
-_ALSO_PERFORMED = {"carry":{"enter"}, "follow":{"enter"}, "cheer":{"hop"}}
+_ALSO_PERFORMED = {"carry":{"enter"}, "follow":{"enter"}, "cheer":{"hop"}, "watch":{"listen"}}
 
 
 def _extra_performance(narration, action):

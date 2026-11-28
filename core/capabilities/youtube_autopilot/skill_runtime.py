@@ -15,7 +15,7 @@ from .manager import root_dir, setup, config, read, dump
 from .visual_contract import audit_storyboard, publication_gate
 
 SKILL_ID = "youtube-video-factory"
-SKILL_VERSION = "0.6.0"
+SKILL_VERSION = "0.7.0"
 _ALLOWED_BACKENDS = {"auto", "offline", "local-ai"}
 
 
@@ -31,7 +31,8 @@ def _existing_draft(root: Path, draft_id: str) -> tuple[dict[str, Any], Path]:
 def execute(action: str = "status", *, root: str | Path | None = None,
             backend: str = "auto", render: bool = False,
             draft_id: str | None = None, width: int = 720,
-            height: int = 1280, fps: int = 20) -> dict[str, Any]:
+            height: int = 1280, fps: int = 20, native: bool = False,
+            brief: str = "") -> dict[str, Any]:
     """Invoke from JARVIS router or CLI. No action in this module can publish.
 
     The module intentionally doesn't import Youtube API or publication queue.
@@ -57,11 +58,12 @@ def execute(action: str = "status", *, root: str | Path | None = None,
         if width < 240 or height < 420 or width % 2 or height % 2 or fps not in range(5, 31):
             raise ValueError("Unsupported render dimensions/FPS")
         from .creative_factory import create_story, render_draft
-        ep, path = create_story(home, backend=backend)
+        ep, path = create_story(home, backend=backend, native=native, brief=brief)
         contract = audit_storyboard(ep)
         result: dict[str, Any] = {"skill": SKILL_ID, "id": ep["id"],
                                  "title": ep["title"], "story": str(path),
                                  "backend": ep.get("creative", {}).get("backend"),
+                                 "writer": ep["creative"],
                                  "storyboard_audit": contract, "uploaded": False,
                                  "state": "draft_needs_visual_review"}
         if render:

@@ -2,11 +2,11 @@ const app = document.getElementById('app')
 const COLS = 12, ROW = 54, GAP = 12
 const WIDGETS = {
   orb:'JARVIS Core', conversation:'Conversation', briefing:'Daily Briefing', weather:'Weather', calendar:'Calendar', sports:'Champions League', learning:'F1 Learning', services:'Runtime Services', phone:'Phone Link', calls:'Call History',
-  activity:'Agent Activity', sources:'Sources', system:'System Monitor', context:'Context', camera:'Camera / Vision', agentmesh:'Agent Mesh', engineering:'Engineering Tutor', coding:'Coding JARVIS', settings:'Settings'
+  activity:'Agent Activity', skills:'Skills & Activity', sources:'Sources', system:'System Monitor', context:'Context', camera:'Camera / Vision', agentmesh:'Agent Mesh', engineering:'Engineering Tutor', coding:'Coding JARVIS', settings:'Settings'
 }
 const SIZE = {
   orb:{w:6,h:9,minW:4,minH:6}, conversation:{w:6,h:10,minW:4,minH:6}, briefing:{w:6,h:10,minW:4,minH:6}, weather:{w:3,h:5,minW:3,minH:4}, calendar:{w:4,h:7,minW:3,minH:5}, sports:{w:5,h:8,minW:3,minH:5}, learning:{w:4,h:6,minW:3,minH:4}, services:{w:3,h:5,minW:3,minH:4}, phone:{w:4,h:7,minW:3,minH:5}, calls:{w:5,h:9,minW:4,minH:6}, activity:{w:5,h:8,minW:4,minH:5},
-  sources:{w:5,h:9,minW:3,minH:5}, system:{w:3,h:5,minW:3,minH:4}, context:{w:4,h:5,minW:3,minH:4},
+  sources:{w:5,h:9,minW:3,minH:5}, skills:{w:5,h:9,minW:4,minH:5}, system:{w:3,h:5,minW:3,minH:4}, context:{w:4,h:5,minW:3,minH:4},
   camera:{w:4,h:7,minW:3,minH:5}, agentmesh:{w:4,h:8,minW:3,minH:5}, engineering:{w:5,h:8,minW:4,minH:6}, coding:{w:5,h:9,minW:4,minH:6}, settings:{w:5,h:8,minW:3,minH:5}
 }
 const DEFAULT = {
@@ -80,9 +80,10 @@ function handleMessage(m){const t=m.type,v=m.payload
   else if(t==='spoken'){state.runtime.spoken=v||''}
   else if(t==='log'){state.runtime.logs=[...state.runtime.logs,String(v)].slice(-300)}
   else if(t==='activity'){state.runtime.activity=[...(state.runtime.activity||[]),v].slice(-400);renderWidget('activity')}
+  else if(t==='skill_activity'){state.skillActivity={...state.skillActivity,...v};renderWidget('skills')}
   else if(t==='error'){state.runtime.error=String(v||'');renderWidget('context')}
   else if(t==='config'){state.config=v||{};renderTop();renderWidget('context');renderWidget('settings')}
-  else if(t==='ai_status'){state.aiStatus=String(v||'');renderWidget('context')}
+  else if(t==='ai_status'){state.aiStatus=String(v||'');renderTop();renderWidget('context')}
   else if(t==='daily_briefing'){state.dailyBriefing=v||{};renderWidget('briefing');renderWidget('sports')}
   else if(t==='weather'){state.weather=v||{};renderWidget('weather')}
   else if(t==='calendar_status'){state.calendarStatus=v||{};renderWidget('calendar')}
@@ -136,7 +137,7 @@ function renderAll(){
 }
 function renderTop(){const el=document.getElementById('top');if(!el)return
   const mesh=state.agentMesh||{},active=Array.isArray(mesh.active)?mesh.active.length:0,gov=String(state.metrics?.state||'normal').toUpperCase()
-  el.className='topbar';el.innerHTML=`<div class="brand"><span class="brand-dot"></span>JARVIS <small>v${esc(state.build||'30.0-cloud')} · HOLO CORE</small></div><div class="statusline"><span class="${state.connected?'link-ok':'link-bad'}">${state.connected?'CORE LINKED':'OFFLINE'}</span><span>${esc(state.runtime.assistantState)}</span><span>${esc(state.config.ai_model_name||'jarvis-qwen')}</span><span class="agent-mini">AGENTS ${active}/${mesh.registered||47}</span><span class="governor-mini gov-${String(state.metrics?.state||'normal')}">${esc(gov)}</span>${state.cameraHasFrame?'<span class="vision-top">VISION</span>':''}<span class="service-mini">WEB:${esc((state.serviceStatus?.searxng||'').toUpperCase()||'—')}</span></div><div class="top-actions"><select id="workspaceSelect">${Object.keys(state.layouts).map(w=>`<option ${w===state.workspace?'selected':''}>${w}</option>`).join('')}</select><button id="editToggle">${state.editing?'Lock layout':'Edit layout'}</button><button id="paletteBtn" title="Ctrl+K">⌘K</button></div>`
+  el.className='topbar';el.innerHTML=`<div class="brand"><span class="brand-dot"></span>JARVIS <small>v${esc(state.build||'30.0-cloud')} · HOLO CORE</small></div><div class="statusline"><span class="${state.connected?'link-ok':'link-bad'}">${state.connected?'CORE LINKED':'OFFLINE'}</span><span>${esc(state.runtime.assistantState)}</span><span title="${attr(state.aiStatus)}">${esc(state.config.ai_model_name||'jarvis-qwen')} · ${state.aiStatus.startsWith('AI server OK')?'API reachable':state.aiStatus.startsWith('Connecting')||state.aiStatus.startsWith('Checking')?'checking':'check connection'}</span><span class="agent-mini">AGENTS ${active}/${mesh.registered||47}</span><span class="governor-mini gov-${String(state.metrics?.state||'normal')}">${esc(gov)}</span>${state.cameraHasFrame?'<span class="vision-top">VISION</span>':''}<span class="service-mini">WEB:${esc((state.serviceStatus?.searxng||'').toUpperCase()||'—')}</span></div><div class="top-actions"><select id="workspaceSelect">${Object.keys(state.layouts).map(w=>`<option ${w===state.workspace?'selected':''}>${w}</option>`).join('')}</select><button id="editToggle">${state.editing?'Lock layout':'Edit layout'}</button><button id="paletteBtn" title="Ctrl+K">⌘K</button></div>`
   qs('#workspaceSelect',el).onchange=e=>applyWorkspace(e.target.value)
   qs('#editToggle',el).onclick=()=>{state.editing=!state.editing;renderTop();renderWorkspace()}
   qs('#paletteBtn',el).onclick=showPalette
@@ -200,6 +201,7 @@ function renderWidgetInto(el,id){const body=qs('.widget-body',el);if(!body)retur
   else if(id==='phone')renderPhone(body)
   else if(id==='calls')renderCalls(body)
   else if(id==='activity')renderActivity(body)
+  else if(id==='skills')renderSkills(body)
   else if(id==='sources')renderSources(body)
   else if(id==='system')renderSystem(body)
   else if(id==='context')renderContext(body)
@@ -251,6 +253,39 @@ function startNeutrinoCore(canvas){
     raf=requestAnimationFrame(frame)
   }
   resize();raf=requestAnimationFrame(frame)
+}
+
+function renderSkills(body){
+  const data=state.skillActivity||{}, query=qs('[data-skill-filter]',body)?.value||''
+  const runs=Array.isArray(data.runs)?data.runs:[]
+  const openIds=new Set([...body.querySelectorAll('details[open]')].map(el=>el.dataset.run))
+  body.innerHTML=`<div class="skills-panel">
+    <p class="skills-count">${Number(data.harvested||0)} harvested instructions · ${(data.workflows||[]).length} runnable workflows</p>
+    <label class="skill-search">Find instructions <input data-skill-filter value="${attr(query)}" type="search" placeholder="Name or task"></label>
+    <ul data-skill-results></ul>
+    <div class="skill-runs">${runs.length?runs.map(run=>`<details data-run="${attr(run.id)}" ${run.status==='running'||openIds.has(run.id)?'open':''}>
+      <summary><span>${esc(run.workflow)}</span><span class="skill-status" data-status="${attr(run.status)}">${esc(run.status)}</span></summary>
+      ${run.steps.map(step=>{
+        const usage=Array.isArray(step.usage)?step.usage.reduce((total,tokens)=>[
+          total[0]+Number(tokens.input_tokens||0),total[1]+Number(tokens.total_output_tokens||0)],[0,0]):null
+        return `<p><b>${esc(step.name)}</b> · ${esc(step.status)} ${step.duration_ms!=null?`· ${Number(step.duration_ms)/1000}s`:''}<br>
+          ${step.skills.map(skill=>esc(skill.id)).join(' · ')}${usage?`<br>${usage[0]} input / ${usage[1]} output tokens`:''}
+          ${step.error?`<br>${esc(step.error)}`:''}${step.notice?`<br>${esc(step.notice)}`:''}${step.output?`<br><code>${esc(step.output)}</code>`:''}</p>`
+      }).join('')}
+      <div class="skill-links">${(run.links||[]).map(kind=>kind==='folder'
+        ? `<button data-skill-folder="${attr(run.id)}">Output folder</button>`
+        : `<a data-skill-artifact="${attr(run.id)}" data-kind="${attr(kind)}" target="_blank" rel="noopener" href="/skill-artifacts/${encodeURIComponent(run.id)}/${kind}/${kind==='site'?'index.html':''}">${esc(({site:'Website',output:'Deliverable',image:'Image',provenance:'Image provenance',mobile:'Mobile preview',desktop:'Desktop preview',zip:'ZIP',trace:'Trace'})[kind])}</a>`).join('')}
+        ${run.retryable?`<button data-skill-retry="${attr(run.id)}">Retry failed stage</button>`:''}</div></details>`).join(''):'<p>No workflow runs yet.</p>'}</div>
+    </div>`
+  const search=qs('[data-skill-filter]',body), results=qs('[data-skill-results]',body)
+  const filter=()=>{const term=search.value.toLowerCase().trim(); results.innerHTML=term?(data.catalog||[]).filter(skill=>[skill.id,...skill.tasks].some(value=>value.includes(term))).slice(0,24).map(skill=>`<li>${esc(skill.id)} · ${skill.tasks.map(esc).join(', ')} · ${esc(skill.mode)}</li>`).join('')||'<li>No matching instructions.</li>':''}
+  search.oninput=filter
+  filter()
+  body.querySelectorAll('[data-skill-folder]').forEach(button=>button.onclick=()=>send('skill_open_folder',{run:button.dataset.skillFolder}))
+  if(window.jarvisDesktopChat)body.querySelectorAll('[data-skill-artifact]').forEach(link=>link.onclick=event=>{
+    event.preventDefault();send('skill_open_artifact',{run:link.dataset.skillArtifact,kind:link.dataset.kind})
+  })
+  body.querySelectorAll('[data-skill-retry]').forEach(button=>button.onclick=()=>{button.disabled=true;send('submit_text',{text:'Retry workflow '+button.dataset.skillRetry})})
 }
 
 function renderActivity(body){

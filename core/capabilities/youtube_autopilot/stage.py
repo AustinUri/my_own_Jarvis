@@ -99,6 +99,10 @@ def drop_times(seconds):
     return release, release + fall, release + 1.65*fall
 
 
+def listening_reaction(seconds):
+    return .63 * seconds
+
+
 def sample_pose(scene, progress, seconds, width=360, height=640):
     """Sample choreography relative to the line of narration, independent of frame rate."""
     p = max(0., min(1., progress))
@@ -150,6 +154,12 @@ def sample_pose(scene, progress, seconds, width=360, height=640):
         lean = gaze*.09
         gesture = sin(pi*min(1., p/.94))**.45
         expression = 'puzzled' if p < .73 else 'curious'
+    elif action == 'listen':
+        gesture = _ease(p, .05, .30) * (1 - _ease(p, .74, 1.))
+        lean = -.075*gesture + .11*_ease(p, .62, .74)
+        crouch = 6*gesture
+        expression = ('intent' if t < listening_reaction(seconds) else
+                      'amazed' if p < .82 else 'joyful')
     elif action == 'hop':
         flight = _ease(p, .27, .73)
         x += 24*size*flight
@@ -192,6 +202,8 @@ def sample_pose(scene, progress, seconds, width=360, height=640):
     hand_x, hand_y = 32 + stride*13, -51 + crouch
     if action == 'search':
         hand_x, hand_y = _mix(32, 27, gesture), _mix(-51, -126, gesture)
+    elif action == 'listen':
+        hand_x, hand_y = _mix(32, 42, gesture), _mix(-51, -123, gesture)
     elif action in ('point', 'watch', 'discover'):
         dx, dy = prop_x - x, prop_y - (feet_y - size*86)
         length = max(1, hypot(dx, dy))
@@ -236,7 +248,7 @@ def sample_pose(scene, progress, seconds, width=360, height=640):
         bx += sin(p*tau)*w*.075
     bx += 7*sin(t*2.1)
     by += 5*sin(t*2.7) - 20*sin(pi*swoop)
-    if scene.get('cast_version') == 2:
+    if scene.get('cast_version', 0) >= 2:
         if action in ('cheer','hop'):
             arc = _ease(p, .19, .80)
             bx += size*24*sin(tau*arc)
@@ -249,6 +261,11 @@ def sample_pose(scene, progress, seconds, width=360, height=640):
             by += size*19*sin(pi*_ease(p, .22, .85))
         elif action == 'drop':
             by -= size*22*sin(pi*_ease(t, impact, settle+.25))
+    if action == 'listen':
+        still = _ease(p, .12, .31) * (1 - _ease(p, .63, .82))
+        bx = _mix(bx, w*.64, still)
+        by = _mix(by, floor-size*140, still)
+        by -= size*19*sin(pi*_ease(p, .63, .91))
     return Pose((x, feet_y), hand, (prop_x, prop_y), (bx, by), unit, size, gaze,
                 stride, lift, crouch, lean, gesture, expression,
                 (t + scene.get('motion_variant',0)%13*.13) % 3.2 < .13, t, attached, roll)
@@ -376,13 +393,13 @@ def _nori(pen, pose, action):
     _hand(rig,(hx-x)/pose.size,(hy-y)/pose.size,
           action == 'point' and pose.gesture>.5,
           atan2(hy-shoulder[1],hx-shoulder[0])*.65 if action == 'point' else 0.,
-          open_palm=action == 'drop' and not pose.attached)
+          open_palm=action == 'listen' or (action == 'drop' and not pose.attached))
 
 
 def _blink(pen, pose, scene, progress):
     x,y = pose.firefly
     facing = 1 if pose.prop[0] >= x else -1
-    acting = scene.get('cast_version') == 2
+    acting = scene.get('cast_version', 0) >= 2
     mood = pose.expression if acting else 'curious'
     bank = .075*sin(pose.time*3.1)
     pulse = 0.
@@ -392,6 +409,8 @@ def _blink(pen, pose, scene, progress):
         pulse = (1 + cos(6*pose.time))*.5 * (1 if mood in ('amazed','joyful') else .25)
     bug = pen.child(x,y, (.18+.76*pose.size), bank, facing)
     flap = .5+.5*cos(pose.time*(20 if mood in ('amazed','joyful') else 16))
+    if scene['action'] == 'listen':
+        flap *= 1 - .80*_ease(progress, .13, .32)*(1-_ease(progress, .63, .82))
     bug.oval(-16,8,20+flap+4*pulse,16+flap+3*pulse,(255,228,134,44+round(35*pulse)))
     bug.oval(-16,8,14,13,(255,229,131,72))
     for dx, tilt in ((-8,-.36),(0,.16)):

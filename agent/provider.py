@@ -15,6 +15,11 @@ class ProviderError(RuntimeError):
     pass
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 # Hard process-wide ceiling for expensive local generations. Even when future
 # specialist agents fan out, v27 never allows more than two LM Studio chat
 # requests to generate at the same time.
@@ -158,7 +163,8 @@ class OpenAICompatibleProvider:
             f"{base.scheme}://{base.netloc}/api/v1/chat",
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers=self._headers(), method="POST")
-        raw = self._post(req, check_gaming_mode)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+        raw = self._post(req, check_gaming_mode, opener=opener.open)
         if not isinstance(raw, dict) or not isinstance(raw.get("output"), list):
             raise ProviderError("Invalid native LM Studio response.")
         items = raw["output"]
@@ -167,16 +173,19 @@ class OpenAICompatibleProvider:
                           and isinstance(item.get("content"), str))
         if not content.strip():
             raise ProviderError("Native LM Studio returned no final message.")
-        return {"content": content}
+        stats = raw.get("stats") or {}
+        usage = {k: stats[k] for k in ("input_tokens", "total_output_tokens", "reasoning_output_tokens")
+                 if isinstance(stats.get(k), int)}
+        return {"content": content, **({"usage": usage} if usage else {})}
 
-    def _post(self, req, check_gaming_mode) -> dict[str, Any]:
+    def _post(self, req, check_gaming_mode, *, opener=None) -> dict[str, Any]:
         acquired = _LOCAL_LLM_SLOTS.acquire(timeout=max(5.0, min(float(self.timeout), 60.0)))
         if not acquired:
             raise ProviderError("Local AI concurrency guard is busy; try again in a moment.")
         try:
             try:
                 check_gaming_mode()
-                with urllib.request.urlopen(req, timeout=self.timeout) as response:
+                with (opener or urllib.request.urlopen)(req, timeout=self.timeout) as response:
                     raw = json.loads(response.read().decode("utf-8"))
             finally:
                 _LOCAL_LLM_SLOTS.release()

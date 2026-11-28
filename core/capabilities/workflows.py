@@ -34,6 +34,43 @@ WORKFLOWS = {"website-factory": WEBSITE_FACTORY,
              "website-audit": WEBSITE_FACTORY[-1:]}
 
 
+@dataclass(frozen=True)
+class RuntimeStep:
+    name: str
+    adapter: str
+    needs: tuple[str, ...] = ()
+    instructions: tuple[str, ...] = ()
+
+
+def runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
+    if workflow == 'website-factory':
+        design = ('ui-ux-pro-max/ui-ux-pro-max', 'marketing-skills/copywriting')
+        if any(word in brief.casefold() for word in ('mobile', 'rtl', 'hebrew', 'עברית')):
+            design += ('anti-slop/antislop-layoutmobile',)
+        return (RuntimeStep('facts', 'facts'),
+                RuntimeStep('design', 'advisory', ('facts',), design),
+                RuntimeStep('images', 'images', ('facts', 'design')),
+                RuntimeStep('build', 'build', ('facts', 'design', 'images')),
+                RuntimeStep('verify', 'audit', ('build',)))
+    if workflow == 'website-audit':
+        return (RuntimeStep('facts', 'facts'),
+                RuntimeStep('verify', 'audit', ('facts',)),
+                RuntimeStep('recommendations', 'advisory', ('verify',),
+                            ('marketing-skills/seo-audit', 'anti-slop/antislop-ui')))
+    if workflow == 'business-research':
+        return (RuntimeStep('research', 'research'),)
+    if workflow == 'code-review':
+        return (RuntimeStep('review', 'code-review'),)
+    if workflow == 'video-factory':
+        return (RuntimeStep('story', 'story'), RuntimeStep('render', 'render', ('story',)),
+                RuntimeStep('verify', 'video-audit', ('render',)),
+                RuntimeStep('cover', 'images', ('story', 'verify')))
+    if workflow == 'marketing':
+        return (RuntimeStep('facts', 'facts'), RuntimeStep('marketing', 'advisory', ('facts',),
+                ('marketing-skills/marketing-plan', 'marketing-skills/marketing-psychology')))
+    return ()  # Reserved factories have no adapter until their runtime is implemented.
+
+
 def compose(name: str) -> tuple[Stage, ...]:
     return WORKFLOWS[name]
 

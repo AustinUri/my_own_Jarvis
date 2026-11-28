@@ -10,7 +10,7 @@ from typing import Any, Callable
 import psutil
 
 from core.resource_governor import ResourceGovernor
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -64,6 +64,7 @@ class WorkspaceServer:
         snapshot_provider: Callable[[], dict[str, Any]],
         profile_store=None,
         on_client_connected: Callable[[], None] | None = None,
+        port: int = 8765,
     ) -> None:
         self.base_dir = base_dir
         self.config = config
@@ -71,6 +72,8 @@ class WorkspaceServer:
         self.snapshot_provider = snapshot_provider
         self.profile_store = profile_store
         self.on_client_connected = on_client_connected
+        self.authority = f"127.0.0.1:{port}"
+        self.origin = f"http://{self.authority}"
         self.manager = WorkspaceConnectionManager()
         self.resource_governor = ResourceGovernor(config)
         self.app = FastAPI(title="JARVIS Workspace API", version="29.2")
@@ -81,6 +84,14 @@ class WorkspaceServer:
         manager = self.manager
         dist = self.base_dir / "workspace_ui" / "dist"
         assets = dist / "assets"
+
+        @app.middleware("http")
+        async def require_local_dashboard(request: Request, call_next):
+            if request.headers.getlist("host") != [self.authority]:
+                return JSONResponse({"error": "Invalid dashboard host"}, status_code=403)
+            if request.method not in {"GET", "HEAD"} and request.headers.getlist("origin") != [self.origin]:
+                return JSONResponse({"error": "Invalid dashboard origin"}, status_code=403)
+            return await call_next(request)
 
         @app.on_event("startup")
         async def _startup() -> None:
@@ -120,8 +131,26 @@ class WorkspaceServer:
             except Exception:
                 return JSONResponse([])
 
+        @app.get("/skill-artifacts/{ident}/{kind}/{member:path}")
+        async def skill_artifact(ident: str, kind: str, member: str, request: Request):
+            from core.capabilities.orchestration import artifact
+            if request.headers.get("sec-fetch-site") == "cross-site" or kind == 'folder':
+                return JSONResponse({"error": "Artifact access denied"}, status_code=403)
+            try:
+                path = artifact(self.base_dir, ident, kind, member)
+            except (ValueError, OSError):
+                return JSONResponse({"error": "Artifact unavailable"}, status_code=404)
+            return FileResponse(path, filename=path.name if kind == 'zip' else None, headers={
+                "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; form-action 'none'; frame-ancestors 'none'",
+            })
+
         @app.websocket("/ws")
         async def websocket_endpoint(websocket: WebSocket) -> None:
+            if (websocket.headers.getlist("host") != [self.authority]
+                    or websocket.headers.getlist("origin") != [self.origin]):
+                await websocket.close(code=1008)
+                return
             await manager.connect(websocket)
             try:
                 await websocket.send_text(json.dumps({"type": "snapshot", "payload": self.snapshot_provider()}, ensure_ascii=False, default=str))
@@ -136,7 +165,8 @@ class WorkspaceServer:
                         payload = json.loads(raw)
                     except json.JSONDecodeError:
                         continue
-                    self.command_handler(payload if isinstance(payload, dict) else {})
+                    if isinstance(payload, dict):
+                        self.command_handler(payload)
             except WebSocketDisconnect:
                 pass
             finally:
@@ -154,8 +184,8 @@ class WorkspaceServer:
 
         @app.get("/{full_path:path}")
         async def spa_fallback(full_path: str):
-            candidate = dist / full_path
-            if candidate.exists() and candidate.is_file():
+            candidate = (dist / full_path).resolve()
+            if candidate.is_relative_to(dist.resolve()) and candidate.is_file():
                 return FileResponse(candidate, headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"})
             return FileResponse(dist / "index.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"})
 

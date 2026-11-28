@@ -26,6 +26,14 @@
         "reference": "https://www.eliasmotors.co.il/אודות-המוסך"
       }
     },
+    "tagline": {
+      "value": "אבחון תקלות, תיקון מנועים ותיבות הילוכים והכנה לטסט.",
+      "status": "source_verified_for_demo",
+      "source": {
+        "kind": "official_site",
+        "reference": "https://www.eliasmotors.co.il/אודות-המוסך"
+      }
+    },
     "phone": {
       "value": "+97249869380",
       "status": "source_verified_for_demo",

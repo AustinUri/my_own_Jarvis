@@ -18,15 +18,19 @@ export default defineConfig({
           optimizeDeps: { noDiscovery: true },
         })
         try {
-          const { default: App } = await renderer.ssrLoadModule('/src/App.tsx')
+          const { default: App, businessSchemaType } = await renderer.ssrLoadModule('/src/App.tsx')
           const data = JSON.parse(await readFile('src/business.json', 'utf8'))
           const he = data.language === 'he'
           const title = [data.name, data.category, data.city].filter(Boolean).join(' · ')
-          const description = [title, ...data.services.slice(0, 3)].join(' — ')
+          const description = data.tagline
+            ? [data.name, data.city, data.tagline].filter(Boolean).join(' · ')
+            : [title, ...data.services.slice(0, 2)].join(' · ')
           const business = {
             '@context': 'https://schema.org',
-            '@type': 'LocalBusiness',
+            '@type': businessSchemaType,
             name: data.name, description,
+            ...(data.services.length && { makesOffer: data.services.map(name =>
+              ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name } })) }),
             ...(data.phone && { telephone: data.phone }),
             ...(data.city && { address: {
               '@type': 'PostalAddress', addressLocality: data.city,
@@ -35,6 +39,9 @@ export default defineConfig({
           }
           const head = renderToStaticMarkup(createElement('title', null, title))
             + renderToStaticMarkup(createElement('meta', { name: 'description', content: description }))
+            + Object.entries({ 'og:type': 'website', 'og:title': title, 'og:description': description,
+              ...(he ? { 'og:locale': 'he_IL' } : {}) }).map(([property, content]) =>
+              renderToStaticMarkup(createElement('meta', { property, content }))).join('')
             + '<script type="application/ld+json">'
             + JSON.stringify(business).replaceAll('<', '\\u003c') + '</script>'
           return template.replace('<html>', () => `<html lang="${he ? 'he' : 'en'}" dir="${he ? 'rtl' : 'ltr'}">`)

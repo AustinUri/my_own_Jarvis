@@ -9,7 +9,7 @@ from agent.conversation import ConversationMemory
 from agent.policy import RequestPolicy
 from agent.provider import OpenAICompatibleProvider, ProviderError
 from core.config import AppConfig
-from core.capabilities.router import requests_local_episode
+from core.capabilities.router import requests_local_episode, workstation_workflow
 from core.events import AssistantReply, ToolAction
 from llm.brain import Brain as LegacyFallbackBrain
 from tools.registry import ToolRegistry
@@ -39,6 +39,7 @@ class JarvisAgent:
         self.memory = ConversationMemory(config.conversation_history_turns)
         self._fallback = LegacyFallbackBrain(config)
         self._provider = self._build_provider()
+        self.skill_activity = lambda _activity: None
 
     def reload_config(self) -> None:
         self.memory.set_max_turns(self.config.conversation_history_turns)
@@ -100,8 +101,27 @@ class JarvisAgent:
             raise ProviderError("The vision model returned an empty response.")
         return content
 
-    def process(self, user_text: str) -> AssistantReply:
+    def process(self, user_text: str, *, workstation: bool = True) -> AssistantReply:
         language = self.detect_language(user_text)
+        workflow = workstation_workflow(user_text) if workstation and isinstance(self.tools, ToolRegistry) else None
+        if workflow:
+            from core.capabilities.orchestration import run
+
+            try:
+                result = run(self.tools.base_dir, workflow, user_text, self.skill_activity, config=self.config,
+                             resume=user_text.strip().split()[-1] if workflow == 'workflow-retry' else None)
+            except (OSError, ValueError) as exc:
+                return AssistantReply(user_language=language, intent=workflow, gui_text=str(exc),
+                                      spoken_text='The workflow could not start.', raw_user_text=user_text)
+            if result['status'] == 'passed':
+                spoken = 'התוצר מוכן לבדיקה.' if language == 'he' else 'Your deliverable is ready for review.'
+                text = f"{spoken}\n{result['output']}"
+            else:
+                spoken = 'המשימה נעצרה.' if language == 'he' else 'The workflow stopped.'
+                text = f"{spoken}\n{result['error']}"
+            text += f"\nTrace: {result['trace_path']}"
+            return AssistantReply(user_language=language, intent=workflow, gui_text=text, spoken_text=spoken,
+                                  raw_user_text=user_text, tool_trace=[step['adapter'] for step in result['steps']])
         if requests_local_episode(user_text):
             reply = self._local_episode(user_text, language)
             self.memory.add_turn(user_text, reply.gui_text)

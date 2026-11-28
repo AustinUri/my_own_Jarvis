@@ -165,13 +165,19 @@ class PrivateAIDialog(QDialog):
         self.models.setAccessibleName("ChatGPT model")
         form.addRow("ChatGPT model", _row(self.models, self.reload_models))
         page.addLayout(form)
+        page.addLayout(_row(*[_button(f"Test {name} connection", lambda name=name: self._run(
+            f"Checking {name}…", lambda: self.brain.test_connection(name), self.notice.setText))
+            for name in ("ChatGPT", "Qwen", "Gemma")]))
         self.fallback = QCheckBox("Allow local fallback to Qwen, then Gemma")
         self.fallback.clicked.connect(lambda value: self._set(self.brain.set_fallback, value))
         page.addWidget(self.fallback)
         self.smoke = _button("Test ChatGPT plan inference", lambda: self._run(
             "Sending a test prompt to ChatGPT…", self.brain.smoke,
             lambda result: self.notice.setText(f"ChatGPT test response: {result}")))
-        page.addWidget(self.smoke)
+        self.smoke_he = _button("Test ChatGPT in Hebrew", lambda: self._run(
+            "Sending a Hebrew test prompt to ChatGPT…", lambda: self.brain.smoke("he"),
+            lambda result: self.notice.setText(result)))
+        page.addLayout(_row(self.smoke, self.smoke_he))
         self.issue = _label()
         page.addWidget(self.issue)
         page.addStretch(1)
@@ -233,8 +239,8 @@ class PrivateAIDialog(QDialog):
     def _confirm_cost(self, value):
         if value and not _confirm(self, "Confirm zero-extra-cost settings",
             "In your personal Plus or Pro workspace, open ChatGPT Settings → Usage. "
-            "Verify that JARVIS's saved weekly app limit is below 100% or that credit use for apps is off. "
-            "JARVIS cannot read those settings. Have you verified a control that prevents credit use for this account?"):
+            "Verify that additional credits are off and that JARVIS has remaining included allowance within its saved weekly app limit below 100%. "
+            "JARVIS cannot read those settings. Have you verified both conditions?"):
             self.cost.setChecked(False)
             return
         self._set(self.brain.confirm_cost, value)
@@ -249,7 +255,8 @@ class PrivateAIDialog(QDialog):
         if not active or active == "None":
             active = "None available" if state["error"] else "No answer yet"
         provider = f"Current provider · {active}"
-        self.connection.setText(f"{connection}\n{provider}")
+        checks = "\n".join(f"{name} · {result}" for name, result in state.get("checks", {}).items())
+        self.connection.setText(f"{connection}\n{provider}" + ("\n" + checks if checks else ""))
         self.active.setText(provider)
         self.issue.setText(state["error"] or "")
         self.login.setText("Reconnect with ChatGPT" if connected else "Connect with ChatGPT")
@@ -268,6 +275,7 @@ class PrivateAIDialog(QDialog):
         self.remember.setChecked(state["remember"])
         self.smoke.setEnabled(connected and state["enabled"] and state["cost_confirmed"]
                               and self.models.currentIndex() >= 0)
+        self.smoke_he.setEnabled(self.smoke.isEnabled())
 
     def _collections(self, current):
         names = dict.fromkeys(["", *self.brain.memory.collections(), current])

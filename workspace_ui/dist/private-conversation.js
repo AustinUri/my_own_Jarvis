@@ -28,8 +28,9 @@ async function refresh() {
     if (state.collections.includes(selected)) project.value = selected
     else { historyPane.replaceChildren(); question.value = '' }
     question.disabled = byId('send').disabled = false
-    statusLine.textContent = state.error || (state.active && state.active !== 'None'
-      ? 'Last answer from ' + state.active : 'Private to this desktop user and collection.')
+    const last = state.active && state.active !== 'None' ? 'Last answer from ' + state.active : 'No live answer yet'
+    statusLine.textContent = (state.connection ? 'ChatGPT ' + state.connection + ' · ' : '') +
+      last + (state.error ? ' · ' + state.error : '')
   } catch { statusLine.textContent = 'Open the native JARVIS Control Center to use private chat.' }
 }
 

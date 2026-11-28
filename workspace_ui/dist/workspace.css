@@ -393,3 +393,16 @@ body.surface-focus .widget:not(.surface-focused-widget){opacity:.82!important}
 body.private-chat { height: 100vh; margin: 0; overflow: hidden; background: #09151f; color: #e2edf3; }
 body.private-chat::before, body.private-chat::after { display: none; }
 .private-status { margin: 0; padding: 4px 12px; color: #acccdc; font-size: 12px; }
+.skills-panel { padding: 12px; font-size: 13px; }
+.skills-count { margin: 0 0 10px; }
+.skill-search { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.skill-search input { flex: 1 1 130px; min-width: 0; padding: 6px 8px; background: #0a1823; color: #e2edf3; border: 1px solid #355466; border-radius: 6px; }
+[data-skill-results]:empty { display: none; }
+.skill-runs details { margin: 8px 0; border: 1px solid #355466; border-radius: 6px; padding: 6px 8px; }
+.skill-runs summary { cursor: pointer; padding: 4px 0; }
+.skill-status { float: right; color: #acccdc; }
+.skill-status[data-status="passed"] { color: #90e8c5; }
+.skill-status[data-status="failed"] { color: #ffb49e; }
+.skill-runs code { overflow-wrap: anywhere; font-size: 11px; }
+.skill-links { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; margin-block-start: .5rem; }
+.skill-links a { color: #a9e5ff; }

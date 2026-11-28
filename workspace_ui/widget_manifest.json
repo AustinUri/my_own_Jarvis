@@ -177,6 +177,15 @@
     }
   },
   {
+    "id": "skills",
+    "title": "Skills & Activity",
+    "category": "intelligence",
+    "default": {
+      "w": 5,
+      "h": 9
+    }
+  },
+  {
     "id": "coding",
     "title": "Coding JARVIS",
     "category": "engineering",

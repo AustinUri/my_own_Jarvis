@@ -19,6 +19,7 @@ PALETTES = {
     "flower-field": ("#a8c9d2", "#ffe7c0", "#c3c6b2", "#a8b795", "#b4b584", "#ebc593", "#658471"),
     "hill": ("#8fb8c9", "#ffe5b7", "#b0b8b1", "#88a797", "#97b083", "#dfbd8e", "#547466"),
     "garden": ("#9ccdd0", "#ffe6bd", "#b6cab1", "#8faf96", "#9bb887", "#e8c393", "#4e786a"),
+    "stone-hollow": ("#637c8d", "#d8ded3", "#a4b4ad", "#889b9c", "#a1a59a", "#c5aba0", "#53636d"),
 }
 
 
@@ -177,6 +178,24 @@ def _conifers(p, rng, shade):
                      (x-r*.62,tip+height*.23)],shade)
 
 
+def _stone_hollow(p, rng):
+    left = [(-25,555),(12,471),(32,398),(49,299),(70,219),(91,157),
+            (127,116),(183,87),(231,43),(251,-35),(-40,-35),(-25,555)]
+    right = [(211,-35),(233,49),(273,110),(309,176),(333,244),(353,360),
+             (384,437),(430,520),(450,-35),(211,-35)]
+    for wall in (left, right):
+        p.shape(_spline(wall), "#465965")
+    p.shape(_spline([(-20,387),(41,289),(53,213),(123,127),(185,102),(216,68),
+                     (175,68),(83,94),(28,170),(-20,218),(-20,387)]), "#657989")
+    p.shape(_spline([(272,2),(285,95),(343,165),(382,252),(414,299),(420,18),(272,2)]), "#6b8090")
+    for side in (-1, 1):
+        for _ in range(14):
+            x = rng.uniform(-18, 41) if side < 0 else rng.uniform(355, 418)
+            y = rng.uniform(95, 430)
+            p.stroke(_spline([(x,y),(x+12,y-4),(x+28,y-13),(x+46,y-17)]),
+                     rng.choice(("#536875","#7b8f9a","#3a4c55")), rng.uniform(1,3))
+
+
 @lru_cache(maxsize=12)
 def _plate(setting, width, height):
     sky,glow,far,mid,grass,floor,shade=PALETTES[setting]
@@ -216,6 +235,8 @@ def _plate(setting, width, height):
 
     if evening:
         _conifers(p,rng,shade)
+    if setting == "stone-hollow":
+        _stone_hollow(p,rng)
     if setting in {"stream","pond"}:
         _water(p,rng,setting)
         if setting=="pond":
@@ -261,7 +282,7 @@ def _plate(setting, width, height):
         if setting in {"pond","stream"} and y<520:
             continue
         n=rng.uniform(.6,1.8)*(y/650)
-        p.stroke([(x,y),(x+n*3,y-.7*n)],"#c6aa83",n)
+        p.stroke([(x,y),(x+n*3,y-.7*n)],"#ac9387" if setting == "stone-hollow" else "#c6aa83",n)
     if setting in {"flower-field","meadow","garden","orchard"}:
         for _ in range(130 if setting=="flower-field" else 34):
             x,y=rng.uniform(-10,410),rng.uniform(395,488)

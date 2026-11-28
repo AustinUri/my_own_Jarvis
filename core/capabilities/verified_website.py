@@ -197,11 +197,28 @@ def render(facts: BusinessFacts, layout: dict):
     return {'src/App.tsx': APP, 'src/site-data.ts': ts, 'src/styles.css': css}
 
 
-def commercial_source(project, facts, raw, scaffold):
+def commercial_source(project, facts, raw, scaffold, *, emphasis='services', alternate=None, image_manifest=None):
     from core.capabilities.website_factory import checked_path
     source = Path(__file__).with_name('website_templates')
     target = checked_path(project / 'commercial-preview')
     data = facts.render_data()
+    if emphasis not in ('services', 'contact'):
+        raise ValueError('Unsupported commercial emphasis')
+    data['emphasis'] = emphasis
+    if alternate:
+        data['alternate'] = alternate
+    image_files = {}
+    if image_manifest:
+        receipt = json.loads(image_manifest.read_text(encoding='utf-8'))
+        data['runtimeImage'] = {key: receipt[key] for key in ('mode', 'source', 'artist', 'license', 'license_url')
+                                if key in receipt}
+        for width in (480,960):
+            name = f'image-{width}.webp'
+            image_bytes = (image_manifest.parent / name).read_bytes()
+            record = next(item for item in receipt['derivatives'] if item['file'] == name)
+            if hashlib.sha256(image_bytes).hexdigest() != record['sha256']:
+                raise ValueError('Image Factory derivative differs from its recorded digest.')
+            image_files['public/assets/' + name] = image_bytes
     files = {k: v.encode() for k, v in scaffold.items() if k not in ('src/main.tsx', 'index.html')}
     ts = json.loads(files['tsconfig.json'])
     ts['compilerOptions']['resolveJsonModule'] = True
@@ -209,14 +226,27 @@ def commercial_source(project, facts, raw, scaffold):
     files['src/business.json'] = (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode()
     files['index.html'] = ('<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" '
                            'content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">'
+                           '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+                           'img-src \'self\'; style-src \'self\'; font-src \'self\'; base-uri \'none\'; '
+                           'form-action \'none\'"><meta name="referrer" content="no-referrer">'
                            '<link rel="stylesheet" href="/src/styles.css"></head><body><!--site--></body></html>').encode()
     for name, output in [('CommercialApp.tsx', 'src/App.tsx'), ('commercial.css', 'src/styles.css'),
-                         ('brake-rotor.webp', 'public/assets/brake-rotor.webp'), ('static-build.mjs', 'vite.config.mjs')]:
+                         ('rubik-hebrew.woff2', 'public/assets/rubik-hebrew.woff2'),
+                         ('rubik-OFL.txt', 'public/assets/rubik-OFL.txt'),
+                         ('static-build.mjs', 'vite.config.mjs')]:
         files[output] = (source / name).read_bytes()
+    if image_manifest:
+        files.update(image_files)
+    else:
+        for width in (480, 960):
+            name = f'workshop-{width}.webp'
+            files['public/assets/' + name] = (source / name).read_bytes()
     report = {'status': 'source_ready_for_private_build', 'output_directory': str(target),
               'layout_source': 'reviewed_sector_template', 'publication_approved': False,
               'fact_report': facts.report(), 'evidence_sha256': hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest(),
               'rendered_code_sha256': {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}}
+    if image_manifest:
+        report['image_provenance_sha256'] = hashlib.sha256(image_manifest.read_bytes()).hexdigest()
     files['commercial-build.json'] = (json.dumps(report, indent=2) + '\n').encode()
     checked_path(project).mkdir(parents=True, exist_ok=True)
     if target.exists():
@@ -237,7 +267,8 @@ def commercial_source(project, facts, raw, scaffold):
 
 
 def run(slug: str, facts_file: Path, *, approved: bool, facts_approved: bool, allow_switch=False,
-        root=None, select=None, infer=None, loader=None, layout_file=None, commercial=False):
+        root=None, select=None, infer=None, loader=None, layout_file=None, commercial=False,
+        commercial_emphasis='services', commercial_alternate=None, commercial_image=None):
     # Import lazily: fact consumers need no models or website dependencies.
     from core.capabilities import website_factory as wf
     sc = wf.sc
@@ -250,7 +281,9 @@ def run(slug: str, facts_file: Path, *, approved: bool, facts_approved: bool, al
     if commercial:
         if layout_file is not None:
             raise ValueError('The commercial design supplies its own layout')
-        return commercial_source(project, facts, raw, wf.scaffold(root, facts.render_data()['name']))
+        return commercial_source(project, facts, raw, wf.scaffold(root, facts.render_data()['name']),
+                                 emphasis=commercial_emphasis, alternate=commercial_alternate,
+                                 image_manifest=commercial_image)
     design = wf.design_artifacts(project)
     # The older model-written React builder used the project root. Keep its
     # files and checkpoints intact; verified output lives in its own subfolder.

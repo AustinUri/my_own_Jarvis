@@ -105,7 +105,8 @@ def extract_links(snapshot: str) -> tuple[list[dict], bool]:
     return links, limited
 
 
-def read_page(url: str, *, headed: bool = False, include_links: bool = False, inspect_site: bool = False, include_text: bool = False) -> dict:
+def read_page(url: str, *, headed: bool = False, include_links: bool = False, inspect_site: bool = False,
+              include_text: bool = False, allowed_domains: tuple[str, ...] = (), visible_text: bool = False) -> dict:
     """Read a user-selected URL once. Output is untrusted page content.
 
     Not a network sandbox: do not expose this to untrusted URL selection.
@@ -116,6 +117,8 @@ def read_page(url: str, *, headed: bool = False, include_links: bool = False, in
     env = {k: v for k, v in os.environ.items()
            if not k.upper().startswith("AGENT_BROWSER_")}
     base = [executable, "--session", session]
+    if allowed_domains:
+        base += ["--allowed-domains", ",".join(allowed_domains)]
 
     def run(*args: str) -> str:
         result = subprocess.run(base + list(args), env=env, shell=False,
@@ -133,6 +136,11 @@ def read_page(url: str, *, headed: bool = False, include_links: bool = False, in
         final_url = run("get", "url").strip()[:2000]
         snapshot = run("snapshot", "-i", "--urls") if include_links else run("snapshot", "-c")
         text_snapshot = run("snapshot", "-c") if include_text and include_links else snapshot
+        if visible_text:
+            text_snapshot = json.loads(run("eval", "document.body.innerText.slice(0,16001)"))
+            telephone_links = json.loads(run("eval", "Array.from(document.querySelectorAll('a[href^=tel]'), a => a.getAttribute('href')).slice(0,8)"))
+            if not isinstance(text_snapshot, str):
+                raise RuntimeError("Unexpected visible text result.")
         if inspect_site and not possible_block(final_url, snapshot):
             try:
                 run("set", "viewport", "390", "844")
@@ -152,9 +160,11 @@ def read_page(url: str, *, headed: bool = False, include_links: bool = False, in
             "cleanup_error": cleanup_error}
     if include_links:
         result["links"], result["links_truncated"] = extract_links(snapshot)
-    if include_text:
+    if include_text or visible_text:
         result["untrusted_text"] = text_snapshot[:MAX_TEXT_CHARS]
         result["text_truncated"] = len(text_snapshot) > MAX_TEXT_CHARS
+        if visible_text:
+            result["telephone_links"] = telephone_links
     if inspect_site:
         result["inspection"] = inspection
         result["inspection_error"] = inspection_error

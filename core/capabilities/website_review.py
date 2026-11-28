@@ -51,6 +51,12 @@ DETAILS = """(async () => {
     externalResources:entries.filter(e=>new URL(e.name).origin!==location.origin).length,
     schema:JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent),
     robots:document.querySelector('meta[name="robots"]')?.content,
+    csp:document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '',
+    ogTitle:document.querySelector('meta[property="og:title"]')?.content,
+    runtimeScripts:[...document.scripts].filter(s=>s.type!=='application/ld+json').length,
+    heroImage:document.querySelector('.study img')?.currentSrc || '',
+    visiblePrimary:[...document.querySelectorAll('.hero-actions .primary,.mobile-contact .primary')]
+      .filter(a=>a.getClientRects().length).map(a=>Math.round(a.getBoundingClientRect().height)),
     fcpMs:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime)||null,
     loadMs:Math.round(nav.loadEventEnd), lcpMs, cls,
     transferredBytes:entries.reduce((a,e)=>a+e.transferSize,nav.transferSize),
@@ -106,18 +112,31 @@ def review(dist: Path, evidence: Path, out: Path, executable=None):
                     'language': dom['language'] == data['language'] and
                                 details['dir'] == ('rtl' if data['language'] == 'he' else 'ltr'),
                     'visible_services': all(service in visible for service in data['services']),
-                    'facts': data['name'] in visible and data['city'] in visible and schema['name'] == data['name']
+                    'facts': data['name'] in visible and (not data.get('city') or data['city'] in visible) and schema['name'] == data['name']
                              and schema.get('telephone') == data.get('phone'),
                     'contact_targets': set(details['phones']) == ({'tel:' + data['phone']} if 'phone' in data else set())
                                        and set(details['whatsapp']) == ({'https://wa.me/' + data['whatsapp'][1:]}
                                                                        if 'whatsapp' in data else set()),
-                    'private_local_build': 'noindex' in details['robots'] and not details['externalResources'],
+                    'private_local_build': 'noindex' in (details['robots'] or '') and not details['externalResources'],
+                    'static_security': "default-src 'none'" in details['csp'] and "form-action 'none'" in details['csp']
+                                       and not details['runtimeScripts'],
+                    'search_metadata': details['ogTitle'] == dom['title'] and
+                                       [o['itemOffered']['name'] for o in schema.get('makesOffer', [])] == data['services'],
+                    'touch_targets': bool(details['visiblePrimary']) and min(details['visiblePrimary']) >= 44,
+                    'layout_stability': details['cls'] is not None and details['cls'] <= .1,
                 }
                 run('press', 'Tab')
                 focus = run('eval', "document.activeElement.getAttribute('href')")
                 checks['keyboard_skip'] = bool(details['skip'] and json.loads(focus) == details['skip'])
                 run('press', 'Enter')
                 checks['skip_navigates'] = json.loads(run('eval', 'location.hash')) == details['skip']
+                if data['services']:
+                    run('eval', "window.scrollTo({top:0,behavior:'instant'})")
+                    run('click', '.masthead nav a[href="#services"]')
+                    checks['services_navigation'] = json.loads(run('eval', 'location.hash')) == '#services'
+                run('eval', "window.scrollTo({top:0,behavior:'instant'})")
+                run('click', '.masthead nav a[href="#contact"]')
+                checks['contact_navigation'] = json.loads(run('eval', 'location.hash')) == '#contact'
                 run('eval', "document.activeElement.blur(); window.scrollTo({top:0,behavior:'instant'})")
                 run('screenshot', str(out / (label + '.png')), '--full')
                 report['viewports'][label] = {**dom, **details, 'checks': checks}

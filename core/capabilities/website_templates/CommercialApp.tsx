@@ -10,27 +10,41 @@ type Business = {
   whatsapp?: string
   tagline?: string
   services: string[]
+  emphasis?: 'services' | 'contact'
+  alternate?: {href: string, language: string}
+  fictional?: boolean
+  runtimeImage?: {mode: string, source: string, artist?: string, license?: string, license_url?: string}
 }
 
-const business: Business = raw
+const business = raw as Business
 const he = business.language === 'he'
 const automotive = /מוסך|תיקוני רכב|automotive|auto repair|garage|motor repair/i.test(business.category)
 const garden = /פרחים|משתלה|גינון|florist|nursery|garden/i.test(business.category)
+const restaurant = /מסעד|איטלקי|restaurant|italian dining/i.test(business.category)
+export const businessSchemaType = business.fictional ? 'WebPage' : restaurant ? 'Restaurant' : automotive ? 'AutoRepair' : garden ? 'Store' : 'LocalBusiness'
 const words = he ? {
   skip: 'דילוג לתוכן', navigation: 'ניווט ראשי', services: 'שירותים', contact: 'יצירת קשר',
   call: automotive ? 'התקשרו למוסך' : 'התקשרו אלינו', whatsapp: 'הודעה בוואטסאפ',
   phone: 'טלפון', place: 'מיקום', address: 'כתובת', discover: 'לכל השירותים',
-  art: 'איור טכני', disc: 'דיסק בלם', pending: 'פרטי ההתקשרות ממתינים לאישור העסק.',
+  pending: 'פרטי ההתקשרות ממתינים לאישור העסק.',
   contactHeading: automotive ? 'דברו עם המוסך' : 'דברו איתנו',
-  servicesHeading: automotive ? 'שירותי המוסך' : 'השירותים שלנו',
+  servicesHeading: restaurant ? 'מהמטבח' : automotive ? 'שירותי המוסך' : 'השירותים שלנו',
+  groups: ['מנוע ותיבת הילוכים', 'בדיקה ותחזוקה', 'שירותים נוספים'],
+  workshop: 'רכב על ליפט בסדנת תיקון',
+  illustrative: 'צילום להמחשה',
+  imageCredit: 'צילום להמחשה מאת Shixart1985',
   top: 'לראש העמוד', demo: 'הדגמת עיצוב פרטית · ממתינה לאישור העסק',
 } : {
   skip: 'Skip to content', navigation: 'Main navigation', services: 'Services', contact: 'Contact',
   call: automotive ? 'Call the workshop' : 'Call us', whatsapp: 'Message on WhatsApp',
   phone: 'Telephone', place: 'Location', address: 'Address', discover: 'Explore services',
-  art: 'Technical illustration', disc: 'Brake disc', pending: 'Contact details are awaiting business approval.',
+  pending: 'Contact details are awaiting business approval.',
   contactHeading: automotive ? 'Talk to the workshop' : 'Get in touch',
-  servicesHeading: automotive ? 'Workshop services' : 'Our services',
+  servicesHeading: restaurant ? 'From the kitchen' : automotive ? 'Workshop services' : 'Our services',
+  groups: ['Engines and transmissions', 'Diagnostics and maintenance', 'Other services'],
+  workshop: 'A vehicle raised on a workshop lift',
+  illustrative: 'Illustrative photograph',
+  imageCredit: 'Illustrative photograph by Shixart1985',
   top: 'Back to top', demo: 'Private design preview · Awaiting business approval',
 }
 
@@ -82,11 +96,21 @@ function serviceIcon(service: string): IconName {
 
 function Services() {
   if (!business.services.length) return null
+  const serviceList = (services: string[]) => <ul className="service-list">{services.map(service =>
+    <li key={service}>{automotive && <span className="service-icon"><Icon name={serviceIcon(service)}/></span>}
+      <span dir="auto">{service}</span></li>)}</ul>
+  const groups = [[], [], []] as string[][]
+  for (const service of business.services) {
+    const group = /מנוע|הילוכ|גיר|engine|transmission|gear/i.test(service) ? 0 :
+      /אבחו|תקלו|מיזוג|טסט|בדיק|טיפול|diagnos|air conditioning|inspection|maintenance/i.test(service) ? 1 : 2
+    groups[group].push(service)
+  }
   return <section id="services" className="services content-band" aria-labelledby="service-title">
     <h2 id="service-title">{words.servicesHeading}</h2>
-    <ul className="service-list">{business.services.map(service =>
-      <li key={service}>{automotive && <span className="service-icon"><Icon name={serviceIcon(service)}/></span>}
-        <span dir="auto">{service}</span></li>)}</ul>
+    {automotive ? <div className="service-groups">{groups.map((services, index) => services.length > 0 &&
+      <section className="service-group" key={words.groups[index]} aria-labelledby={'group-' + index}>
+        <h3 id={'group-' + index}>{words.groups[index]}</h3>{serviceList(services)}
+      </section>)}</div> : serviceList(business.services)}
   </section>
 }
 
@@ -110,37 +134,59 @@ function Contact() {
 
 export default function App() {
   const hasServices = business.services.length > 0
-  const firstSpace = business.name.indexOf(' ')
-  const wrapName = automotive && firstSpace > 0 && firstSpace < 10
-  return <div className={'site ' + (automotive ? 'automotive' : garden ? 'garden' : 'studio')} id="top">
+  const titleBreak = automotive && he && business.name.startsWith('מוסך ') ? business.name.indexOf(' ') : -1
+  return <div className={'site ' + (restaurant ? 'restaurant' : automotive ? 'automotive' : garden ? 'garden' : 'studio')
+    + (business.runtimeImage ? ' has-runtime-image' : '')} id="top">
     <a className="skip" href="#main">{words.skip}</a>
     <header className="masthead">
       <div className="masthead-inner">
         <a className="brand" href="#top"><BrandMark/><bdi>{business.name}</bdi></a>
-        <nav aria-label={words.navigation}>{hasServices && <a href="#services">{words.services}</a>}<a href="#contact">{words.contact}</a></nav>
+        <nav aria-label={words.navigation}>{hasServices && <a href="#services">{restaurant ? (he ? 'תפריט' : 'Menu') : words.services}</a>}<a href="#contact">{words.contact}</a>
+        {business.alternate && <a className="language-link" href={business.alternate.href} lang={business.alternate.language} hrefLang={business.alternate.language}>{he ? 'English' : 'עברית'}</a>}</nav>
         <ContactLink header/>
       </div>
     </header>
     <main id="main" tabIndex={-1}>
-      <section className="hero" aria-labelledby="title">
+      <div className="hero-band"><section className="hero" aria-labelledby="title">
         <div className="hero-copy">
           <div className="hero-heading">
-            <h1 id="title">{wrapName ? <><span>{business.name.slice(0, firstSpace)}</span>{' '}
-              <span>{business.name.slice(firstSpace + 1)}</span></> : business.name}</h1>
-            <p className="identity">{business.category}{business.city && <><i aria-hidden="true"/>{business.city}</>}</p>
+            <p className="identity">{business.fictional && <>{he ? 'קונספט בדיוני' : 'Fictional concept'}<i aria-hidden="true"/></>}{business.category}{business.city && <><i aria-hidden="true"/>{business.city}</>}</p>
+            <h1 id="title">{titleBreak < 0 ? business.name : <>
+              <span>{business.name.slice(0, titleBreak)}</span>{' '}
+              <span>{business.name.slice(titleBreak + 1)}</span>
+            </>}</h1>
           </div>
           {business.tagline && <p className="tagline">{business.tagline}</p>}
           <div className="hero-actions"><ContactLink/>{hasServices &&
             <a className="text-action" href="#services">{words.discover}<Icon name="down"/></a>}</div>
         </div>
-        {automotive && <figure className="study">
-          <img src="./assets/brake-rotor.webp" width="1200" height="1000" alt="" fetchPriority="high"/>
-          <figcaption><span>{words.disc}</span><span>{words.art}</span></figcaption>
+        {business.runtimeImage ? <figure className="study">
+          <img src="./assets/image-960.webp" srcSet="./assets/image-480.webp 480w, ./assets/image-960.webp 960w"
+            sizes="(max-width: 700px) calc(100vw - 36px), 52vw" width="960" height="640"
+            alt={he ? 'תמונה להמחשה' : 'Illustrative image'} fetchPriority="high"/>
+          <figcaption>{business.runtimeImage.mode === 'licensed' ? words.illustrative :
+            he ? 'איור נוצר ב־JARVIS' : 'Illustration generated by JARVIS'}</figcaption>
+        </figure> : automotive && <figure className="study">
+          <img src="./assets/workshop-960.webp"
+            srcSet="./assets/workshop-480.webp 480w, ./assets/workshop-960.webp 960w"
+            sizes="(max-width: 700px) calc(100vw - 36px), 52vw"
+            width="960" height="640" alt={words.workshop} fetchPriority="high"/>
+          <figcaption>{words.illustrative}</figcaption>
         </figure>}
-      </section>
-      <Services/><Contact/>
+      </section></div>
+      {business.emphasis === 'contact' ? <><Contact/><Services/></> : <><Services/><Contact/></>}
     </main>
     <footer><div className="footer-inner"><span className="footer-brand">{business.name}</span>
-      <small>{words.demo}</small><a href="#top">{words.top}<Icon name="down"/></a></div></footer>
+      <small>{words.demo}</small><a href="#top">{words.top}<Icon name="down"/></a>
+      {business.runtimeImage?.mode === 'licensed' && <small className="image-credit">
+        <a href={business.runtimeImage.source} rel="noreferrer">{business.runtimeImage.artist}</a>
+        {' · '}<a href={business.runtimeImage.license_url} rel="noreferrer">{business.runtimeImage.license}</a>
+        {' · '}{he ? 'חתוך והותאם לגודל' : 'Cropped and resized'}
+      </small>}
+      {automotive && !business.runtimeImage && <small className="image-credit">
+        <a href="https://commons.wikimedia.org/wiki/File:Car_repair_in_an_auto_shop_with_tools_and_equipment_present_on_the_floor_and_a_partially_disassembled_vehicle_on_a_lift.jpg" rel="noreferrer">{words.imageCredit}</a>
+        {' · '}<a href="https://creativecommons.org/licenses/by/2.0/" rel="noreferrer">CC BY 2.0</a>
+      </small>}</div></footer>
+    {(business.phone || business.whatsapp) && <div className="mobile-contact"><ContactLink/></div>}
   </div>
 }

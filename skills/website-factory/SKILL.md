@@ -49,15 +49,17 @@ its tool dispatcher in the live app; do NOT imply that routing equals execution.
 
 ## Static commercial demo
 
-The commercial renderer uses the existing verified-facts contract. The reviewed Elias Motors record and its sources are in `examples/elias-motors/`. A verified phone number enables calling. WhatsApp requires its own verified number. The original brake-disc illustration is generated locally and depicts a component.
+The commercial renderer uses the existing verified-facts contract. The reviewed Elias Motors record and its sources are in `examples/elias-motors/`. A verified phone number enables calling. WhatsApp requires its own verified number. Automotive previews group verified services and use a responsive, credited workshop photograph. Hebrew pages load the local Rubik font.
 
 ```powershell
-python -m core.capabilities.website_factory --commercial --slug elias-motors-review --facts-file skills/website-factory/examples/elias-motors/facts.json --approve-design --approve-facts
-Set-Location .jarvis/website-demos/elias-motors-review/commercial-preview
+python -m core.capabilities.website_factory --commercial --slug elias-motors-client-review --facts-file skills/website-factory/examples/elias-motors/facts.json --approve-design --approve-facts
+Set-Location .jarvis/website-demos/elias-motors-client-review/commercial-preview
 npm.cmd install --no-audit --no-fund
 npm.cmd run build
 ```
 
-Open `dist/index.html` locally. The build prerenders the React components and structured data from the reviewed JSON. The public package consists of static HTML, CSS and local assets. It carries a private-demo notice and a search-engine exclusion. Review changes to the evidence before regenerating into a new slug. Existing source edits are protected.
+Open `dist/index.html` locally. The build prerenders the React components, social metadata and service offers from the reviewed JSON. The package contains static HTML, CSS and local assets under a restrictive content policy. The client preview carries a search-engine exclusion. Review any evidence changes before regenerating into a new slug. Existing source edits are protected.
 
-From the repository root, run the browser checks with `python -m core.capabilities.website_review --dist .jarvis/website-demos/elias-motors-review/commercial-preview/dist --facts skills/website-factory/examples/elias-motors/facts.json --out .jarvis/website-demos/elias-motors-review/review`. Choose a fresh output directory on each run. The report covers phone and desktop layouts, verified service and contact values, keyboard navigation, SEO metadata and local loading measurements.
+Use UI/UX Pro Max for visual direction and Impeccable for critique. Use Marketing Skills and Humanizer for concise, evidence-backed copy. Apply Anti-Slop to mobile reflow and interface copy. Review the built page with Agent Browser and the SEO Audit checklist.
+
+From the repository root, run `python -m core.capabilities.website_review --dist .jarvis/website-demos/elias-motors-client-review/commercial-preview/dist --facts skills/website-factory/examples/elias-motors/facts.json --out .jarvis/website-demos/elias-motors-client-review/review`. Choose a fresh output directory on each run. The report covers layouts, verified facts, working navigation, keyboard focus, SEO, script policy and loading measurements.

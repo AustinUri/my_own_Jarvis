@@ -34,6 +34,7 @@ class Orchestrator(QObject):
     spoken_text_ready = Signal(str)
     log_ready = Signal(str)
     error_raised = Signal(str)
+    skill_activity_ready = Signal(dict)
 
     def __init__(self, base_dir: Path, config: AppConfig):
         super().__init__()
@@ -41,6 +42,7 @@ class Orchestrator(QObject):
         self.config = config
         self.tools = ToolRegistry(base_dir, config)
         self.agent = JarvisAgent(config, self.tools, log=self.log_ready.emit)
+        self.agent.skill_activity = self.skill_activity_ready.emit
         self.resource_governor = ResourceGovernor(config)
         self.speaker = Speaker(config)
         self.aliases_path = base_dir / 'memory' / 'custom_aliases.json'
@@ -539,7 +541,7 @@ class Orchestrator(QObject):
             language = self.agent.detect_language(clean)
             self.log_ready.emit(f"Remote JARVIS request received from {source}.")
             with self._agent_lock:
-                reply = self.agent.process(clean)
+                reply = self.agent.process(clean, workstation=False)
             self.transcript_ready.emit(f"[PHONE] {clean}", language)
             self.response_ready.emit(reply.gui_text, reply.user_language)
             return {"ok": True, "text": reply.gui_text, "spoken_text": reply.spoken_text,

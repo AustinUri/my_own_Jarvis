@@ -31,6 +31,39 @@ def requests_local_episode(request: str) -> bool:
     return bool(_EPISODE_REQUEST.fullmatch(words.rstrip(".!? ").replace("’", "'")))
 
 
+def workstation_workflow(request: str) -> str | None:
+    """Route explicit workstation requests. Generic chat keeps its existing tool policy."""
+    text = re.sub(r"^(?:hey\s+)?(?:jarvis|please)[\s,:]+", "", request.strip().lower())
+    text = re.sub(r"^please\s+", "", text)
+    if re.fullmatch(r'retry workflow \d{8}-\d{6}-[a-f0-9]{8}', text):
+        return 'workflow-retry'
+    if re.match(r"^(?:create|generate|make|produce)\b", text):
+        for family, pattern in {
+            "reel": r"\breels?\b", "anime-edit": r"\banime edit\b",
+            "music": r"\b(?:music|song)\b", "whatsapp-business": r"\bwhatsapp business\b",
+        }.items():
+            if re.search(pattern, text) and "factory" in text:
+                return family
+    if re.match(r"^(?:audit|qa|test)\b", text) and re.search(r"\b(?:website|seo|site)\b", text):
+        return "website-audit"
+    if re.match(r"^(?:research|verify)\b", text) and re.search(r"\b(?:facts|business|https?)\b", text):
+        return "business-research"
+    if re.match(r"^(?:review|improve)\b", text) and re.search(r"\b(?:code|python)\b", text):
+        return "code-review"
+    if re.match(r"^(?:create|build|write|draft|generate|make)\b", text):
+        if re.search(r"\b(?:marketing plan|marketing brief|marketing strategy)\b", text):
+            return "marketing"
+        if re.search(r"\b(?:business website|website)\b", text):
+            return "website-factory"
+        if re.search(r"\b(?:original animated video|original cartoon|animated episode)\b", text):
+            return "video-factory"
+    if re.match(r"^(?:תבנה|בנה|צור)\s+אתר", text):
+        return "website-factory"
+    if requests_local_episode(request):
+        return "video-factory"
+    return None
+
+
 ROUTES = {
     "video-production": (
         "youtube-video-factory",

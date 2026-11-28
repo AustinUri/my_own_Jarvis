@@ -12,7 +12,8 @@ from core.capabilities.youtube_autopilot.visual_contract import audit_storyboard
 
 class RepoProjectSkillTests(unittest.TestCase):
     def test_first_party_skill_definitions_in_repo(self):
-        for name in ('youtube-video-factory', 'website-factory'):
+        for name in ('youtube-video-factory', 'website-factory', 'israel-site-scout',
+                     'code-review', 'code-tutor', 'project-memory', 'claude-code-local'):
             c = get_capability(name)
             self.assertIsNotNone(c)
             self.assertEqual(c.source, 'jarvis-project')

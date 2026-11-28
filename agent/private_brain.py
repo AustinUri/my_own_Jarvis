@@ -95,6 +95,9 @@ class PrivateBrain:
             out = {key: s[key] for key in fields}
             out["cost_confirmed"] = bool(self._confirmed and self._confirmed == s.get("grant"))
             out["enabled"] = s["enabled"] and out["cost_confirmed"]
+            out["connection"] = ("blocked" if s["blocked"] else
+                                 "signed-in" if s["connected"] else "disconnected")
+            out["checks"] = s.get("checks", {})
             return out
 
     def connect(self):
@@ -121,7 +124,8 @@ class PrivateBrain:
                 raise BrainError("The account changed during sign-in. Reopen provider settings.")
             self.store.write_session(s, session)
             s.update(connected=True, grant=uuid.uuid4().hex, plan_type=session.get("plan_type") or "",
-                     enabled=False, models=[], model="", active="None", error="", blocked="")
+                     enabled=False, models=[], model="", active="None", error="", blocked="", blocked_kind="")
+            s.setdefault("checks", {}).pop("ChatGPT", None)
             self._confirmed = None
         try:
             self.refresh_models()
@@ -134,7 +138,8 @@ class PrivateBrain:
             session = self.store.read_session(s)
             self._confirmed = None
             s.update(connected=False, enabled=False, models=[], model="", error="", active="None",
-                     blocked="", plan_type="", grant="")
+                     blocked="", blocked_kind="", plan_type="", grant="")
+            s.setdefault("checks", {}).pop("ChatGPT", None)
             if session:
                 self.store.write_session(s, {k: session[k] for k in ("sub", "client_id") if k in session})
         if session.get("refresh_token"):
@@ -152,7 +157,7 @@ class PrivateBrain:
     def _handle_plan_error(self, state, err):
         state["error"] = str(err)
         if err.kind in {"limit", "ineligible", "permission", "revoked", "expired"}:
-            state.update(blocked=str(err), enabled=False)
+            state.update(blocked=str(err), blocked_kind=err.kind, enabled=False)
         if err.kind == "revoked":
             session = self.store.read_session(state)
             self.store.write_session(state, {k: session[k] for k in ("sub", "client_id")})
@@ -164,7 +169,7 @@ class PrivateBrain:
         with self.store.edit() as s:
             if not s["connected"]:
                 raise BrainError("Connect with ChatGPT first.")
-            if s["blocked"]:
+            if s["blocked"] and (inference or s.get("blocked_kind") != "limit"):
                 raise BrainError(s["blocked"])
             if inference and (not s["enabled"] or not self._confirmed or self._confirmed != s["grant"]):
                 raise BrainError("Confirm the ChatGPT cost controls and enable plan usage first.")
@@ -228,6 +233,8 @@ class PrivateBrain:
 
     def confirm_cost(self, confirmed):
         with self.store.edit() as s:
+            if confirmed and s.get("blocked_kind") == "limit":
+                s.update(blocked="", blocked_kind="", error="")
             if confirmed and (not s["connected"] or not s["model"] or s["blocked"]
                               or s["plan_type"].lower() not in {"", "plus", "pro"}):
                 raise BrainError(s["blocked"] or "Connect an eligible personal Plus or Pro account first.")
@@ -256,11 +263,44 @@ class PrivateBrain:
         except PlanError as err:
             raise self._failed_request(session, grant, err) from None
 
-    def smoke(self):
-        answer = self._plan_answer(SMOKE_QUESTION, "")
+    def smoke(self, language="en"):
+        prompt = "ענה בעברית בלבד במשפט קצר המאשר שהחיבור תקין." if language == "he" else SMOKE_QUESTION
+        answer = self._plan_answer(prompt, "")
         with self.store.edit() as s:
             s.update(active="ChatGPT", error="")
+            s.setdefault("checks", {})["ChatGPT"] = "Live response completed"
         return answer
+
+    def test_connection(self, provider):
+        if provider not in ("ChatGPT", "Qwen", "Gemma"):
+            raise BrainError("Select ChatGPT, Qwen or Gemma.")
+        try:
+            if provider == "ChatGPT":
+                self.refresh_models()
+                result = "OAuth model discovery reachable. Live inference is a separate test."
+            elif provider == "Qwen" and isinstance(self.local, LocalChat):
+                from agent.provider import OpenAICompatibleProvider
+                roster = self.local.request("models")['data']
+                ids = [row['id'] for row in roster if 'qwen' in row.get('id', '').casefold()]
+                model = MODEL_KEYS['qwen'] if MODEL_KEYS['qwen'] in ids else next(iter(ids), None)
+                if not model:
+                    raise BrainError("No Qwen model is available in LM Studio.")
+                endpoint = self.local.url._replace(path='/v1').geturl()
+                answer = OpenAICompatibleProvider(endpoint, model, api_key='', timeout=40).chat_without_reasoning(
+                    SMOKE_QUESTION, max_tokens=30)['content']
+                result = f"Live Qwen response completed: {answer[:90]}"
+            else:
+                answer = self.local(provider.lower(), SMOKE_QUESTION, "")
+                result = f"Live local response completed: {answer[:90]}"
+        except (OSError, RuntimeError, KeyError, ValueError) as exc:
+            with self.store.edit() as s:
+                s.setdefault("checks", {})[provider] = "Connection test failed. Check settings and try again."
+            if isinstance(exc, BrainError):
+                raise
+            raise BrainError(f"{provider} did not complete the connection test.") from None
+        with self.store.edit() as s:
+            s.setdefault("checks", {})[provider] = result
+        return result
 
     def ask(self, project, question):
         question = question.strip()

@@ -42,6 +42,11 @@ PACKS = ROOT / ".jarvis" / "skill-fabric" / "packs"
 
 
 CAPABILITIES: dict[str, Capability] = {
+    "image-factory": Capability(
+        name="image-factory", kind="runtime", source="jarvis-project",
+        local_path=ROOT / "skills" / "image-factory",
+        load_mode="on-demand", trust="trusted", dependencies=("Pillow", "psutil"),
+    ),
     # Project-owned first-party skills; their source lives inside this Git repo.
     # These are NOT harvested third-party packs.
     "youtube-video-factory": Capability(
@@ -58,6 +63,46 @@ CAPABILITIES: dict[str, Capability] = {
         source="jarvis-project",
         local_path=ROOT / "skills" / "website-factory",
         load_mode="on-demand",
+        trust="trusted",
+    ),
+    "israel-site-scout": Capability(
+        name="israel-site-scout",
+        kind="skill",
+        source="jarvis-project",
+        local_path=ROOT / "skills" / "israel-site-scout",
+        load_mode="manual",
+        trust="trusted",
+    ),
+    "code-review": Capability(
+        name="code-review",
+        kind="skill",
+        source="jarvis-project",
+        local_path=ROOT / "skills" / "code-review",
+        load_mode="manual",
+        trust="trusted",
+    ),
+    "code-tutor": Capability(
+        name="code-tutor",
+        kind="skill",
+        source="jarvis-project",
+        local_path=ROOT / "skills" / "code-tutor",
+        load_mode="manual",
+        trust="trusted",
+    ),
+    "project-memory": Capability(
+        name="project-memory",
+        kind="skill",
+        source="jarvis-project",
+        local_path=ROOT / "skills" / "project-memory",
+        load_mode="manual",
+        trust="trusted",
+    ),
+    "claude-code-local": Capability(
+        name="claude-code-local",
+        kind="skill",
+        source="jarvis-project",
+        local_path=ROOT / "skills" / "claude-code-local",
+        load_mode="manual",
         trust="trusted",
     ),
 

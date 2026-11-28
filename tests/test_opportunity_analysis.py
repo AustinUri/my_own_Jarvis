@@ -82,8 +82,9 @@ class OpportunityTests(unittest.TestCase):
 
     @patch("agent.provider.gaming_reason", return_value=None)
     @patch.object(OpenAICompatibleProvider, "list_models", return_value=["wanted"])
-    @patch("agent.provider.urllib.request.urlopen")
-    def test_native_chat_payload_and_final_message(self, urlopen, models, game):
+    @patch("agent.provider.urllib.request.build_opener")
+    def test_native_chat_payload_and_final_message(self, opener, models, game):
+        urlopen = opener.return_value.open
         urlopen.return_value.__enter__.return_value.read.return_value = b'{"output":[{"type":"reasoning","content":"private"},{"type":"message","content":"ok"}]}'
         provider = OpenAICompatibleProvider("http://127.0.0.1:1234/v1", "wanted")
         self.assertEqual(provider.chat_without_reasoning("rank"), {"content": "ok"})
@@ -101,8 +102,9 @@ class OpportunityTests(unittest.TestCase):
 
     @patch("agent.provider.gaming_reason", return_value=None)
     @patch.object(OpenAICompatibleProvider, "list_models", return_value=["wanted"])
-    @patch("agent.provider.urllib.request.urlopen")
-    def test_native_reasoning_only_rejected(self, urlopen, models, game):
+    @patch("agent.provider.urllib.request.build_opener")
+    def test_native_reasoning_only_rejected(self, opener, models, game):
+        urlopen = opener.return_value.open
         urlopen.return_value.__enter__.return_value.read.return_value = b'{"output":[{"type":"reasoning","content":"private"}]}'
         with self.assertRaisesRegex(ProviderError, "no final message"):
             OpenAICompatibleProvider("http://127.0.0.1:1234/v1", "wanted").chat_without_reasoning("rank")

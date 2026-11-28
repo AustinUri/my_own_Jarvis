@@ -5,6 +5,7 @@ import json
 import hashlib
 import re
 import shutil
+import time
 from pathlib import Path
 
 from core.capabilities.registry import get_capability
@@ -19,9 +20,27 @@ ACTIVE_MANIFEST = ROOT / ".jarvis" / "skill-fabric" / "active.json"
 
 MANAGED_PREFIX = "jarvis-"
 
+# Agent Browser's installed revision carries this workflow outside its skills/ tree.
+# Keep the historical harvest index intact and resolve these files as instructions only.
+DOGFOOD = {
+    "SKILL.md": "83afc0f6ce5598ae56ab06c7e18090d6769ec0a9a2abb3a12df240a81c77ed02",
+    "references/issue-taxonomy.md": "dee7e925f7fe001903de6cc14f9656bcda90d069bbf65a2273f22202efebba09",
+    "templates/dogfood-report-template.md": "55eef9286e32e595dcfca30db76352e9f1d149a78b60b54644eb701072364f35",
+}
 
 class ActivationError(RuntimeError):
     pass
+
+
+def _rename_skill(source: Path, target: Path) -> None:
+    for attempt in range(5):
+        try:
+            source.rename(target)
+            return
+        except PermissionError as exc:
+            if getattr(exc, 'winerror', None) not in (5, 32) or attempt == 4 or target.exists():
+                raise
+            time.sleep(.06 * (2 ** attempt))
 
 
 def _slug(value: str) -> str:
@@ -114,6 +133,14 @@ def skills_for(capability_name: str) -> list[dict]:
         return [{"name": capability_name, "source": "jarvis-project",
                  "path": str((local / "SKILL.md").relative_to(ROOT).as_posix())}]
     pack_id = _pack_id(capability_name)
+    if capability_name == "agent-browser":
+        folder = Path(pack_id) / "skill-data" / "dogfood"
+        for relative, expected in DOGFOOD.items():
+            path = (PACKS / folder / relative).resolve()
+            if (not path.is_relative_to(PACKS.resolve()) or not path.is_file()
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != expected):
+                return []
+        return [{"name": "dogfood", "source": pack_id, "path": (folder / "SKILL.md").as_posix()}]
 
     return [
         item
@@ -258,6 +285,10 @@ def activate(
             recorded = json.loads(recorded_path.read_text(encoding="utf-8"))
             if recorded.get("source") != capability_name or recorded.get("hashes") != _hash_files(destination):
                 raise ActivationError(f"Project skill was locally edited; refusing overwrite: {destination}")
+            if recorded["hashes"] == source_hashes and any(
+                row.get("destination") == destination_name for row in _load_manifest()["active"]
+            ):
+                return destination
         # Copy to staging and then replace to avoid incomplete skill activation.
         staging = SKILLS_DIR / (destination_name + ".installing")
         if staging.exists():
@@ -272,15 +303,15 @@ def activate(
             if backup.exists():
                 shutil.rmtree(staging)
                 raise ActivationError(f"Previous activation backup exists: {backup}")
-            destination.rename(backup)
+            _rename_skill(destination, backup)
             try:
-                staging.rename(destination)
+                _rename_skill(staging, destination)
             except Exception:
-                backup.rename(destination)
+                _rename_skill(backup, destination)
                 raise
             shutil.rmtree(backup)
         else:
-            staging.rename(destination)
+            _rename_skill(staging, destination)
     else:
         if destination.exists():
             shutil.rmtree(destination)

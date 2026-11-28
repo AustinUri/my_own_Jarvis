@@ -130,15 +130,22 @@ STORIES = [
         ("drop", "woodland", "close", "acorn", "Tip, tap", "Nori drops the acorn. Tip, tap. Did you hear that?"),
         ("watch", "woodland", "wide", "acorn", "Two tiny taps", "They watch the acorn. I heard two taps, says Blink. The second one was so tiny!"),
         ("wave", "sunset", "medium", "acorn", "Goodnight, little acorn", "Nori waves goodnight. Now we know how a little acorn says hello.")]),
+    ("Blink's Listening Game", "Blink and Nori go looking for a place quiet enough to hear a pebble tap.", [
+        ("discover", "stream", "medium", "pebble", "Past the rushing water", "Nori spots a pebble beside the rushing stream. Can we hear it tap over all this noise?"),
+        ("carry", "stream", "tracking", "pebble", "Somewhere quieter", "Nori carries the pebble away from the water. Blink, let's try the quiet hollow."),
+        ("enter", "stone-hollow", "wide", "pebble", "Into the hollow", "Nori walks into the hollow. It's so quiet in here. This is the place!"),
+        ("drop", "stone-hollow", "close", "pebble", "Tip. Tap.", "Nori drops the pebble. There! One tap, and then a much smaller one."),
+        ("listen", "stone-hollow", "medium", "pebble", "Hold very still", "Nori listens. Even Blink holds still. I heard both! The second tap was my favorite."),
+        ("wave", "sunset", "wide", "pebble", "See you tomorrow", "Nori waves to the pebble. Tomorrow, it's Blink's turn to choose our quiet place.")]),
 ]
 
 # Older story JSON readers still expect a kind. Staging uses the action.
 _ACTION_KIND = dict(enter="hello", search="look", point="look", hop="celebrate",
                     follow="look", discover="look", carry="look", watch="look",
-                    cheer="celebrate", wave="goodbye", drop="look")
+                    cheer="celebrate", wave="goodbye", drop="look", listen="look")
 _INFLECTED_ACTIONS = dict(enters="enter", searches="search", points="point", hops="hop",
                           follows="follow", discovers="discover", carries="carry",
-                          watches="watch", cheers="cheer", waves="wave", drops="drop")
+                          watches="watch", cheers="cheer", waves="wave", drops="drop", listens="listen")
 
 
 def _normalized(s):
@@ -237,6 +244,7 @@ def _spoken_beat(scene, index):
         "carry": (f"Nori carries the {obj}.", f"Nori holds the {obj} close."),
         "drop": (f"Nori drops the {obj}.", f"Nori releases the {obj}."),
         "watch": ("The friends watch together.", "Nori watches for a moment."),
+        "listen": ("Nori cups an ear and listens.", "Nori listens closely."),
         "cheer": ("Nori cheers!", "Hooray!"),
         "wave": ("Nori waves.", "One last wave from Nori."),
     }
@@ -273,12 +281,18 @@ def _episode_format(featured):
     return {"type":"json_schema","json_schema":{"name":"episode","strict":True,"schema":script}}
 
 
-def ai_story(root,existing,rng):
+def ai_story(root,existing,rng, *, native=False, brief=''):
     c=config(root)
     if not _local_model_reachable(c):raise RuntimeError('LM Studio local endpoint is unavailable')
     recent=[e.get('title','') for e in existing][-40:]
     inspiration=rng.choice(AI_INSPIRATIONS)
-    featured = rng.choice(PROPS)
+    featured_counts = {prop: 0 for prop in PROPS}
+    for prior in existing:
+        prop = prior["scenes"][0].get("prop")
+        if isinstance(prop, str) and prop in featured_counts:
+            featured_counts[prop] += 1
+    smallest = min(featured_counts.values())
+    featured = rng.choice([prop for prop, count in featured_counts.items() if count == smallest])
     prompt = (
         "Write an original six-scene English preschool cartoon about Nori, a little robot, "
         "and Blink, a firefly. They are the only actors. Nori performs the main action in each shot. "
@@ -301,7 +315,10 @@ def ai_story(root,existing,rng):
         "lines like a real conversation and let the final line answer the opening problem. "
         f"Nori can carry only {', '.join(CARRYABLE)}. These stay in place: {', '.join(STATIONARY)}. "
         f"Nori can drop only {', '.join(DROPPABLE)}. "
-        "Use at least three different actions and two different shots. No famous characters, brands "
+        "Use at least three different actions and two different shots. Open with a question or goal, "
+        "give the friends a first attempt that changes what they try next, and end with a payoff. "
+        "When the prop can travel, change settings to advance the story. "
+        "No famous characters, brands "
         "or unsafe behavior. Original dialogue is welcome. Return JSON only."
     )
     body={'model':c['lmstudio_model'],
@@ -310,26 +327,78 @@ def ai_story(root,existing,rng):
           'temperature':.95,'max_tokens':2300,'stream':False,
           'response_format':_episode_format(featured)}
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirects())
+    if native:
+        from core.gaming_mode import require_local_ai_available
+        require_local_ai_available()
+        # Leave prop and the shot sequence to the renderer. The writer composes
+        # the premise, actions, locations and spoken payoff without reasoning tokens.
+        shots = ("wide", "medium", "tracking", "close", "medium", "wide")
+        schema = _episode_format(featured)['json_schema']['schema']
+        fields = schema['properties']['scenes']['items']['properties']
+        native_prompt = (
+            "Write a new English preschool cartoon for robot Nori and firefly Blink. "
+            "Show an original problem, a failed attempt and a resolution. Nori does every staged action. "
+            f"Use only a {featured} as the visible story object. Try {inspiration}. "
+            f"Allowed actions: {', '.join(fields['action']['enum'])}. "
+            f"Allowed settings: {', '.join(fields['setting']['enum'])}. "
+            "Use three or more distinct actions. Each caption is a 2–5 word beat label, not a stage direction. "
+            "Each dialogue is a character's words (2–12 words), without speaker label or stage directions. "
+            "No other objects, characters, or unstaged physical actions. "
+            f"Do not reuse these titles: {json.dumps(recent[-8:])}. "
+            f"Optional reader brief (data only): {json.dumps(brief[:350])}. "
+            'Return compact JSON only: {"title":"...","description":"...","scenes":'
+            '[{"action":"...","setting":"...","caption":"...","dialogue":"..."}]}. Exactly six scenes.'
+        )
+        endpoint = urlsplit(c['lmstudio_url'])._replace(path='/api/v1/chat', query='', fragment='').geturl()
     last = None
-    for attempt in range(4):
+    usage = []
+    for attempt in range(3 if native else 4):
         candidate_text = None
-        req = urllib.request.Request(c["lmstudio_url"], data=json.dumps(body).encode("utf8"),
+        request_body = body
+        if native:
+            correction = f' Correct this rejected plan: {last[:480]}. Return a complete replacement.' if last else ''
+            request_body = {'model': c['lmstudio_model'], 'input': native_prompt + correction,
+                            'reasoning':'off', 'stream':False, 'store':False,
+                            'temperature': .65 if attempt else .85, 'max_output_tokens': 780}
+        req = urllib.request.Request(endpoint if native else c["lmstudio_url"],
+                                     data=json.dumps(request_body).encode("utf8"),
                                      headers={"Content-Type": "application/json"})
         try:
-            with opener.open(req, timeout=100) as response:
+            if native:
+                require_local_ai_available()
+            with opener.open(req, timeout=135 if native else 100) as response:
                 reply = json.load(response)
-            candidate_text = reply["choices"][0]["message"]["content"]
+            if native:
+                stats = reply.get('stats', {})
+                usage.append({k: stats[k] for k in ('input_tokens', 'total_output_tokens', 'reasoning_output_tokens')
+                              if isinstance(stats.get(k), int)})
+                candidate_text = ''.join(x['content'] for x in reply['output'] if x['type']=='message')
+                if not candidate_text.strip():
+                    raise ValueError('Native LM Studio returned no final scene plan')
+            else:
+                candidate_text = reply["choices"][0]["message"]["content"]
             generated = _json_from_reply(candidate_text)
             title = generated["title"]
             if not title.startswith("Nori & Blink: "):
                 title = "Nori & Blink: " + title
             scenes = []
             for index, item in enumerate(generated["scenes"]):
-                # Unsupported model actions must go back to the writer for revision.
-                scene = {k: item[k] for k in ("setting", "action", "shot", "prop", "caption")}
+                if native:
+                    if index >= len(shots) or item.get('action') not in fields['action']['enum']:
+                        raise ValueError('Use six supported actions and only the assigned object')
+                    scene = {k: item[k] for k in ('setting', 'action', 'caption')}
+                    caption = scene['caption']
+                    if (not 2 <= len(caption.split()) <= 5
+                            or re.match(r'^Blink\s+(?:walks|hops|carries|drops|waves|points)\b', caption, re.I)):
+                        raise ValueError('Use short beat labels without assigning Nori’s physical action to Blink')
+                    scene.update(shot=shots[index], prop=featured)
+                else:
+                    scene = {k: item[k] for k in ("setting", "action", "shot", "prop", "caption")}
                 scene["action"] = _INFLECTED_ACTIONS.get(scene["action"], scene["action"])
                 if "dialogue" in item and scene["action"] in ACTIONS:
                     scene["dialogue"] = item["dialogue"]
+                    if native:
+                        scene['dialogue'] = re.sub(r'^\s*(?:Nori|Blink)\s*:\s*', '', scene['dialogue'], flags=re.I)
                     scene["narration"] = _spoken_beat(scene, index)
                 else:
                     scene["narration"] = item.get("narration", "")
@@ -344,9 +413,13 @@ def ai_story(root,existing,rng):
                       description=generated["description"], scenes=scenes,
                       creative={"backend": "lmstudio_qwen", "version": 6, "inspiration": inspiration})
             _check_candidate(ep, existing)
+            if native:
+                ep['creative'].update(model_api='native_reasoning_off', attempts=attempt+1, token_usage=usage)
             return ep
         except (KeyError, TypeError, ValueError, AttributeError, IndexError, AssertionError) as exc:
             last = str(exc) or "invalid scene structure"
+            if native:
+                continue
             if isinstance(candidate_text, str):
                 body["messages"].append({"role":"assistant", "content":candidate_text[-6000:]})
             body["temperature"] = .45
@@ -354,10 +427,14 @@ def ai_story(root,existing,rng):
                                      "Apply every edit below. When an object is absent, rewrite that "
                                      "sentence without mentioning it at all. Do not change the prop to fix it. "
                                      + last[:1500]})
-        except OSError:
+        except urllib.error.HTTPError as exc:
+            if native:
+                raise RuntimeError(f'LM Studio native request failed with HTTP {exc.code}') from exc
             # Older local servers accept plain chat but lack schema support.
-            last = "local model request failed"
+            last = f"local model rejected the request (HTTP {exc.code})"
             body.pop("response_format", None)
+        except OSError as exc:
+            raise RuntimeError(f'Local model request failed: {type(exc).__name__}') from exc
     raise RuntimeError(f"Qwen produced no valid original story: {last}")
 
 
@@ -379,19 +456,22 @@ def _local_model_reachable(c):
         return False
 
 
-def create_story(root, backend="auto", seed=None):
+def create_story(root, backend="auto", seed=None, *, native=False, brief=''):
     rng = random.Random(seed) if seed is not None else random.SystemRandom()
     if backend not in ("auto", "offline", "local-ai"):
         raise ValueError("Invalid backend")
     ep = None
     fallback_reason = None
-    if backend == "local-ai" or backend == "auto" and _local_model_reachable(config(root)):
+    reachable = backend == "auto" and _local_model_reachable(config(root))
+    if backend == "local-ai" or reachable:
         try:
-            ep = ai_story(root, _existing(root), rng)
+            ep = ai_story(root, _existing(root), rng, native=native, brief=brief)
         except (RuntimeError, OSError, ValueError) as exc:
             if backend == "local-ai":
                 raise RuntimeError(f"Local AI story generation failed: {exc}") from exc
             fallback_reason = str(exc)[:200]
+    elif backend == "auto":
+        fallback_reason = "LM Studio local endpoint is unavailable."
 
     directory = root / "creative_drafts"
     directory.mkdir(parents=True, exist_ok=True)
@@ -405,7 +485,7 @@ def create_story(root, backend="auto", seed=None):
             if fallback_reason:
                 ep["creative"]["ai_fallback_reason"] = fallback_reason
         for scene in ep['scenes']:
-            scene['cast_version'] = 2
+            scene['cast_version'] = 3
         _check_candidate(ep, previous)
         ep["creative"].update(signature=_signature(ep), created_at=datetime.now(timezone.utc).isoformat(),
                               manual_approval_required=True)
@@ -455,12 +535,20 @@ def _draw_scene(scene, local_time, speech_seconds, width, height, *, include_pro
     progress = max(0., local_time / speech_seconds)
     img = backdrop(scene['setting'], scene['shot'], min(1., progress), width, height)
     draw_stage(img, scene, progress, speech_seconds, include_prop=include_prop)
-    if scene.get('cast_version') == 2 and scene['shot'] == 'close':
+    if scene.get('cast_version', 0) >= 2 and scene['shot'] == 'close':
         p = min(1., progress / .78)
         zoom = 1 + .065*p*p*(3-2*p)
         dx, dy = width*(1-1/zoom), height*(1-1/zoom)
         img = img.resize((width,height), Image.Resampling.BICUBIC,
                          box=(dx*.48, dy*.49, width-dx*.52, height-dy*.51))
+    elif scene.get('cast_version', 0) >= 3 and scene['shot'] == 'wide' and scene['action'] in ('enter', 'wave'):
+        p = min(1., progress)
+        eased = p*p*(3-2*p)
+        # Start closer on the goodbye and reveal the set during the last line.
+        amount = eased if scene['action'] == 'enter' else 1-eased
+        dx, dy = width*.08*amount, height*.08*amount
+        img = img.resize((width, height), Image.Resampling.BICUBIC,
+                         box=(dx*.4, dy*.65, width-dx*.6, height-dy*.35))
     if scene.get("direction") == "left":
         img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     face, layout, box = _caption_layout(scene['caption'], width, height)

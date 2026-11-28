@@ -109,6 +109,16 @@ class CommandRouter(QObject):
         if action == 'submit_text':
             text = str(payload.get('text') or '')
             self.bridge.submit_text.emit(text)
+        elif action in ('skill_open_folder', 'skill_open_artifact'):
+            from core.capabilities.orchestration import artifact
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+            try:
+                kind = 'folder' if action == 'skill_open_folder' else str(payload.get('kind', ''))
+                target = artifact(self.orchestrator.base_dir, str(payload.get('run', '')), kind)
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
+            except (OSError, ValueError):
+                self.publish('log', 'The workflow output folder is unavailable.')
         elif action == 'push_to_talk':
             self.bridge.push_to_talk.emit()
         elif action == 'test_microphone':
@@ -278,6 +288,8 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     server: WorkspaceServer | None = None
+    from core.capabilities.orchestration import activity_snapshot as skill_snapshot
+    state['skillActivity'] = skill_snapshot(base_dir, include_catalog=True)
 
     def snapshot() -> dict:
         return {
@@ -301,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
             'hololabResult': state.get('hololabResult') or {},
             'surfaceStatus': state.get('surfaceStatus') or {},
             'activity': state.get('activity') or [],
+            'skillActivity': state['skillActivity'],
         }
 
     def publish(event_type: str, payload) -> None:
@@ -319,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         elif event_type == 'hololab_result': state['hololabResult'] = payload
         elif event_type == 'surface_status': state['surfaceStatus'] = payload
         elif event_type == 'activity': state['activity'] = activity.snapshot()
+        elif event_type == 'skill_activity': state['skillActivity'] = {**state['skillActivity'], **payload}
         if server is not None:
             server.publish(event_type, payload)
 
@@ -449,8 +463,10 @@ def main(argv: list[str] | None = None) -> int:
         snapshot_provider=snapshot,
         profile_store=profile_store,
         on_client_connected=prepare_arrival_briefing,
+        port=args.port,
     )
     orchestrator.tools.set_ui_event_sink(lambda action, payload: publish('ui_command', {'action': action, 'payload': payload}))
+    orchestrator.skill_activity_ready.connect(lambda payload: publish('skill_activity', payload))
 
     def push_activity(event: dict | None) -> None:
         if not event:
@@ -473,7 +489,9 @@ def main(argv: list[str] | None = None) -> int:
     def on_transcript(text: str, lang: str) -> None:
         state['transcript'] = text
         publish('transcript', {'text': text, 'language': lang})
-        sync_memory_turn('user', text)
+        from core.capabilities.router import workstation_workflow
+        if not workstation_workflow(text):
+            sync_memory_turn('user', text)
         if (text or '').strip() and text != '[nothing heard]' and getattr(config, 'agent_mesh_enabled', True):
             try:
                 resources = resource_governor.snapshot().to_dict()
@@ -486,7 +504,8 @@ def main(argv: list[str] | None = None) -> int:
         state['response'] = text
         state['responseLanguage'] = lang
         publish('response', {'text': text, 'language': lang})
-        sync_memory_turn('assistant', text)
+        if '\nTrace: var/skill-runs/' not in text:
+            sync_memory_turn('assistant', text)
         if getattr(config, 'agent_mesh_enabled', True):
             publish('agent_mesh', agent_mesh.complete(resource=resource_governor.snapshot().to_dict()))
         push_activity(activity.output(text))

@@ -127,7 +127,8 @@ class ConversationHandler(QWebEngineUrlSchemeHandler):
                 else:
                     result = {"collections": brain.memory.collections()}
                 status = brain.status()
-                result.update(active=status["active"], error=status["error"])
+                result.update(active=status["active"], error=status["error"],
+                              connection=status.get("connection"), checks=status.get("checks", {}))
             except Exception as exc:
                 from workspace.private_ai_dialog import _safe_error
                 result = {"error": _safe_error(exc)}

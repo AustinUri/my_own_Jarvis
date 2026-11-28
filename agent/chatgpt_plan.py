@@ -54,10 +54,16 @@ def _service_error(code, status=0):
     if code in ("invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired",
                 "refresh_token_invalidated", "refresh_token_reused"):
         return PlanError("revoked", "The ChatGPT grant is no longer usable. Sign in again.")
-    if code == "subscription_sharing_usage_limit_exceeded" or status == 429:
+    if code == "subscription_sharing_usage_limit_exceeded":
         return PlanError("limit", "ChatGPT usage limit reached. Review Usage in ChatGPT Settings.")
     if code == "subscription_sharing_user_not_eligible":
         return PlanError("ineligible", "This ChatGPT account or workspace is ineligible for plan use.")
+    if status == 429:
+        return PlanError("limit", "OpenAI throttled this request. Check the JARVIS app allowance in ChatGPT Usage before retrying.")
+    if code == "subscription_sharing_unsupported_capability":
+        return PlanError("unsupported", "The selected ChatGPT model or request option is unsupported. Refresh models and choose another listed model.")
+    if code == "subscription_sharing_route_not_supported":
+        return PlanError("unsupported", "OpenAI did not admit this request on the official ChatGPT plan Responses route.")
     if status in (401, 403) or code in ("subscription_sharing_invalid_user", "invalid_client",
             "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context"):
         return PlanError("permission", "OpenAI declined access for this registration or workspace.")
@@ -224,7 +230,11 @@ class ChatGPTPlan:
                     code = detail.get("code") if isinstance(detail, dict) else detail
                 except (PlanError, OSError, HTTPException):
                     code = ""
-            raise _service_error(code, error.code) from None
+            failure = _service_error(code, error.code)
+            request_id = error.headers.get('x-request-id', '') if error.headers else ''
+            safe = re.fullmatch(r'(?:req_|request_)[A-Za-z0-9_-]{4,100}', request_id or '')
+            failure.args = (f'{failure} (HTTP {error.code}' + (f', {request_id}' if safe else '') + ')',)
+            raise failure from None
         except (URLError, OSError, HTTPException):
             raise PlanError("network", "Could not reach OpenAI or the connection was interrupted.") from None
         except ValueError:
@@ -287,7 +297,7 @@ class ChatGPTPlan:
                 raise ValueError
             scope = reply.get("scope")
             scopes = scope.split() if scope is not None else (previous.get("scopes", []) if nonce is None else [])
-            refresh_token = reply.get("refresh_token", "")
+            refresh_token = reply.get("refresh_token", previous.get("refresh_token", "") if nonce is None else "")
             if "offline_access" in scopes and (not isinstance(refresh_token, str) or not refresh_token):
                 raise ValueError
             earliest = _timestamp(reply.get("earliest_refresh_at") or 0)
@@ -405,6 +415,11 @@ def _stream_answer(stream):
                 chunks.append(event["delta"])
             elif kind == "response.completed":
                 answer = "".join(chunks)
+                if not answer.strip():
+                    output = event.get("response", {}).get("output", [])
+                    answer = "".join(block["text"] for item in output if item.get("type") == "message"
+                                     for block in item.get("content", []) if block.get("type") == "output_text"
+                                     and isinstance(block.get("text"), str))
                 if not answer.strip():
                     raise PlanError("incomplete", "ChatGPT completed without returning text.")
                 return answer

@@ -2,6 +2,7 @@ import unittest
 
 from PIL import Image, ImageChops
 
+from core.capabilities.youtube_autopilot.foley import action_cues
 from core.capabilities.youtube_autopilot.stage import draw_stage, sample_pose
 from core.capabilities.youtube_autopilot.visual_contract import ACTIONS, PROPS, SHOTS
 
@@ -67,6 +68,18 @@ class CharacterStageTests(unittest.TestCase):
                 draw_stage(end, plan, .53, 4, include_prop=False)
                 diff = ImageChops.difference(start,end).convert('L')
                 self.assertGreater(sum(diff.histogram()[20:]), 100)
+
+    def test_listening_foley_follows_the_first_reaction_frame(self):
+        plan = scene('listen', 'pebble')
+        for fps in (20, 30):
+            seconds = 3.72
+            cue, = action_cues(plan, {'speech_seconds': seconds}, fps)
+            frame = cue['frame']
+            before = sample_pose(plan, (frame-1)/(seconds*fps), seconds)
+            reaction = sample_pose(plan, frame/(seconds*fps), seconds)
+            self.assertEqual(before.expression, 'intent')
+            self.assertEqual(reaction.expression, 'amazed')
+            self.assertLess(before.hand[1], before.feet[1] - 100)
 
 
 if __name__ == '__main__':
