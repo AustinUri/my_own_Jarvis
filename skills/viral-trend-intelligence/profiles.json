@@ -1,0 +1,20 @@
+{
+  "music": {
+    "region": "US",
+    "topics": [
+      {"article": "Electronic dance music", "aliases": ["EDM"], "creative_angle": "Tell a playful original story about finding a beat and making music together"},
+      {"article": "Phonk", "creative_angle": "Create an original short about discovering a punchy rhythm in ordinary sounds"},
+      {"article": "Dubstep", "creative_angle": "Build an original story around a soft rhythmic buildup and a surprising musical payoff"},
+      {"article": "Synthwave", "creative_angle": "Tell an original story that uses a warm sunset palette and a repeating retro rhythm"}
+    ]
+  },
+  "anime": {
+    "region": "US",
+    "topics": [
+      {"article": "Pokémon", "aliases": ["Pokétoon", "Pikachu", "寶可夢", "ポケモン"], "creative_angle": "Tell an original story about friendship with a small fantasy creature"},
+      {"article": "Dragon Ball", "aliases": ["DBZ", "Goku"], "creative_angle": "Use a playful training montage with original characters finding a way to work together"},
+      {"article": "Naruto", "aliases": ["Shippuden", "Boruto"], "creative_angle": "Create an original dusk adventure where patience and teamwork solve a puzzle"},
+      {"article": "Anime", "creative_angle": "Use expressive scene cuts and an original illustrated landscape"}
+    ]
+  }
+}

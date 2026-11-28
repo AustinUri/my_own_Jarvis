@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -49,6 +49,36 @@ def reel_topics(brief):
 
 
 def runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
+    plan = _runtime_plan(workflow, brief)
+    if workflow == 'reel' and not illustrated_draft(brief):
+        steps = (RuntimeStep('footage', 'reel-footage'),
+                 RuntimeStep('trend-evidence', 'trend-evidence', ('footage',)),
+                 RuntimeStep('style', 'reel-auto-style', ('footage',)),
+                 RuntimeStep('script', 'reel-production-script', ('footage', 'style', 'trend-evidence')))
+        return (*steps, *(replace(step, needs=('footage', 'style', 'script', 'narration', 'captions'))
+                          if step.name == 'render' else step for step in plan if step.name not in ('script', 'visuals')))
+    if workflow in {'video-factory', 'reel', 'anime-edit', 'music'} and re.search(
+        r'\btrend[- ]driven\b|\btrend (?:profile|platform)\b', brief, re.I
+    ):
+        plan = (RuntimeStep('trend-evidence', 'trend-evidence'),
+                replace(plan[0], needs=('trend-evidence', *plan[0].needs)), *plan[1:])
+    if workflow in {'reel', 'anime-edit'} and re.search(r'\bstyle profile\b', brief, re.I):
+        plan = (RuntimeStep('style', 'style-use'), *(
+            replace(step, needs=(*step.needs, 'style')) if step.adapter in
+            {'reel-script', 'reel-visuals', 'reel-render', 'anime-sources', 'anime-render'} else step for step in plan
+        ))
+    return plan
+
+
+def illustrated_draft(brief):
+    return bool(re.search(r'\billustrated draft\b', brief, re.I))
+
+
+def _runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
+    if workflow == 'viral-radar':
+        return (RuntimeStep('trend-evidence', 'trend-evidence'),)
+    if workflow == 'video-style':
+        return (RuntimeStep('analyze', 'style-analyze'),)
     if workflow == 'website-factory':
         design = ('ui-ux-pro-max/ui-ux-pro-max', 'marketing-skills/copywriting')
         if any(word in brief.casefold() for word in ('mobile', 'rtl', 'hebrew', 'עברית')):

@@ -259,11 +259,27 @@ function renderSkills(body){
   const data=state.skillActivity||{}, query=qs('[data-skill-filter]',body)?.value||''
   const runs=Array.isArray(data.runs)?data.runs:[]
   const exports=Array.isArray(data.export_queue)?data.export_queue:[]
+  const trends=Array.isArray(data.viral_radar)?data.viral_radar:[]
   const openIds=new Set([...body.querySelectorAll('details[open]')].map(el=>el.dataset.run))
   body.innerHTML=`<div class="skills-panel">
     <p class="skills-count">${Number(data.harvested||0)} harvested instructions · ${(data.workflows||[]).length} runnable workflows</p>
     <label class="skill-search">Find instructions <input data-skill-filter value="${attr(query)}" type="search" placeholder="Name or task"></label>
     <ul data-skill-results></ul>
+    <section class="skill-export-queue" aria-label="Viral Radar">
+      <h4>Viral Radar</h4>
+      <button type="button" data-trend-refresh="music">Refresh music trends</button>
+      <button type="button" data-trend-refresh="anime">Refresh anime trends</button>
+      ${trends.length?`<ul>${trends.map(row=>`<li>${esc(row.profile)} · ${esc(row.topic||'No ranked opportunity')} · ${esc(row.basis)}
+      ${row.views_per_hour==null?'':` · ${Number(row.views_per_hour).toLocaleString()} ${esc(row.view_definition.replaceAll('_',' '))}/hour on ${esc(row.platform)}`}
+      ${Object.entries(row.engagement||{}).filter(([,value])=>value!=null).map(([name,value])=>` · ${Number(value).toLocaleString()} ${esc(name)} per 100 views`).join('')}
+      ${row.creator_outlier?.is_outlier?` · ${Number(row.creator_outlier.multiple).toLocaleString()}× creator baseline`:''}
+      ${row.days_7==null?'':` · ${Number(row.days_7).toLocaleString()} Wikipedia article views in seven days (secondary)`}
+      ${row.source?` · <a href="${attr(row.source)}" target="_blank" rel="noopener noreferrer">Source</a>`:''}
+      ${row.reference_count?` · ${Number(row.reference_count)} public references checked`:''}
+      ${row.sound_count?` · ${Number(row.sound_count)} sounds growing in supplied samples`:''}
+      <br><small>${esc(row.observed_at)} · ${Object.entries(row.sources).map(([key,value])=>esc(key+' '+value)).join(' · ')}</small>
+      </li>`).join('')}</ul>`:'<p>Refresh to collect public trend evidence.</p>'}
+    </section>
     ${exports.length?`<section class="skill-export-queue" aria-label="Prepared exports">
       <h4>Prepared exports</h4><ul>${exports.map(row=>`<li>
       <a data-skill-artifact="${attr(row.id)}" data-kind="zip" href="/skill-artifacts/${encodeURIComponent(row.id)}/zip/">${esc(row.title)}</a>
@@ -280,13 +296,14 @@ function renderSkills(body){
       }).join('')}
       <div class="skill-links">${(run.links||[]).map(kind=>kind==='folder'
         ? `<button data-skill-folder="${attr(run.id)}">Output folder</button>`
-        : `<a data-skill-artifact="${attr(run.id)}" data-kind="${attr(kind)}" target="_blank" rel="noopener" href="/skill-artifacts/${encodeURIComponent(run.id)}/${kind}/${kind==='site'?'index.html':''}">${esc(({site:'Website',output:'Deliverable',image:'Image',provenance:'Image provenance',mobile:'Mobile preview',desktop:'Desktop preview',zip:'ZIP',trace:'Trace'})[kind])}</a>`).join('')}
+        : `<a data-skill-artifact="${attr(run.id)}" data-kind="${attr(kind)}" target="_blank" rel="noopener" href="/skill-artifacts/${encodeURIComponent(run.id)}/${kind}/${kind==='site'?'index.html':''}">${esc(({site:'Website',output:'Deliverable',image:'Image',provenance:'Image provenance',mobile:'Mobile preview',desktop:'Desktop preview',zip:'ZIP',trend:'Trend evidence',trace:'Trace'})[kind])}</a>`).join('')}
         ${run.retryable?`<button data-skill-retry="${attr(run.id)}">Retry failed stage</button>`:''}</div></details>`).join(''):'<p>No workflow runs yet.</p>'}</div>
     </div>`
   const search=qs('[data-skill-filter]',body), results=qs('[data-skill-results]',body)
   const filter=()=>{const term=search.value.toLowerCase().trim(); results.innerHTML=term?(data.catalog||[]).filter(skill=>[skill.id,...skill.tasks].some(value=>value.includes(term))).slice(0,24).map(skill=>`<li>${esc(skill.id)} · ${skill.tasks.map(esc).join(', ')} · ${esc(skill.mode)}</li>`).join('')||'<li>No matching instructions.</li>':''}
   search.oninput=filter
   filter()
+  body.querySelectorAll('[data-trend-refresh]').forEach(button=>button.onclick=()=>{button.disabled=true;send('submit_text',{text:'Refresh Viral Radar for trend profile '+button.dataset.trendRefresh})})
   body.querySelectorAll('[data-skill-folder]').forEach(button=>button.onclick=()=>send('skill_open_folder',{run:button.dataset.skillFolder}))
   if(window.jarvisDesktopChat)body.querySelectorAll('[data-skill-artifact]').forEach(link=>link.onclick=event=>{
     event.preventDefault();send('skill_open_artifact',{run:link.dataset.skillArtifact,kind:link.dataset.kind})

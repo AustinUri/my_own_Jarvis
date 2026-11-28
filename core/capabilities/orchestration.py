@@ -48,6 +48,8 @@ def _status(trace):
 
 
 def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
+    from .viral_trends import dashboard_summary
+
     root = root.resolve()
     records = []
     for path in sorted((root / 'var' / 'skill-runs').glob('*/trace.json'), reverse=True)[:18]:
@@ -63,7 +65,7 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
                            if k in step} for step in trace['steps']],
                 'output': trace.get('output'),
                 'retryable': status in {'failed', 'interrupted'} and (path.parent / 'request.json').is_file(),
-                'links': [kind for kind in ('site', 'output', 'image', 'provenance', 'mobile', 'desktop', 'zip', 'trace', 'folder')
+                'links': [kind for kind in ('site', 'output', 'image', 'provenance', 'mobile', 'desktop', 'zip', 'trend', 'trace', 'folder')
                           if _artifact_exists(root, trace['id'], kind)],
                 'trace': path.relative_to(root).as_posix(),
             })
@@ -82,6 +84,7 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
         except (OSError, ValueError, KeyError, TypeError):
             continue
     snapshot = {'harvested': len(rows), 'workflows': sorted(ADAPTER_FAMILIES), 'export_queue': queue,
+                'viral_radar': dashboard_summary(root),
                 'future': ['whatsapp-business'], 'runs': records}
     if include_catalog:
         snapshot['catalog'] = [{key: row[key] for key in ('id', 'tasks', 'mode', 'dependency_status')} for row in rows]
@@ -90,7 +93,7 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
 
 ADAPTER_FAMILIES = {'website-factory', 'website-audit', 'business-research',
                     'video-factory', 'code-review', 'marketing', 'reel', 'reel-series',
-                    'anime-edit', 'music', 'social-export'}
+                    'anime-edit', 'music', 'social-export', 'viral-radar', 'video-style'}
 RUN_ID = re.compile(r'\d{8}-\d{6}-[a-f0-9]{8}')
 
 
@@ -108,7 +111,8 @@ def artifact(root, ident, kind, member=""):
     output = (root / trace['output']).resolve() if trace.get('output') else None
     if kind == 'folder':
         return job
-    limits = {'trace': job / 'trace.json', 'zip': job / ('export.zip' if trace['workflow'] == 'social-export' else 'website.zip'),
+    limits = {'trace': job / 'trace.json', 'trend': job / 'trend-evidence.json',
+              'zip': job / ('export.zip' if trace['workflow'] == 'social-export' else 'website.zip'),
               'image': job / 'images/image-960.webp', 'provenance': job / 'images/provenance.json',
               'desktop': job / 'website-qa/desktop.png', 'mobile': job / 'website-qa/mobile.png'}
     site_root = (root / '.jarvis' / 'website-demos').resolve()
@@ -133,6 +137,12 @@ def _artifact_exists(root, ident, kind):
     except (ValueError, OSError, TypeError):
         return False
 RUNTIME_SKILLS = {
+    'reel-footage': (('reel-factory', 'rights manifest and source timeline'),),
+    'reel-auto-style': (('video-style-analyzer', 'PySceneDetect, OpenCV and Librosa'),),
+    'reel-production-script': (('reel-factory', 'source-grounded edit planning'),),
+    'style-analyze': (('video-style-analyzer', 'FFmpeg, OpenCV, PySceneDetect and Librosa'),),
+    'style-use': (('video-style-analyzer', 'local style profile'),),
+    'trend-evidence': (('viral-trend-intelligence', 'authorized social snapshots, public post references and secondary attention'),),
     'facts': (('website-factory', 'verified-facts'),),
     'build': (('website-factory', 'npm, TypeScript, Vite'),),
     'audit': (('agent-browser', 'local Chromium'), ('website-factory', 'static review')),
@@ -385,6 +395,14 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                 path = (root / saved['output']).resolve()
                 if not path.is_relative_to(root) or not path.exists():
                     raise ValueError('A checkpoint is missing. Resubmit the original request.')
+                if step.adapter == 'trend-evidence':
+                    from datetime import timedelta
+                    from .viral_trends import REPORT_VERSION
+                    saved_trend = json.loads(path.read_text(encoding='utf-8'))
+                    age = datetime.now(timezone.utc) - datetime.fromisoformat(saved_trend['observed_at'])
+                    if saved_trend.get('version') != REPORT_VERSION or not timedelta() <= age < timedelta(hours=6):
+                        break
+                    path = _write(job / 'trend-evidence.json', saved_trend)
                 context[step.name] = path
                 if step.name == 'design':
                     context['emphasis'] = saved['emphasis']
@@ -416,7 +434,22 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
         try:
             if any(need not in context for need in step.needs):
                 raise RuntimeError('A prerequisite stage did not complete.')
-            if step.adapter == 'facts':
+            production_request = request
+            if 'trend-evidence' in context and 'footage' not in context:
+                from .viral_trends import creative_brief
+                production_request = creative_brief(request, json.loads(context['trend-evidence'].read_text(encoding='utf-8')), workflow)
+            if step.adapter == 'trend-evidence':
+                from .viral_trends import opportunity, profile_name, refresh, requested_references
+                footage = json.loads(context['footage'].read_text(encoding='utf-8')) if 'footage' in context else {}
+                profile = profile_name(request, 'anime-edit' if footage.get('niche') == 'anime' else workflow)
+                trend = refresh(root, profile, force=workflow == 'viral-radar', public_references=requested_references(request))
+                target = ('anime-edit' if profile == 'anime' else 'reel') if workflow == 'viral-radar' else workflow
+                selected = trend['selected_opportunity'] = opportunity(trend, target, request)
+                entry['skills'].extend(trend['method_references'])
+                entry['notice'] = (f"Selected {selected['topic']} for {selected['audience']} using {selected['basis']}."
+                                   if selected else 'No ranked opportunity. Check source coverage in the evidence receipt.')
+                result = _write(job / 'trend-evidence.json', trend)
+            elif step.adapter == 'facts':
                 try:
                     facts_path, data = _facts(root, request)
                 except ValueError:
@@ -540,8 +573,10 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
             elif step.adapter == 'story':
                 video_home = manager.setup(root / 'var' / 'youtube_autopilot')
                 backend = 'offline' if re.search(r'\boffline (?:library|curated)\b', request, re.I) else 'local-ai'
+                if backend == 'offline' and 'trend-evidence' in context:
+                    raise ValueError('Trend-driven episodes require the local AI writer to use the evidence brief.')
                 episode, path = creative_factory.create_story(video_home, backend=backend,
-                                                               native=True, brief=request)
+                                                               native=True, brief=production_request)
                 entry['writer'] = episode['creative']['backend']
                 entry['usage'] = episode['creative'].get('token_usage')
                 entry['output'] = path.relative_to(root).as_posix()
@@ -559,35 +594,59 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                 if not audit['storyboard']['ok'] or 'mechanical_qa' not in audit['render_report']:
                     raise RuntimeError('The rendered episode failed independent audit.')
                 result = video_home / 'creative_drafts' / 'reports' / (episode['id'] + '.json')
+            elif step.adapter.startswith('style-'):
+                from . import video_style
+                if step.adapter == 'style-analyze':
+                    from .viral_trends import references
+                    entry['skills'].extend(references('video-lens'))
+                    result = video_style.analyze(root, job, request)
+                else:
+                    result = video_style.use(root, job, request)
+            elif step.adapter in ('reel-footage', 'reel-auto-style', 'reel-production-script'):
+                from . import reel_motion
+                from .reel_factory import read
+                if step.adapter == 'reel-footage':
+                    result = reel_motion.source(root, job, request)
+                elif step.adapter == 'reel-auto-style':
+                    from .viral_trends import references
+                    entry['skills'].extend(references('video-lens'))
+                    result = reel_motion.style(root, job, request, read(context['footage']))
+                else:
+                    result = reel_motion.plan(job, read(context['footage']), read(context['trend-evidence']), read(context['style']))
             elif step.adapter.startswith('reel-'):
                 from . import reel_factory as reel
+                style = reel.read(context['style']) if 'style' in context else None
                 if step.instructions:
                     selected, _ = instruction_context(step.instructions)
                     entry['skills'].extend({**skill, 'mode': 'instruction'} for skill in selected)
                 if step.adapter == 'reel-script':
-                    result = reel.script(request, entry, job)
+                    result = reel.script(production_request, entry, job, style=style)
                 elif step.adapter == 'reel-visuals':
-                    result = reel.visuals(context['script'], job, request)
+                    result = reel.visuals(context['script'], job, request, style=style)
                 elif step.adapter == 'reel-voice':
                     result = reel.narration(root, job, context['script'], request, entry)
                 elif step.adapter == 'reel-captions':
-                    result = reel.captions(root, context['narration'], job, entry)
+                    result = reel.captions(root, context['narration'], job, entry,
+                                           script_path=context['script'] if 'footage' in context else None)
                 elif step.adapter == 'reel-render':
                     result = output = reel.render(root, job, context)
                 else:
                     result = reel.verify(context['render'], job)
             elif step.adapter.startswith('anime-'):
                 from . import anime_edit
+                style = anime_edit.read(context['style']) if 'style' in context else None
                 if step.adapter == 'anime-sources':
-                    result = anime_edit.sources(root, job, request)
+                    result = anime_edit.sources(root, job, request, creative_direction=production_request if production_request != request else '',
+                                               style=style, receipt=entry)
                 elif step.adapter == 'anime-render':
-                    result = output = anime_edit.edit(root, job, context['sources'])
+                    result = output = anime_edit.edit(root, job, context['sources'], style=style)
                 else:
                     result = anime_edit.verify(context['render'], job)
             elif step.adapter.startswith('music-'):
                 from . import music_factory as music
                 if step.adapter == 'music-master':
-                    result = output = music.produce_track(root, job, request, entry, prior=prior if resume else None)
+                    result = output = music.produce_track(root, job, request, entry, prior=prior if resume else None,
+                                                         creative_direction=production_request if production_request != request else '')
                 elif step.adapter == 'music-verify':
                     result = music.verify(root, context['master'], job)
                 else:

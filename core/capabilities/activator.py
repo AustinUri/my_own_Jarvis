@@ -133,7 +133,7 @@ def skills_for(capability_name: str) -> list[dict]:
         return [{"name": capability_name, "source": "jarvis-project",
                  "path": str((local / "SKILL.md").relative_to(ROOT).as_posix())}]
     pack_id = _pack_id(capability_name)
-    if capability_name == "remotion":
+    if capability_name in {"remotion", "viral-scout"}:
         lock = json.loads((ROOT / "skills" / "harvest-lock.json").read_text(encoding="utf-8"))
         source = next(item for item in lock["supplements"] if item["id"] == pack_id)
         verified = []

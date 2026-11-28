@@ -179,14 +179,26 @@ def _decode(content):
         return ImageOps.exif_transpose(image).convert('RGB')
 
 
-def _comfy(prompt, seed, resources):
+def _comfy(prompt, seed, resources, *, portrait=False):
     endpoint = os.environ.get('JARVIS_COMFYUI_URL','').rstrip('/')
     path = Path(os.environ.get('JARVIS_COMFYUI_SDXL_CHECKPOINT',''))
     u = urlsplit(endpoint)
     if (u.scheme,u.hostname,u.path,u.username,u.password,u.query,u.fragment) != ('http','127.0.0.1','',None,None,'',''):
         raise ValueError('Configure an owner-operated loopback ComfyUI server first.')
     compact = os.environ.get('JARVIS_COMFYUI_PROFILE') == 'compact'
+    offload = os.environ.get('JARVIS_COMFYUI_SERIAL_OFFLOAD') == '1'
     ram_needed, vram_needed = (4096, 3072) if compact else (8192, 6144)
+    if offload and compact and portrait:
+        vram_needed = 2816
+    if offload:
+        # Opt-in for a dedicated local server sharing memory with the text model.
+        _read(endpoint + '/free', maximum=4096, payload={'unload_models': True, 'free_memory': True})
+        for _ in range(12):
+            time.sleep(1)
+            resources = hardware()
+            if (resources['ram_free_mib'] >= ram_needed and
+                    any(gpu['vram_free_mib'] >= vram_needed for gpu in resources['nvidia'])):
+                break
     ram_free = resources['ram_free_mib']
     vram_free = max((g['vram_free_mib'] for g in resources['nvidia']), default=0)
     if ram_free < ram_needed or vram_free < vram_needed:
@@ -200,12 +212,16 @@ def _comfy(prompt, seed, resources):
             raise ValueError('SDXL checkpoint does not match the published SHA-256.')
     def node(type_, **inputs):
         return {'class_type':type_, 'inputs':inputs}
+    wide, short = (768, 512) if compact else (960, 640)
+    width, height = (short, wide) if portrait else (wide, short)
+    negative = 'text, lettering, logos, watermarks'
+    if portrait:
+        negative += ', collage, storyboard, multi-panel, split screen, diptych, comic panels, speech bubbles, frames, borders'
     graph = {
         '1': node('CheckpointLoaderSimple', ckpt_name=SDXL),
         '2': node('CLIPTextEncode', clip=['1',1], text=prompt),
-        '3': node('CLIPTextEncode', clip=['1',1], text='text, lettering, logos, watermarks'),
-        '4': node('EmptyLatentImage', width=768 if compact else 960,
-                  height=512 if compact else 640, batch_size=1),
+        '3': node('CLIPTextEncode', clip=['1',1], text=negative),
+        '4': node('EmptyLatentImage', width=width, height=height, batch_size=1),
         '5': node('KSampler', model=['1',0], positive=['2',0], negative=['3',0], latent_image=['4',0],
                   seed=seed, steps=18 if compact else 22, cfg=6, sampler_name='euler', scheduler='normal', denoise=1),
         '6': node('VAEDecode', samples=['5',0], vae=['1',2]),
@@ -236,25 +252,30 @@ def _comfy(prompt, seed, resources):
             return _decode(data), {'mode':'diffusion','model':'SDXL 1.0 base','source':SDXL_URL,
                                    'license':'CreativeML Open RAIL++-M','checkpoint_sha256':SDXL_SHA256,
                                    'prompt_id':ident, 'profile':'compact' if compact else 'standard',
-                                   'native_dimensions':[768,512] if compact else [960,640]}
+                                   'native_dimensions':[width, height]}
         time.sleep(2)
     raise ValueError(f'Local ComfyUI did not finish within {timeout} seconds. Check its local queue before retrying.')
 
 
 def produce(folder: Path, facts: dict, *, consumer='website', mode='illustration', design='editorial',
-            query=''):
+            query='', portrait=False):
     if consumer not in CONSUMERS or mode not in {'illustration','licensed','diffusion'}:
         raise ValueError('Unsupported image consumer or source mode.')
     started = time.monotonic()
     resources = hardware()
     prompt = _prompt(facts, consumer, design)
+    if portrait:
+        subject = str(facts.get('category') or facts.get('name') or '')[:110]
+        prompt = (f'Single full-bleed vertical film still of {subject}. {design[:100]}. '
+                  'One continuous composition, one camera angle, centered main subject and deliberate negative space. '
+                  'Photographic lighting, clean edges, image only.')
     seed = int.from_bytes(hashlib.sha256(prompt.encode()).digest()[:6], 'big')
     if mode == 'licensed':
         if not 3 <= len(query) <= 100:
             raise ValueError('Provide a short public image search subject.')
         image, origin = _licensed(query)
     elif mode == 'diffusion':
-        image, origin = _comfy(prompt, seed, resources)
+        image, origin = _comfy(prompt, seed, resources, portrait=portrait)
     else:
         image = _procedural(facts, consumer, design, seed)
         origin = {'mode':'illustration', 'model':'JARVIS procedural editorial illustration v1',
@@ -262,7 +283,8 @@ def produce(folder: Path, facts: dict, *, consumer='website', mode='illustration
     folder.mkdir(parents=True, exist_ok=False)
     derivatives = []
     for width in (480,960):
-        derivative = ImageOps.fit(image, (width, width*2//3), Image.Resampling.LANCZOS)
+        height = width * 16 // 9 if portrait else width * 2 // 3
+        derivative = ImageOps.fit(image, (width, height), Image.Resampling.LANCZOS)
         variance = sum(ImageStat.Stat(derivative).stddev)/3
         if variance < 8:
             raise ValueError('Image QA rejected a flat or empty render.')
@@ -271,7 +293,7 @@ def produce(folder: Path, facts: dict, *, consumer='website', mode='illustration
         with Image.open(file) as saved:
             saved.verify()
         data = file.read_bytes()
-        derivatives.append({'file':file.name,'width':width,'height':width*2//3,'bytes':len(data),
+        derivatives.append({'file':file.name,'width':width,'height':height,'bytes':len(data),
                             'sha256':hashlib.sha256(data).hexdigest(),'pixel_variance':round(variance,2)})
     origin.update(consumer=consumer, prompt=prompt, seed=seed, hardware=resources,
                   duration_ms=round((time.monotonic()-started)*1000), derivatives=derivatives,

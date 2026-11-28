@@ -37,6 +37,17 @@ def workstation_workflow(request: str) -> str | None:
     text = re.sub(r"^please\s+", "", text)
     if re.fullmatch(r'retry workflow \d{8}-\d{6}-[a-f0-9]{8}', text):
         return 'workflow-retry'
+    if re.match(r'^(?:refresh|run|open) viral radar\b', text):
+        return 'viral-radar'
+    if re.match(r'^(?:analyze|analyse) video style\b', text):
+        return 'video-style'
+    if re.match(r'^repurpose\b', text) and re.search(r'\breel\b', text):
+        return 'reel'
+    text = re.sub(r'\btrend (?:profile|platform) [a-z0-9-]+\b', '', text)
+    if re.match(r"^(?:create|generate|make|produce)\b", text) and re.search(
+        r'\b(?:original animated video|original cartoon|animated episode)\b', text
+    ):
+        return 'video-factory'
     if (re.match(r'^(?:prepare|queue|package|create)\b', text)
             and re.search(r'\b(?:instagram|youtube|music distribution|digital music product)\b', text)
             and re.search(r'\b(?:export|distribution|product)\b', text)):
@@ -45,7 +56,7 @@ def workstation_workflow(request: str) -> str | None:
         if re.search(r'\breel series\b', text):
             return 'reel-series'
         for family, pattern in {
-            "reel": r"\breels?\b", "anime-edit": r"\banime edit\b",
+            "reel": r"\breels?\b", "anime-edit": r"\b(?:anime edit|original edit)\b",
             "music": r"\b(?:music|song)\b", "whatsapp-business": r"\bwhatsapp business\b",
         }.items():
             if re.search(pattern, text) and (family in {"reel", "anime-edit", "music"} or "factory" in text):
@@ -61,8 +72,6 @@ def workstation_workflow(request: str) -> str | None:
             return "marketing"
         if re.search(r"\b(?:business website|website)\b", text):
             return "website-factory"
-        if re.search(r"\b(?:original animated video|original cartoon|animated episode)\b", text):
-            return "video-factory"
     if re.match(r"^(?:תבנה|בנה|צור)\s+אתר", text):
         return "website-factory"
     if requests_local_episode(request):

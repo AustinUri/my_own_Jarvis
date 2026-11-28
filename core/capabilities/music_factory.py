@@ -92,7 +92,7 @@ def _ace(job, request, bpm, seconds, sources, seed, prior=None):
     raise ValueError('ACE-Step exceeded its local time budget. Retry this workflow to check the same task.')
 
 
-def produce_track(root, job, request, receipt, prior=None):
+def produce_track(root, job, request, receipt, prior=None, *, creative_direction=''):
     genres, decades, bpm = _style(request)
     project = re.search(r'\bmedia project ([a-z0-9-]+)\b', request, re.I)
     sources, evidence = [], []
@@ -110,7 +110,7 @@ def produce_track(root, job, request, receipt, prior=None):
             sources.append(staged)
     elif re.search(r'\bremix\b', request, re.I):
         raise ValueError('A remix requires an authorized media project and an audio permission record.')
-    seed = int.from_bytes(hashlib.sha256(request.encode()).digest()[:3], 'big')
+    seed = int.from_bytes(hashlib.sha256((creative_direction or request).encode()).digest()[:3], 'big')
     length = re.search(r'\b(\d{1,3})\s*(?:-\s*)?seconds?\b', request, re.I)
     seconds = int(length.group(1)) if length else 18
     if not 10 <= seconds <= 60:
@@ -144,7 +144,7 @@ def produce_track(root, job, request, receipt, prior=None):
         if sources and 'demucs' in request.casefold():
             sources = [separate(root, sources[0], job)]
             receipt['stem_engine'] = 'Demucs htdemucs CPU'
-        raw, origin = _ace(job, request, bpm, seconds, sources, seed, prior=prior)
+        raw, origin = _ace(job, creative_direction or request, bpm, seconds, sources, seed, prior=prior)
     mode = origin['engine']
     output = job / 'master.wav'
     execute(['ffmpeg', '-v', 'error', '-nostdin', '-protocol_whitelist', 'file,pipe', '-i', raw,

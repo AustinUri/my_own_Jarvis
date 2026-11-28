@@ -42,6 +42,20 @@ PACKS = ROOT / ".jarvis" / "skill-fabric" / "packs"
 
 
 CAPABILITIES: dict[str, Capability] = {
+    "video-style-analyzer": Capability(
+        name="video-style-analyzer", kind="runtime", source="jarvis-project",
+        local_path=ROOT / "skills" / "video-style-analyzer", load_mode="on-demand", trust="trusted",
+        dependencies=("FFmpeg", "OpenCV", "PySceneDetect", "Librosa"),
+    ),
+    "viral-scout": Capability(
+        name="viral-scout", kind="skill", source="disit-tech/viral-scout",
+        local_path=PACKS / "viral-scout", load_mode="on-demand", trust="reviewed",
+    ),
+    "viral-trend-intelligence": Capability(
+        name="viral-trend-intelligence", kind="runtime", source="jarvis-project",
+        local_path=ROOT / "skills" / "viral-trend-intelligence",
+        load_mode="on-demand", trust="trusted", dependencies=("Google Trends RSS", "Wikimedia Analytics API"),
+    ),
     "social-export": Capability(
         name="social-export", kind="runtime", source="jarvis-project", local_path=ROOT / "skills" / "social-export",
         load_mode="on-demand", trust="trusted", dependencies=("local artefacts", "FFmpeg"),

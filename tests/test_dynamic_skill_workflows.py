@@ -28,7 +28,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(plan[-1].needs, ('build',))
         self.assertIsNone(workstation_workflow('What is a good website?'))
         self.assertIsNone(workstation_workflow('Call Mum'))
-        reel = runtime_plan(workstation_workflow('Create a vertical reel'), '')
+        reel = runtime_plan(workstation_workflow('Create a vertical reel'), 'illustrated draft')
         self.assertEqual([step.name for step in reel],
                          ['script', 'visuals', 'narration', 'captions', 'render', 'verify'])
 
@@ -139,10 +139,12 @@ class LiveWorkstationTests(unittest.TestCase):
                 cases.append(('Generate an original animated video for Nori and Blink', 'video-factory', '.mp4'))
         if os.environ.get('JARVIS_TEST_REEL_FACTORY') == '1':
             cases = [(os.environ.get('JARVIS_TEST_REEL_REQUEST',
-                                      'Create an original vertical reel for beginners about keeping balcony basil alive'),
+                                      'Create an illustrated draft reel for beginners about keeping balcony basil alive'),
                       'reel', '.mp4')]
+        if os.environ.get('JARVIS_TEST_PRODUCTION_REEL') == '1':
+            cases = [('Repurpose reference run 20261128-210316-64f5e573 as a reel with Kokoro', 'reel', '.mp4')]
         if os.environ.get('JARVIS_TEST_REEL_SERIES') == '1':
-            cases = [('Create a reel series about balcony tomato seedlings with Kokoro | mint cuttings in a glass',
+            cases = [('Create a reel series about illustrated draft balcony tomato seedlings with Kokoro | illustrated draft mint cuttings in a glass',
                       'reel-series', '.json')]
         if os.environ.get('JARVIS_TEST_ANIME_EDIT') == '1':
             cases = [('Create an original anime edit with a moonlit forest and a cinematic beat',
@@ -154,6 +156,23 @@ class LiveWorkstationTests(unittest.TestCase):
             cases = [(export_request, 'social-export', '.json')]
         if request := os.environ.get('JARVIS_TEST_WEBSITE_REQUEST'):
             cases = [(request, 'website-factory', '.html')]
+        if style_request := os.environ.get('JARVIS_TEST_STYLE_REQUEST'):
+            cases = [(request, family, extension) for request, family, extension in (
+                (style_request, 'video-style', '.json'),
+                (os.environ.get('JARVIS_TEST_STYLED_EDIT'), 'anime-edit', '.mp4'),
+                (os.environ.get('JARVIS_TEST_STYLED_REEL'), 'reel', '.mp4'),
+            ) if request and (family != 'video-style' or request != 'reuse')]
+        if os.environ.get('JARVIS_TEST_TREND_VIDEO') == '1':
+            cases = [('Generate an original animated video for Nori and Blink, trend-driven, trend profile music',
+                      'video-factory', '.mp4')]
+        if os.environ.get('JARVIS_TEST_VIRAL_RADAR') == '1':
+            cases = [('Refresh Viral Radar for trend profile music', 'viral-radar', '.json')]
+        radar_references = os.environ.get('JARVIS_TEST_RADAR_REFERENCES') == '1'
+        if radar_references:
+            cases = [('Refresh Viral Radar for trend profile anime '
+                      'https://www.youtube.com/shorts/cMkp5zwcrZA '
+                      'https://www.tiktok.com/@scout2015/video/6718335390845095173 '
+                      'https://www.instagram.com/reel/Dd1gQBsCWE8/', 'viral-radar', '.json')]
         retry_id = os.environ.get('JARVIS_TEST_RETRY_MARKETING')
         if retry_id:
             cases = [(f'Retry workflow {retry_id}', 'marketing', '.md')]
@@ -169,11 +188,15 @@ class LiveWorkstationTests(unittest.TestCase):
                 browser('wait', '--text', '157 harvested instructions')
                 browser('eval', f"document.querySelector('[data-run=\"{retry_id}\"]').open = true")
                 browser('click', f'[data-skill-retry="{retry_id}"]')
+            elif workflow == 'viral-radar' and not radar_references:
+                browser('wait', '--text', 'Viral Radar')
+                browser('click', '[data-trend-refresh=music]')
             else:
                 browser('fill', '.composer input', request)
                 browser('press', 'Enter')
             until(lambda: len(responses) > count,
-                  timeout={'reel': 540, 'website-factory': 540, 'reel-series': 780, 'music': 590}.get(workflow, 320))
+                  timeout=720 if 'style profile' in request else
+                  {'reel': 540, 'website-factory': 540, 'reel-series': 780, 'music': 590}.get(workflow, 320))
             relative = responses[-1].split('Trace: ', 1)[1]
             trace = json.loads((ROOT / relative).read_text(encoding='utf-8'))
             self.assertEqual(trace['workflow'], workflow)
@@ -183,14 +206,43 @@ class LiveWorkstationTests(unittest.TestCase):
                 self.assertEqual(trace['steps'][0]['status'], 'reused')
             deliverable = ROOT / trace['output']
             self.assertEqual(deliverable.suffix, extension)
+            if workflow == 'viral-radar':
+                evidence = json.loads(deliverable.read_text(encoding='utf-8'))
+                self.assertEqual({item['id'] for item in evidence['method_references']}, {'viral-scout', 'last30days'})
+                if radar_references:
+                    self.assertEqual({row['platform'] for row in evidence['public_references']}, {'youtube', 'tiktok', 'instagram'})
+                    youtube = next(row for row in evidence['public_references'] if row['platform'] == 'youtube')
+                    self.assertEqual(youtube['verification'], 'public embed metadata')
+                    self.assertIn('Pokémon', {hit['topic'] for hit in youtube['title_matches']})
+                    self.assertNotIn('views', youtube)
+                    browser('wait', '--text', '3 public references checked')
+                elif evidence['selected_opportunity']:
+                    browser('wait', '--text', evidence['selected_opportunity']['topic'])
             if workflow == 'reel':
                 steps = {step['name']: step for step in trace['steps']}
                 self.assertTrue(any(s['id'] == 'remotion/remotion-render' for s in steps['render']['skills']))
                 receipt = json.loads((ROOT / steps['verify']['output']).read_text(encoding='utf-8'))
-                self.assertEqual((receipt['width'], receipt['height'], receipt['audio']), (720, 1280, 'aac'))
+                expected = (1080, 1920, 'aac') if receipt.get('production') else (720, 1280, 'aac')
+                self.assertEqual((receipt['width'], receipt['height'], receipt['audio']), expected)
+                if os.environ.get('JARVIS_TEST_PRODUCTION_REEL') == '1':
+                    self.assertTrue(receipt['production'])
+                    self.assertGreaterEqual(receipt['validated_scene_count'], 5)
+                    self.assertGreaterEqual(receipt['visible_cut_count'], 4)
+                    self.assertGreater(receipt['word_count'], 20)
+                    self.assertTrue({'footage', 'trend-evidence', 'style'}.issubset(steps))
+                if 'style profile' in request:
+                    self.assertTrue(json.loads((deliverable.parent / 'reel-props.json').read_text(encoding='utf-8'))['style']['profile'])
             if workflow == 'anime-edit':
                 receipt = json.loads((deliverable.parent / 'anime-edit-qa.json').read_text(encoding='utf-8'))
                 self.assertGreaterEqual(receipt['beat_cut_count'], 2)
+                if 'style profile' in request:
+                    self.assertTrue(json.loads((deliverable.parent / 'edit-timeline.json').read_text(encoding='utf-8'))['style_profile'])
+            if workflow == 'video-style':
+                profile = json.loads(deliverable.read_text(encoding='utf-8'))
+                self.assertEqual(profile['id'], trace['id'])
+                self.assertEqual(len(profile['source']['sha256']), 64)
+                self.assertGreater(len(profile['cuts_seconds']), 1)
+                self.assertGreater(len(profile['audio']['beats_seconds']), 3)
             if workflow == 'reel-series':
                 episodes = json.loads(deliverable.read_text(encoding='utf-8'))['episodes']
                 self.assertEqual(len({episode['id'] for episode in episodes}), 2)
@@ -204,6 +256,9 @@ class LiveWorkstationTests(unittest.TestCase):
                     metadata = json.loads(package.read('metadata.json'))
                     self.assertEqual(metadata['publish_status'], 'local_only')
                     self.assertIn('master.wav' if not metadata['platforms'] else 'video.mp4', package.namelist())
+                    evidence_path = ROOT / 'var/skill-runs' / metadata['source_run'] / 'trend-evidence.json'
+                    if evidence_path.is_file() and not json.loads(evidence_path.read_text(encoding='utf-8')).get('social_posts'):
+                        self.assertEqual(package.read('trend-evidence.json'), evidence_path.read_bytes())
                 browser('wait', '--text', 'Prepared exports')
                 link = f'.skill-export-queue [data-skill-artifact="{trace["id"]}"]'
                 browser('wait', link)
@@ -237,7 +292,14 @@ class LiveWorkstationTests(unittest.TestCase):
             if workflow == 'code-review':
                 subprocess.run(['git', 'apply', '--check', '--', str(deliverable)], cwd=ROOT, check=True)
             if workflow == 'video-factory':
-                self.assertEqual(trace['steps'][0]['writer'], 'lmstudio_qwen')
+                steps = {step['name']: step for step in trace['steps']}
+                self.assertEqual(steps['story']['writer'], 'lmstudio_qwen')
+                if 'trend-evidence' in steps:
+                    evidence = json.loads((ROOT / steps['trend-evidence']['output']).read_text(encoding='utf-8'))
+                    self.assertEqual(evidence['profile'], 'music')
+                    self.assertIsNotNone(evidence['ranked'][0]['days_7'])
+                    self.assertFalse(evidence['publication_approved'])
+                    self.assertIn('trend', orchestration.activity_snapshot(ROOT)['runs'][0]['links'])
                 if os.environ.get('JARVIS_TEST_IMAGE_COVER') == '1':
                     cover = ROOT / 'var/skill-runs' / trace['id'] / 'images/provenance.json'
                     self.assertEqual(json.loads(cover.read_text(encoding='utf-8'))['consumer'], 'video')

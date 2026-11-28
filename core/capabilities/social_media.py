@@ -35,6 +35,8 @@ def prepare(root, job, request):
         rights = read(media.parent / 'edit-timeline.json')['sources']
     if family == 'music':
         rights = read(media.parent / 'music-provenance.json')['rights']
+    if family == 'reel' and (media.parent / 'footage.json').is_file():
+        rights = read(media.parent / 'footage.json')['rights']
     if any('export' not in item['scope'] for item in rights):
         raise ValueError('The source rights allow editing only. Add export permission for each asset before packaging.')
     if family == 'reel':
@@ -52,6 +54,10 @@ def prepare(root, job, request):
                 'checklist': ['Review media, rights and required credits', 'Complete destination metadata',
                               'Approve the export separately before posting or distribution']}
     files = {'video.mp4' if family != 'music' else 'master.wav': media}
+    if (source / 'trend-evidence.json').is_file():
+        evidence = artifact(root, ident.group(1), 'trend')
+        if not read(evidence).get('social_posts'):
+            files['trend-evidence.json'] = evidence
     if family == 'reel' and (source / 'captions.json').is_file():
         files['captions.json'] = source / 'captions.json'
     if family == 'music':
