@@ -1,8 +1,44 @@
 # JARVIS development status
 
-Reviewed on 28 November 2026 on `feat/jarvis-unified-core`. This checkpoint covers the current factories, skill restore, dashboard and existing Android voice source. Earlier verification below is retained as history.
+Reviewed on 28 November 2026 on `feat/jarvis-unified-core`. This checkpoint adds the verified provider, website and media workflows to the earlier Android and skill restoration checkpoint. Local previews and receipts remain in the workspace.
 
-## Image Factory
+## Resume here
+
+- The media workflows, bilingual website build, ChatGPT plan inference and local SDXL and ACE-Step inference have live evidence below. Reel series and the export queue are local. Unattended recurring production, authorized franchise footage and third-party remix acceptance remain open. ACE-Step requires hardware headroom and tempo review.
+- Viral Trend Intelligence is pending. The six upstream repositories were reviewed for fit. Work stopped before implementation, source credentials, scheduling or a trend-driven render. Start with the numbered steps in [ROADMAP.md](ROADMAP.md). First add a permitted collector and configurable profiles, then verify history and metrics before connecting generation and the dashboard.
+- Exclude local credentials, caches, models, generated media and the five pre-existing Android build-script deletions from this checkpoint. Use [TOOL_REGISTRY.md](TOOL_REGISTRY.md) for the verified local runtime setup.
+
+## Development plan milestone 1
+
+- The official ChatGPT Responses route returned framed events with HTTP 200 and a `text/plain` media type. JARVIS now parses that stream while checking the terminal completion event. With the owner's extra-credit setting confirmed off, `gpt-6.2-sol` completed separate English and Hebrew probes. [Live receipt](var/sdxl-local/chatgpt-live.json)
+- Image Factory ran the pinned SDXL base checkpoint through local ComfyUI 0.46.0 and CUDA on the RTX 3070. The compact profile generated a native 768 × 512 image in 49.7 seconds end to end, including checksum validation and both WebP sizes. ComfyUI reported 33.2 seconds for its graph. [Image](var/sdxl-local/runs/20261128-175814/image-960.webp) · [Provenance](var/sdxl-local/runs/20261128-175814/provenance.json)
+- Website Factory now accepts a verified redirect between the apex domain and `www`, uses the requested city when researching, and handles punctuation in business names. Earlier bilingual attempts timed out in Qwen. The writer now requests compact locale records together, preserves explicit brand names, and returns a retryable failure when generation fails.
+- A new private Design Museum site completed from its public source and passed the production browser checks. Casa Cielo, an explicitly fictional Netanya restaurant, completed from one compact Qwen response. The output contains Hebrew RTL and English LTR pages with the same brand, and the production browser audit passed 51 checks. [Design Museum](.jarvis/website-demos/20261128-161331-09f88570/commercial-preview/dist/index.html) · [Casa Cielo Hebrew](.jarvis/website-demos/20261128-162547-7ad49108/commercial-preview/dist/index.html) · [Casa Cielo English](.jarvis/website-demos/20261128-162547-7ad49108/commercial-preview/dist/alternate/index.html) · [Trace](var/skill-runs/20261128-162547-7ad49108/trace.json)
+
+## Development plan milestone 2
+
+- Shared chat generated a 16.2-second balcony basil Reel from a local Qwen script, three Image Factory illustrations, Piper narration and Whisper captions. Remotion 4.0.547 encoded 720 × 1280 H.264 with AAC. The run records execution and three selected upstream Remotion instruction definitions. [Reel](var/skill-runs/20261128-160855-4349e6fd/reel.mp4) · [Trace](var/skill-runs/20261128-160855-4349e6fd/trace.json) · [QA](var/skill-runs/20261128-160855-4349e6fd/reel-qa.json)
+- The first run exposed an overly tight visual-description limit. After adjustment the same dashboard request completed. A later 19.5-second Reel used the checksum-verified Kokoro ONNX voice, local Whisper and new botanical artwork. [Kokoro Reel](var/skill-runs/20261128-162815-df724c93/reel.mp4) · [Trace](var/skill-runs/20261128-162815-df724c93/trace.json)
+
+## Development plan milestone 3
+
+- A real dashboard request created a 12-second original motion edit using illustrated landscape plates and an original bass/percussion track. Eight cuts follow measured onset peaks. FFmpeg verified local playback, and the timeline retains its source SHA-256 digests. [MP4](var/skill-runs/20261128-162424-8747d946/anime-edit.mp4) · [Timeline](var/skill-runs/20261128-162424-8747d946/edit-timeline.json) · [Trace](var/skill-runs/20261128-162424-8747d946/trace.json)
+- Pokémon, Dragon Ball and Naruto footage and music are pending permission evidence. The private edit adapter accepts locally supplied media backed by a project manifest with hashes, the rights basis and attribution.
+
+## Development plan milestone 4
+
+- Shared chat produced an original procedural Phonk draft with synthesized bass and percussion, a stereo 24-bit master, image provenance and cover art. The latest run measured 18 seconds and a −4.5 dBFS peak. Librosa detected 42 beats at 143.55 BPM. Demucs produced vocal and accompaniment stems from the earlier JARVIS master on CPU. [WAV](var/skill-runs/20261128-162424-87cf49ea/master.wav) · [Trace](var/skill-runs/20261128-162424-87cf49ea/trace.json) · [Cover](var/skill-runs/20261128-162424-87cf49ea/images/image-960.webp)
+- The local `acestep-v15-turbo` model completed 12-second EDM drafts on the RTX 3070 with CPU offload. The first cold request outlasted the earlier deadline while downloading weights. Two browser attempts hit the resource preflight. An isolated dashboard retry with cached weights finished in 43.5 seconds, including mastering, Librosa analysis and cover. The 125 BPM dashboard request measured 83.35 BPM and needs tempo review. A separate warm run measured 123.05 BPM from a 125 BPM brief. [Dashboard EDM WAV](var/skill-runs/20261128-163543-481bb360/master.wav) · [Trace](var/skill-runs/20261128-163543-481bb360/trace.json) · [Tempo review](var/master-plan-review/ace-tempo/master-qa.json) · [Separate warm run](var/skill-runs/20261128-163154-ce97e49a/master.wav)
+- Authorized single-track covers and two- to four-track crossfades are available for owner-supplied rights-scoped inputs. The current installation verified Demucs on original JARVIS audio. Third-party remix inputs await permission evidence.
+
+## Development plan milestone 5
+
+- Prepared the same Reel for Instagram and YouTube in one local package. A music run produced a local distribution master/cover package and a separate digital product package with an MP3 sample. Skills & Activity lists prepared ZIPs and displays completed-stage progress. [Reel ZIP](var/skill-runs/20261128-161332-3f4f7284/export.zip) · [Distribution ZIP](var/skill-runs/20261128-161700-62ae4369/export.zip) · [Digital product ZIP](var/skill-runs/20261128-161456-df01637c/export.zip)
+- One dashboard request generated two distinct Reel episodes sequentially. The first used Kokoro, the second Piper, and each had its own script, Whisper captions, render and trace. The production command supports two or three topics. Unattended recurring production and external publication are outside the verified workflows. [Series manifest](var/skill-runs/20261128-162814-948603ac/series.json) · [Trace](var/skill-runs/20261128-162814-948603ac/trace.json)
+
+The focused regression suite ran 100 tests with 99 passing and one live-browser opt-in skipped in that invocation. The live dashboard verified the website, Reel series, original edit, Phonk, ACE-Step EDM and export packages separately. Node syntax and scoped credential and Git whitespace checks passed. The skill restore verified 157 historical definitions and 1,766 pinned files from 21 repositories.
+
+## Earlier Image Factory verification
 
 - The shared runtime produces local illustrations, finds license-qualified Commons images, and accepts an opt-in loopback SDXL/ComfyUI configuration. Website Factory now orders image production after facts and design and before the build. Video Factory uses it for covers. Reel, Anime and Music have shared image consumer IDs and still need their production adapters.
 - Hardware probing found an RTX 3070 with 8 GiB VRAM and about 32 GiB system RAM. At a live discovery check 637 MiB VRAM and 1,805 MiB RAM were free. No diffusion server or model was verified as installed. The SDXL path checks resource headroom and the published official checkpoint digest before running. It has not been exercised end to end on this computer.

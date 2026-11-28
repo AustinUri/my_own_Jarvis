@@ -258,13 +258,19 @@ function startNeutrinoCore(canvas){
 function renderSkills(body){
   const data=state.skillActivity||{}, query=qs('[data-skill-filter]',body)?.value||''
   const runs=Array.isArray(data.runs)?data.runs:[]
+  const exports=Array.isArray(data.export_queue)?data.export_queue:[]
   const openIds=new Set([...body.querySelectorAll('details[open]')].map(el=>el.dataset.run))
   body.innerHTML=`<div class="skills-panel">
     <p class="skills-count">${Number(data.harvested||0)} harvested instructions · ${(data.workflows||[]).length} runnable workflows</p>
     <label class="skill-search">Find instructions <input data-skill-filter value="${attr(query)}" type="search" placeholder="Name or task"></label>
     <ul data-skill-results></ul>
+    ${exports.length?`<section class="skill-export-queue" aria-label="Prepared exports">
+      <h4>Prepared exports</h4><ul>${exports.map(row=>`<li>
+      <a data-skill-artifact="${attr(row.id)}" data-kind="zip" href="/skill-artifacts/${encodeURIComponent(row.id)}/zip/">${esc(row.title)}</a>
+      <span>${row.destinations.map(esc).join(', ')}</span></li>`).join('')}</ul></section>`:''}
     <div class="skill-runs">${runs.length?runs.map(run=>`<details data-run="${attr(run.id)}" ${run.status==='running'||openIds.has(run.id)?'open':''}>
       <summary><span>${esc(run.workflow)}</span><span class="skill-status" data-status="${attr(run.status)}">${esc(run.status)}</span></summary>
+      ${run.status==='running'&&run.total_steps?`<progress aria-label="Workflow progress" value="${run.steps.filter(x=>['passed','reused'].includes(x.status)).length}" max="${Number(run.total_steps)}"></progress>`:''}
       ${run.steps.map(step=>{
         const usage=Array.isArray(step.usage)?step.usage.reduce((total,tokens)=>[
           total[0]+Number(tokens.input_tokens||0),total[1]+Number(tokens.total_output_tokens||0)],[0,0]):null

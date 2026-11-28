@@ -37,12 +37,18 @@ def workstation_workflow(request: str) -> str | None:
     text = re.sub(r"^please\s+", "", text)
     if re.fullmatch(r'retry workflow \d{8}-\d{6}-[a-f0-9]{8}', text):
         return 'workflow-retry'
+    if (re.match(r'^(?:prepare|queue|package|create)\b', text)
+            and re.search(r'\b(?:instagram|youtube|music distribution|digital music product)\b', text)
+            and re.search(r'\b(?:export|distribution|product)\b', text)):
+        return 'social-export'
     if re.match(r"^(?:create|generate|make|produce)\b", text):
+        if re.search(r'\breel series\b', text):
+            return 'reel-series'
         for family, pattern in {
             "reel": r"\breels?\b", "anime-edit": r"\banime edit\b",
             "music": r"\b(?:music|song)\b", "whatsapp-business": r"\bwhatsapp business\b",
         }.items():
-            if re.search(pattern, text) and "factory" in text:
+            if re.search(pattern, text) and (family in {"reel", "anime-edit", "music"} or "factory" in text):
                 return family
     if re.match(r"^(?:audit|qa|test)\b", text) and re.search(r"\b(?:website|seo|site)\b", text):
         return "website-audit"

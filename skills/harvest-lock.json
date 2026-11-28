@@ -3287,6 +3287,18 @@
         "skill-data/dogfood/references/issue-taxonomy.md": "dee7e925f7fe001903de6cc14f9656bcda90d069bbf65a2273f22202efebba09",
         "skill-data/dogfood/templates/dogfood-report-template.md": "55eef9286e32e595dcfca30db76352e9f1d149a78b60b54644eb701072364f35"
       }
+    },
+    {
+      "id": "remotion",
+      "repo": "remotion-dev/skills",
+      "commit": "a3f4098a2afd0e13f6a6f8c8760e275f75457ea9",
+      "sha256": {
+        "skills/remotion-render/SKILL.md": "304a35da98a3498ea72b74b500cbff36f3fa449d767a11fa2796b4fe0e24f0b1",
+        "skills/remotion-captions/SKILL.md": "38bd2166f3f1317929ec4d19b30fdc409283c0a44bfe123e42ed5ad87ee959ac",
+        "skills/remotion-best-practices/SKILL.md": "b65ec262485151a7d105dd73e4ecea9e27e058c2d2d97be0f68531fbda75cb29",
+        "skills/remotion-captions/transcribe-captions.md": "0830184ed1f634a6912536768a3aabc0092313db22796c4455e8b46dad874803",
+        "skills/remotion-captions/display-captions.md": "97b9df5de1649bac9db15feb407c353028ff889581c8306bdbf0dcb25cd13f13"
+      }
     }
   ]
 }

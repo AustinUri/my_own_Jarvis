@@ -14,6 +14,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
+import psutil
 
 from .skill_composer import classify_harvest, instruction_context
 from .workflows import runtime_plan
@@ -26,6 +27,26 @@ def _write(path: Path, data: dict) -> Path:
     return path
 
 
+def _status(trace):
+    if trace['status'] != 'running':
+        return trace['status']
+    if not trace.get('worker'):
+        try:
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(trace['started'])
+        except (KeyError, TypeError, ValueError):
+            return 'running'
+        return 'interrupted' if age.total_seconds() > 1800 else 'running'
+    worker = trace['worker']
+    try:
+        if abs(psutil.Process(worker['pid']).create_time() - worker['created']) < 1:
+            return 'running'
+    except psutil.AccessDenied:
+        return 'running'
+    except psutil.NoSuchProcess:
+        pass
+    return 'interrupted'
+
+
 def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
     root = root.resolve()
     records = []
@@ -34,12 +55,14 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
             continue
         try:
             trace = json.loads(path.read_text(encoding='utf-8'))
+            status = _status(trace)
             records.append({
-                'id': trace['id'], 'workflow': trace['workflow'], 'status': trace['status'],
+                'id': trace['id'], 'workflow': trace['workflow'], 'status': status,
+                'total_steps': len(trace.get('plan') or trace['steps']),
                 'steps': [{k: step[k] for k in ('name', 'status', 'duration_ms', 'skills', 'usage', 'output', 'error', 'notice')
                            if k in step} for step in trace['steps']],
                 'output': trace.get('output'),
-                'retryable': trace['status'] == 'failed' and (path.parent / 'request.json').is_file(),
+                'retryable': status in {'failed', 'interrupted'} and (path.parent / 'request.json').is_file(),
                 'links': [kind for kind in ('site', 'output', 'image', 'provenance', 'mobile', 'desktop', 'zip', 'trace', 'folder')
                           if _artifact_exists(root, trace['id'], kind)],
                 'trace': path.relative_to(root).as_posix(),
@@ -47,15 +70,27 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
         except (OSError, ValueError, KeyError, TypeError):
             continue
     rows = classify_harvest()
-    snapshot = {'harvested': len(rows), 'workflows': sorted(ADAPTER_FAMILIES),
-                'future': ['reel', 'anime-edit', 'music', 'whatsapp-business'], 'runs': records}
+    queue = []
+    for path in sorted((root / 'var' / 'social-export-queue').glob('*.json'), reverse=True)[:12]:
+        if not RUN_ID.fullmatch(path.stem) or path.resolve() != path:
+            continue
+        try:
+            item = json.loads(path.read_text(encoding='utf-8'))
+            if _artifact_exists(root, path.stem, 'zip'):
+                queue.append({'id': path.stem, 'title': item['title'],
+                              'destinations': item['platforms'] or [item['target']]})
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    snapshot = {'harvested': len(rows), 'workflows': sorted(ADAPTER_FAMILIES), 'export_queue': queue,
+                'future': ['whatsapp-business'], 'runs': records}
     if include_catalog:
         snapshot['catalog'] = [{key: row[key] for key in ('id', 'tasks', 'mode', 'dependency_status')} for row in rows]
     return snapshot
 
 
 ADAPTER_FAMILIES = {'website-factory', 'website-audit', 'business-research',
-                    'video-factory', 'code-review', 'marketing'}
+                    'video-factory', 'code-review', 'marketing', 'reel', 'reel-series',
+                    'anime-edit', 'music', 'social-export'}
 RUN_ID = re.compile(r'\d{8}-\d{6}-[a-f0-9]{8}')
 
 
@@ -73,13 +108,13 @@ def artifact(root, ident, kind, member=""):
     output = (root / trace['output']).resolve() if trace.get('output') else None
     if kind == 'folder':
         return job
-    limits = {'trace': job / 'trace.json', 'zip': job / 'website.zip',
+    limits = {'trace': job / 'trace.json', 'zip': job / ('export.zip' if trace['workflow'] == 'social-export' else 'website.zip'),
               'image': job / 'images/image-960.webp', 'provenance': job / 'images/provenance.json',
               'desktop': job / 'website-qa/desktop.png', 'mobile': job / 'website-qa/mobile.png'}
     site_root = (root / '.jarvis' / 'website-demos').resolve()
     generated = (root / 'var' / 'youtube_autopilot' / 'creative_drafts' / 'renders').resolve()
     if output and kind == 'output' and (output.is_relative_to(root / 'var/skill-runs') or output.is_relative_to(generated)):
-        if output.suffix in {'.mp4', '.md', '.diff', '.json'}:
+        if output.suffix in {'.mp4', '.wav', '.md', '.diff', '.json'}:
             limits['output'] = output
     if kind == 'site' and trace['workflow'] == 'website-factory' and output and output.name == 'index.html' and output.is_relative_to(site_root):
         target = (output.parent / (member or 'index.html')).resolve()
@@ -107,6 +142,21 @@ RUNTIME_SKILLS = {
     'render': (('youtube-video-factory', 'Piper voice, Pillow, FFmpeg'),),
     'video-audit': (('youtube-video-factory', 'FFmpeg and ffprobe'),),
     'images': (('image-factory', 'Pillow, local GPU probe, optional licensed source or loopback ComfyUI'),),
+    'reel-script': (('reel-factory', 'local Qwen'),),
+    'reel-visuals': (('image-factory', 'Pillow'),),
+    'reel-voice': (('reel-factory', 'Piper or Kokoro, FFmpeg'),),
+    'reel-captions': (('reel-factory', 'local whisper.cpp'),),
+    'reel-render': (('reel-factory', 'Remotion and local Chromium'),),
+    'reel-verify': (('reel-factory', 'FFmpeg and ffprobe'),),
+    'series-reel': (('reel-factory', 'sequential local production'),),
+    'series-manifest': (('reel-factory', 'local series review manifest'),),
+    'anime-sources': (('anime-edit', 'local rights manifest'), ('image-factory', 'original illustration')),
+    'anime-render': (('anime-edit', 'FFmpeg and NumPy onset analysis'),),
+    'anime-verify': (('anime-edit', 'FFmpeg and ffprobe'),),
+    'music-master': (('music-factory', 'local ACE-Step, FFmpeg, optional Demucs'),),
+    'music-verify': (('music-factory', 'FFmpeg and optional Librosa'),),
+    'music-cover': (('image-factory', 'original album illustration'),),
+    'social-export': (('social-export', 'local package, rights records and manual review queue'),),
 }
 def _facts(root: Path, request: str) -> tuple[Path, dict]:
     from .verified_facts import BusinessFacts, strict_json
@@ -300,7 +350,7 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
     if resume:
         prior = _run_dir(root, resume)
         previous = json.loads((prior / 'trace.json').read_text(encoding='utf-8'))
-        if previous['status'] != 'failed' or not (prior / 'request.json').is_file():
+        if _status(previous) not in {'failed', 'interrupted'} or not (prior / 'request.json').is_file():
             raise ValueError('This run cannot be retried. Resubmit the original request.')
         workflow = previous['workflow']
         request = json.loads((prior / 'request.json').read_text(encoding='utf-8'))['request']
@@ -314,6 +364,7 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
     plan = runtime_plan(workflow, request)
     run_started = time.monotonic()
     trace = {'id': run_id, 'workflow': workflow, 'status': 'running', 'steps': [],
+             'worker': {'pid': os.getpid(), 'created': psutil.Process().create_time()},
              'started': datetime.now(timezone.utc).isoformat(),
              'plan': [{'name': s.name, 'adapter': s.adapter, 'needs': s.needs,
                        'instructions': s.instructions} for s in plan]}
@@ -345,6 +396,8 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                 elif step.adapter == 'story':
                     context['story'] = (path.parent.parent, json.loads(path.read_text(encoding='utf-8')))
                 elif step.adapter == 'render':
+                    output = path
+                elif step.adapter in ('reel-render', 'anime-render', 'music-master'):
                     output = path
             trace['steps'].append({**saved, 'status': 'reused'})
 
@@ -506,6 +559,59 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                 if not audit['storyboard']['ok'] or 'mechanical_qa' not in audit['render_report']:
                     raise RuntimeError('The rendered episode failed independent audit.')
                 result = video_home / 'creative_drafts' / 'reports' / (episode['id'] + '.json')
+            elif step.adapter.startswith('reel-'):
+                from . import reel_factory as reel
+                if step.instructions:
+                    selected, _ = instruction_context(step.instructions)
+                    entry['skills'].extend({**skill, 'mode': 'instruction'} for skill in selected)
+                if step.adapter == 'reel-script':
+                    result = reel.script(request, entry, job)
+                elif step.adapter == 'reel-visuals':
+                    result = reel.visuals(context['script'], job, request)
+                elif step.adapter == 'reel-voice':
+                    result = reel.narration(root, job, context['script'], request, entry)
+                elif step.adapter == 'reel-captions':
+                    result = reel.captions(root, context['narration'], job, entry)
+                elif step.adapter == 'reel-render':
+                    result = output = reel.render(root, job, context)
+                else:
+                    result = reel.verify(context['render'], job)
+            elif step.adapter.startswith('anime-'):
+                from . import anime_edit
+                if step.adapter == 'anime-sources':
+                    result = anime_edit.sources(root, job, request)
+                elif step.adapter == 'anime-render':
+                    result = output = anime_edit.edit(root, job, context['sources'])
+                else:
+                    result = anime_edit.verify(context['render'], job)
+            elif step.adapter.startswith('music-'):
+                from . import music_factory as music
+                if step.adapter == 'music-master':
+                    result = output = music.produce_track(root, job, request, entry, prior=prior if resume else None)
+                elif step.adapter == 'music-verify':
+                    result = music.verify(root, context['master'], job)
+                else:
+                    result = music.cover(context['master'], job, request)
+            elif step.adapter == 'social-export':
+                from .social_media import prepare
+                result = prepare(root, job, request)
+            elif step.adapter == 'series-reel':
+                from .workflows import reel_topics
+                topics = reel_topics(request)
+                if not 2 <= len(topics) <= 3 or any(not 3 <= len(topic) <= 240 for topic in topics):
+                    raise ValueError('Give two or three short reel topics separated by |, after “Create a reel series about”.')
+                number = int(step.name.rsplit('-', 1)[-1])
+                child_request = f'Create an original vertical reel about {topics[number-1]}'
+                child = run(root, 'reel', child_request, notify, config=config)
+                entry['child_run'] = child['id']
+                result = root / child['trace_path']
+                if child['status'] != 'passed':
+                    raise ValueError(f"Episode {number} failed in run {child['id']}. {child.get('error', '')}")
+            elif step.adapter == 'series-manifest':
+                episodes = [json.loads(context[name].read_text(encoding='utf-8')) for name in step.needs]
+                result = _write(job / 'series.json', {'episodes': [
+                    {'id': episode['id'], 'output': episode['output']} for episode in episodes],
+                    'status': 'ready_for_local_review'})
             else:
                 raise ValueError('No approved runtime adapter is registered.')
             context[step.name] = result

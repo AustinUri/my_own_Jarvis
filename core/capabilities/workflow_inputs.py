@@ -2,6 +2,7 @@
 import json
 import re
 from pathlib import Path
+from unicodedata import normalize
 from urllib.parse import urlsplit
 
 from .verified_facts import BusinessFacts, strict_json
@@ -47,13 +48,21 @@ def _record(language, fields, services, kind, source, *, fictional=False):
     return raw
 
 
+def _contains_name(text, name):
+    def words(value):
+        value = normalize('NFKC', value).casefold().replace('&', ' and ')
+        value = re.sub(r"['’׳]", '', value)
+        return ' '.join(re.findall(r'[^\W_]+', value))
+    return f' {words(name)} ' in f' {words(text)} '
+
+
 def _identity(page, expected):
     title = (page.get('inspection') or {}).get('title', '')
     text = page['untrusted_text']
     names = [item.strip() for item in re.split(r'\s+[|–—-]\s+', title) if item.strip()]
     if not names or not expected and len(names[0]) < 3:
         raise ValueError('The source page does not identify the business clearly.')
-    if expected and not any(expected.casefold() in value.casefold() for value in (title, text)):
+    if expected and not any(_contains_name(value, expected) for value in (title, text)):
         raise ValueError('The source page did not confirm the requested identity.')
     return expected or names[0][:100]
 
@@ -71,16 +80,18 @@ def research_site(request, config):
     else:
         if not expected:
             raise ValueError('Provide the real business name or its official HTTPS website. For a concept, say fictional.')
-        hits = search_web_evidence(expected + ' official website', config, limit=5)
+        place = re.search(r'\bin (?!hebrew\b|english\b)([^,]{2,55}?)(?=\s+(?:using|with|in)\b|$)', request, re.I)
+        query = ' '.join(filter(None, (expected, place.group(1) if place else '', 'official website')))
+        hits = search_web_evidence(query, config, limit=8)
         candidates = list(dict.fromkeys(row['url'] for row in hits
-                                       if expected.casefold() in row['title'].casefold()))[:4]
+                                       if _contains_name(row['title'], expected)))[:4]
         if not candidates:
             try:
-                search = read_page(search_url(expected + ' official website'), include_links=True,
+                search = read_page(search_url(query), include_links=True,
                                    allowed_domains=('www.bing.com',))
                 if search['status'] == 'read' and not search['cleanup_error']:
                     candidates = list(dict.fromkeys(unwrap_bing(row['url']) for row in search['links']
-                                       if expected.casefold() in row['label'].casefold()))[:4]
+                                       if _contains_name(row['label'], expected)))[:4]
             except (OSError, RuntimeError, ValueError):
                 pass
     matches = {}
@@ -88,10 +99,13 @@ def research_site(request, config):
         try:
             public_site(target)
             host = urlsplit(target).hostname
-            page = read_page(target, visible_text=True, inspect_site=True, allowed_domains=(host,))
+            hosts = (host, 'www.' + host) if not host.startswith('www.') else (host, host[4:])
+            page = read_page(target, visible_text=True, inspect_site=True, allowed_domains=hosts)
             final = page['final_url']
-            if page['status'] != 'read' or page['cleanup_error'] or urlsplit(final).hostname != host:
+            if (page['status'] != 'read' or page['cleanup_error']
+                    or urlsplit(final).scheme != 'https' or urlsplit(final).hostname not in hosts):
                 continue
+            public_site(final)
             name = _identity(page, expected)
             matches[host.removeprefix('www.')] = (name, final, page)
         except (OSError, RuntimeError, ValueError):
@@ -123,52 +137,34 @@ def website_input(request, config, receipt, job, reviewed=None):
     bilingual = bool(re.search(r'bilingual|hebrew.{0,18}english|english.{0,18}hebrew|דו.?לשוני|עברית.{0,12}אנגלית', request, re.I))
     fictional = bool(re.search(r'\b(?:fictional|imaginary)\b|דמיוני', request, re.I))
     if fictional:
+        primary = 'en' if re.search(r'\bin English\b|באנגלית', request, re.I) and not bilingual else 'he'
+        languages = ('he', 'en') if bilingual else (primary,)
+        named = re.search(r'(?:called|named|בשם)\s+["“]([^"”]+)["”]', request, re.I)
+
         def validate(data):
-            if set(data) != {'he', 'en'}:
-                raise ValueError('Return exactly he and en locale objects')
-            records = {}
-            for language, obj in data.items():
-                if set(obj) != {'name', 'category', 'city', 'tagline', 'services'}:
-                    raise ValueError('Missing concept fields')
-                fields = {k: obj[k] for k in ('name', 'category', 'city', 'tagline')}
-                if not isinstance(obj['services'], list) or not 3 <= len(obj['services']) <= 6:
-                    raise ValueError('Use three to six example offerings')
-                if language == 'he' and not re.search('[א-ת]', obj['tagline']):
-                    raise ValueError('Hebrew copy needs Hebrew text')
-                if language == 'en' and not re.search('[A-Za-z]', obj['tagline']):
-                    raise ValueError('English copy needs English text')
-                records[language] = _record(language, fields, obj['services'], 'synthetic',
+            if not isinstance(data, dict) or set(data) != set(languages):
+                raise ValueError('Use exactly the requested locale keys')
+            locales = {}
+            for language, fields in data.items():
+                if not isinstance(fields, list) or len(fields) != 7 or not all(isinstance(x, str) for x in fields):
+                    raise ValueError('Each locale value is an array of exactly seven short strings')
+                values = dict(zip(('name', 'category', 'city', 'tagline'), fields[:4]))
+                if named:
+                    values['name'] = named.group(1)
+                if not re.search('[א-ת]' if language == 'he' else '[A-Za-z]', values['tagline']):
+                    raise ValueError('Use the requested language for the tagline')
+                locales[language] = _record(language, values, fields[4:], 'synthetic',
                                             'Explicit fictional website concept', fictional=True)
-            return records
-        try:
-            locales = structured(
-                'Create copy for the fictional concept in the user brief below. The same brand, city and offerings in '
-                'Hebrew and English. Respect requested place and category. No actual addresses, phone numbers, prices, '
-                'hours or reviews. A tagline has at most 8 words and each menu item at most four words. '
-                'Return compact JSON only. Keys he and en, each with strings name, category, city, tagline, '
-                'and a services array of exactly three short strings. Brief: ' + json.dumps(request[:1200], ensure_ascii=False),
-                validate, receipt, job, 'concept', tokens=370, timeout=125)
-        except (RuntimeError, ValueError) as exc:
-            receipt['notice'] = f'Local concept writer unavailable. Used explicitly fictional sample copy. {exc}'
-            italian = bool(re.search(r'italian|איטלק', request, re.I))
-            city = re.search(r'\bin\s+(?!hebrew\b|english\b)([^,]{2,40}?)(?=\s+in\s+|,|$)', request, re.I)
-            location = city.group(1).strip() if city else ''
-            location_he = 'נתניה' if location.casefold() == 'netanya' else location
-            named = re.search(r'(?:called|named)\s+["“]([^"”]+)["”]', request, re.I)
-            title = named.group(1) if named else None
-            locales = {
-                'en': _record('en', {'name': title or ('Osteria al Faro' if italian else 'Fictional Business'),
-                                    'category': 'Italian restaurant' if italian else 'Business concept',
-                                    'city': location, 'tagline': 'Pasta, warm bread, and time at the table.' if italian else 'A private design concept.'},
-                              ['Focaccia and olive oil', 'Lemon ricotta ravioli', 'Espresso and tiramisu'] if italian else [],
-                              'synthetic', 'Explicit fictional website concept', fictional=True),
-                'he': _record('he', {'name': title or ('אוסטריה אל פארו' if italian else 'עסק בדיוני'),
-                                    'category': 'מסעדה איטלקית' if italian else 'קונספט לעסק',
-                                    'city': location_he, 'tagline': 'פסטה, לחם חם וזמן סביב השולחן.' if italian else 'קונספט עיצובי פרטי.'},
-                              ['פוקאצ׳ה ושמן זית', 'רביולי ריקוטה ולימון', 'אספרסו וטירמיסו'] if italian else [],
-                              'synthetic', 'Explicit fictional website concept', fictional=True),
-            }
-        primary = 'en' if re.search(r'\bin English\b', request, re.I) and not bilingual else 'he'
+            return locales
+
+        locales = structured(
+            'Write one short fictional business concept. Respect the city and category in the brief. '
+            'No addresses, phone numbers, prices, hours or reviews. Respond in compact JSON with these keys: '
+            + ', '.join(languages) + '. Each value is an array of seven strings in this order: '
+            'name, category, city, short tagline, offering 1, offering 2, offering 3. '
+            'he is Hebrew. en is English. Present the same concept in each locale. Use 2–5 words per field. Brief: '
+            + json.dumps(request[:1200], ensure_ascii=False),
+            validate, receipt, job, 'concept', tokens=310 if bilingual else 175, timeout=125)
         return locales[primary], locales['en' if primary == 'he' else 'he'] if bilingual else None
     raw = reviewed
     if raw is None:

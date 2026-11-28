@@ -133,6 +133,19 @@ def skills_for(capability_name: str) -> list[dict]:
         return [{"name": capability_name, "source": "jarvis-project",
                  "path": str((local / "SKILL.md").relative_to(ROOT).as_posix())}]
     pack_id = _pack_id(capability_name)
+    if capability_name == "remotion":
+        lock = json.loads((ROOT / "skills" / "harvest-lock.json").read_text(encoding="utf-8"))
+        source = next(item for item in lock["supplements"] if item["id"] == pack_id)
+        verified = []
+        for relative, expected in source["sha256"].items():
+            path = (PACKS / pack_id / relative).resolve()
+            if (not path.is_relative_to(PACKS.resolve() / pack_id) or not path.is_file()
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != expected):
+                return []
+            if path.name == "SKILL.md":
+                verified.append({"name": path.parent.name, "source": pack_id,
+                                 "path": path.relative_to(PACKS.resolve()).as_posix()})
+        return verified
     if capability_name == "agent-browser":
         folder = Path(pack_id) / "skill-data" / "dogfood"
         for relative, expected in DOGFOOD.items():

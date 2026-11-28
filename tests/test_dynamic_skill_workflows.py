@@ -8,6 +8,7 @@ import unittest
 import uuid
 from pathlib import Path
 from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
 from core.capabilities import activator, orchestration, skill_composer
 from core.capabilities.router import workstation_workflow
@@ -27,7 +28,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(plan[-1].needs, ('build',))
         self.assertIsNone(workstation_workflow('What is a good website?'))
         self.assertIsNone(workstation_workflow('Call Mum'))
-        self.assertFalse(runtime_plan(workstation_workflow('Create a Reel Factory draft'), ''))
+        reel = runtime_plan(workstation_workflow('Create a vertical reel'), '')
+        self.assertEqual([step.name for step in reel],
+                         ['script', 'visuals', 'narration', 'captions', 'render', 'verify'])
 
     def test_harvest_metadata_is_data_only_and_namespaced(self):
         catalog = skill_composer.classify_harvest()
@@ -134,6 +137,23 @@ class LiveWorkstationTests(unittest.TestCase):
                       'website-factory', '.html')]
             if os.environ.get('JARVIS_TEST_IMAGE_COVER') == '1':
                 cases.append(('Generate an original animated video for Nori and Blink', 'video-factory', '.mp4'))
+        if os.environ.get('JARVIS_TEST_REEL_FACTORY') == '1':
+            cases = [(os.environ.get('JARVIS_TEST_REEL_REQUEST',
+                                      'Create an original vertical reel for beginners about keeping balcony basil alive'),
+                      'reel', '.mp4')]
+        if os.environ.get('JARVIS_TEST_REEL_SERIES') == '1':
+            cases = [('Create a reel series about balcony tomato seedlings with Kokoro | mint cuttings in a glass',
+                      'reel-series', '.json')]
+        if os.environ.get('JARVIS_TEST_ANIME_EDIT') == '1':
+            cases = [('Create an original anime edit with a moonlit forest and a cinematic beat',
+                      'anime-edit', '.mp4')]
+        if os.environ.get('JARVIS_TEST_MUSIC_FACTORY') == '1':
+            cases = [(os.environ.get('JARVIS_TEST_MUSIC_REQUEST',
+                       'Create original procedural phonk music with 18 seconds at 142 BPM'), 'music', '.wav')]
+        if export_request := os.environ.get('JARVIS_TEST_EXPORT_REQUEST'):
+            cases = [(export_request, 'social-export', '.json')]
+        if request := os.environ.get('JARVIS_TEST_WEBSITE_REQUEST'):
+            cases = [(request, 'website-factory', '.html')]
         retry_id = os.environ.get('JARVIS_TEST_RETRY_MARKETING')
         if retry_id:
             cases = [(f'Retry workflow {retry_id}', 'marketing', '.md')]
@@ -152,7 +172,8 @@ class LiveWorkstationTests(unittest.TestCase):
             else:
                 browser('fill', '.composer input', request)
                 browser('press', 'Enter')
-            until(lambda: len(responses) > count, timeout=320)
+            until(lambda: len(responses) > count,
+                  timeout={'reel': 540, 'website-factory': 540, 'reel-series': 780, 'music': 590}.get(workflow, 320))
             relative = responses[-1].split('Trace: ', 1)[1]
             trace = json.loads((ROOT / relative).read_text(encoding='utf-8'))
             self.assertEqual(trace['workflow'], workflow)
@@ -162,13 +183,37 @@ class LiveWorkstationTests(unittest.TestCase):
                 self.assertEqual(trace['steps'][0]['status'], 'reused')
             deliverable = ROOT / trace['output']
             self.assertEqual(deliverable.suffix, extension)
+            if workflow == 'reel':
+                steps = {step['name']: step for step in trace['steps']}
+                self.assertTrue(any(s['id'] == 'remotion/remotion-render' for s in steps['render']['skills']))
+                receipt = json.loads((ROOT / steps['verify']['output']).read_text(encoding='utf-8'))
+                self.assertEqual((receipt['width'], receipt['height'], receipt['audio']), (720, 1280, 'aac'))
+            if workflow == 'anime-edit':
+                receipt = json.loads((deliverable.parent / 'anime-edit-qa.json').read_text(encoding='utf-8'))
+                self.assertGreaterEqual(receipt['beat_cut_count'], 2)
+            if workflow == 'reel-series':
+                episodes = json.loads(deliverable.read_text(encoding='utf-8'))['episodes']
+                self.assertEqual(len({episode['id'] for episode in episodes}), 2)
+                self.assertTrue(all((ROOT / episode['output']).is_file() for episode in episodes))
+            if workflow == 'music':
+                receipt = json.loads((deliverable.parent / 'master-qa.json').read_text(encoding='utf-8'))
+                self.assertGreater(receipt['duration_seconds'], 9)
+                self.assertTrue((deliverable.parent / 'images/image-960.webp').is_file())
+            if workflow == 'social-export':
+                with ZipFile(deliverable.parent / 'export.zip') as package:
+                    metadata = json.loads(package.read('metadata.json'))
+                    self.assertEqual(metadata['publish_status'], 'local_only')
+                    self.assertIn('master.wav' if not metadata['platforms'] else 'video.mp4', package.namelist())
+                browser('wait', '--text', 'Prepared exports')
+                link = f'.skill-export-queue [data-skill-artifact="{trace["id"]}"]'
+                browser('wait', link)
+                self.assertIn(f'/skill-artifacts/{trace["id"]}/zip/', browser('get', 'attr', link, 'href'))
             self.assertGreater(deliverable.stat().st_size, 0)
             if workflow == 'marketing':
                 marketing_outputs.add(deliverable.read_text(encoding='utf-8'))
             if workflow == 'website-factory' and 'fictional' in request:
                 if 'Image Factory' in request:
                     from hashlib import sha256
-                    from zipfile import ZipFile
                     receipt = ROOT / 'var/skill-runs' / trace['id'] / 'images/provenance.json'
                     origin = json.loads(receipt.read_text(encoding='utf-8'))
                     self.assertEqual(origin['mode'], 'illustration')

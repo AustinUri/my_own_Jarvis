@@ -242,11 +242,12 @@ class ProviderTests(unittest.TestCase):
                                   {"type": "response.completed"})
             from email.message import Message
             stream.headers = Message()
-            stream.headers["Content-Type"] = "text/event-stream; charset=utf-8"
+            stream.headers["Content-Type"] = media_type + "; charset=utf-8"
             yield stream
 
-        with patch.object(self.client, "_open", side_effect=fake_open):
-            self.assertEqual(self.client.respond(self.session, "selected", "question", "a" * 5000), "yes")
+        for media_type in ("text/event-stream", "text/plain"):
+            with self.subTest(media_type=media_type), patch.object(self.client, "_open", side_effect=fake_open):
+                self.assertEqual(self.client.respond(self.session, "selected", "question", "a" * 5000), "yes")
 
     def test_incomplete_or_failed_stream_discards_partial_answer(self):
         for kind, terminal in (("incomplete", []), ("incomplete", [{"type": "response.incomplete"}]),

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from dataclasses import asdict, dataclass
 
 
@@ -42,6 +43,11 @@ class RuntimeStep:
     instructions: tuple[str, ...] = ()
 
 
+def reel_topics(brief):
+    match = re.search(r'\breel series\s+about\s+(.+)', brief, re.I)
+    return [part.strip() for part in match.group(1).split('|')] if match else []
+
+
 def runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
     if workflow == 'website-factory':
         design = ('ui-ux-pro-max/ui-ux-pro-max', 'marketing-skills/copywriting')
@@ -65,6 +71,32 @@ def runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
         return (RuntimeStep('story', 'story'), RuntimeStep('render', 'render', ('story',)),
                 RuntimeStep('verify', 'video-audit', ('render',)),
                 RuntimeStep('cover', 'images', ('story', 'verify')))
+    if workflow == 'reel':
+        return (RuntimeStep('script', 'reel-script'),
+                RuntimeStep('visuals', 'reel-visuals', ('script',)),
+                RuntimeStep('narration', 'reel-voice', ('script',)),
+                RuntimeStep('captions', 'reel-captions', ('narration',), ('remotion/remotion-captions',)),
+                RuntimeStep('render', 'reel-render', ('script', 'visuals', 'narration', 'captions'),
+                            ('remotion/remotion-render', 'remotion/remotion-best-practices')),
+                RuntimeStep('verify', 'reel-verify', ('render',)))
+    if workflow == 'reel-series':
+        topics = reel_topics(brief)
+        if not 2 <= len(topics) <= 3 or any(not 3 <= len(topic) <= 240 for topic in topics):
+            return (RuntimeStep('episode-1', 'series-reel'),)
+        names = tuple(f'episode-{i+1}' for i in range(len(topics)))
+        return (*(
+            RuntimeStep(name, 'series-reel', (names[i-1],) if i else ()) for i, name in enumerate(names)
+        ), RuntimeStep('series', 'series-manifest', names))
+    if workflow == 'anime-edit':
+        return (RuntimeStep('sources', 'anime-sources'),
+                RuntimeStep('render', 'anime-render', ('sources',)),
+                RuntimeStep('verify', 'anime-verify', ('render',)))
+    if workflow == 'music':
+        return (RuntimeStep('master', 'music-master'),
+                RuntimeStep('verify', 'music-verify', ('master',)),
+                RuntimeStep('cover', 'music-cover', ('verify',)))
+    if workflow == 'social-export':
+        return (RuntimeStep('package', 'social-export'),)
     if workflow == 'marketing':
         return (RuntimeStep('facts', 'facts'), RuntimeStep('marketing', 'advisory', ('facts',),
                 ('marketing-skills/marketing-plan', 'marketing-skills/marketing-psychology')))

@@ -12,6 +12,7 @@ import time
 from html import unescape
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 import psutil
@@ -76,6 +77,14 @@ def _prompt(facts, consumer, design):
 
 
 def _procedural(facts, consumer, design, seed):
+    subject = ' '.join((str(facts.get('category','')), str(facts.get('name','')),
+                        ' '.join(facts.get('services', [])))).casefold()
+    if consumer == 'anime':
+        from .illustration_scenes import landscape
+        return landscape(subject, seed)
+    if consumer == 'reel' and re.search(r'\b(?:basil|mint|seedling|plant|tomato|garden)\b', subject):
+        from .illustration_scenes import botanical
+        return botanical(subject, seed)
     rng = random.Random(seed)
     palettes = (
         ((22,40,44), (52,78,73), ('#e5ac74','#a75e51','#ead3a2')),
@@ -91,8 +100,6 @@ def _procedural(facts, consumer, design, seed):
     pen.rounded_rectangle((88,73,910,595), radius=170, outline='#b28f74', width=3)
     pen.arc((140,94,861,650), 183, 356, fill='#d6ab84', width=2)
     pen.ellipse((180,449,824,555), fill=dark)
-    subject = ' '.join((str(facts.get('category','')), str(facts.get('name','')),
-                        ' '.join(facts.get('services', [])))).casefold()
     ceramic = bool(re.search(r'ceramic|potter|clay|קרמי|קדר|חימר', subject))
     for i, color in enumerate(inks):
         x = 345+i*155+rng.randint(-16,15)
@@ -178,8 +185,14 @@ def _comfy(prompt, seed, resources):
     u = urlsplit(endpoint)
     if (u.scheme,u.hostname,u.path,u.username,u.password,u.query,u.fragment) != ('http','127.0.0.1','',None,None,'',''):
         raise ValueError('Configure an owner-operated loopback ComfyUI server first.')
-    if resources['ram_free_mib'] < 8192 or not any(g['vram_free_mib'] >= 6144 for g in resources['nvidia']):
-        raise ValueError('SDXL requires 8 GiB free RAM and 6 GiB free VRAM in this adapter.')
+    compact = os.environ.get('JARVIS_COMFYUI_PROFILE') == 'compact'
+    ram_needed, vram_needed = (4096, 3072) if compact else (8192, 6144)
+    ram_free = resources['ram_free_mib']
+    vram_free = max((g['vram_free_mib'] for g in resources['nvidia']), default=0)
+    if ram_free < ram_needed or vram_free < vram_needed:
+        raise ValueError(f'SDXL needs {ram_needed} MiB free RAM and {vram_needed} MiB free NVIDIA VRAM '
+                         f'for this profile. Available: {ram_free} MiB RAM, {vram_free} MiB VRAM. '
+                         'Free GPU and system memory and retry.')
     if path.name != SDXL or not path.is_file():
         raise ValueError('Configure the official SDXL base checkpoint in the local server checkpoint directory.')
     with path.open('rb') as checkpoint:
@@ -191,20 +204,30 @@ def _comfy(prompt, seed, resources):
         '1': node('CheckpointLoaderSimple', ckpt_name=SDXL),
         '2': node('CLIPTextEncode', clip=['1',1], text=prompt),
         '3': node('CLIPTextEncode', clip=['1',1], text='text, lettering, logos, watermarks'),
-        '4': node('EmptyLatentImage', width=960, height=640, batch_size=1),
+        '4': node('EmptyLatentImage', width=768 if compact else 960,
+                  height=512 if compact else 640, batch_size=1),
         '5': node('KSampler', model=['1',0], positive=['2',0], negative=['3',0], latent_image=['4',0],
-                  seed=seed, steps=22, cfg=6, sampler_name='euler', scheduler='normal', denoise=1),
+                  seed=seed, steps=18 if compact else 22, cfg=6, sampler_name='euler', scheduler='normal', denoise=1),
         '6': node('VAEDecode', samples=['5',0], vae=['1',2]),
         '7': node('SaveImage', images=['6',0], filename_prefix='jarvis-image'),
     }
-    result = json.loads(_read(endpoint+'/prompt', maximum=200_000, payload={'prompt':graph}))
+    try:
+        result = json.loads(_read(endpoint+'/prompt', maximum=200_000, payload={'prompt':graph}))
+    except HTTPError as exc:
+        raise ValueError(f'ComfyUI rejected the fixed SDXL graph (HTTP {exc.code}). '
+                         'Check that the pinned checkpoint is installed in its models directory.') from None
+    except URLError:
+        raise ValueError('Start the local ComfyUI server at the configured loopback address and retry.') from None
     ident = result.get('prompt_id','')
     if not re.fullmatch(r'[0-9a-f-]{36}', ident):
         raise ValueError('ComfyUI did not accept the generation graph.')
-    deadline = time.monotonic()+180
+    timeout = 300 if compact else 180
+    deadline = time.monotonic() + timeout
     while time.monotonic()<deadline:
         history = json.loads(_read(endpoint+'/history/'+ident,maximum=1_000_000)).get(ident)
         if history:
+            if history.get('status', {}).get('status_str') == 'error':
+                raise ValueError('ComfyUI failed to render SDXL. Check its local server log for memory or model errors.')
             images = history.get('outputs', {}).get('7', {}).get('images', [])
             if len(images)!=1 or not re.fullmatch(r'jarvis-image_[0-9]+_?\.png',images[0].get('filename','')):
                 raise ValueError('ComfyUI did not produce the expected single local image.')
@@ -212,9 +235,10 @@ def _comfy(prompt, seed, resources):
             data = _read(endpoint+'/view?'+query, maximum=8_000_000)
             return _decode(data), {'mode':'diffusion','model':'SDXL 1.0 base','source':SDXL_URL,
                                    'license':'CreativeML Open RAIL++-M','checkpoint_sha256':SDXL_SHA256,
-                                   'prompt_id':ident}
+                                   'prompt_id':ident, 'profile':'compact' if compact else 'standard',
+                                   'native_dimensions':[768,512] if compact else [960,640]}
         time.sleep(2)
-    raise ValueError('Local ComfyUI did not finish within 180 seconds.')
+    raise ValueError(f'Local ComfyUI did not finish within {timeout} seconds. Check its local queue before retrying.')
 
 
 def produce(folder: Path, facts: dict, *, consumer='website', mode='illustration', design='editorial',

@@ -73,10 +73,11 @@ def restore(manifest, dest, cache=None):
         raise ValueError("Unknown harvest lock format")
     historical = manifest["historical"]
     index = manifest["index"]
+    pins = historical["sources"] + manifest["supplements"]
     with ThreadPoolExecutor(max_workers=5) as pool:
         sources = list(pool.map(
             lambda source: source_contents(source, cache),
-            historical["sources"] + manifest["supplements"],
+            pins,
         ))
     files = {}
     for source in sources:
@@ -127,7 +128,7 @@ def restore(manifest, dest, cache=None):
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("xb") as stream:
             stream.write(content)
-    return len(index), len(historical["sources"]), len(files) - 3
+    return len(index), len({source["repo"].casefold() for source in pins}), len(files) - 3
 
 
 def main():

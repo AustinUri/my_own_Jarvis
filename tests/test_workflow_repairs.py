@@ -7,10 +7,42 @@ from unittest.mock import patch
 
 from agent.chatgpt_plan import _stream_answer
 from core.capabilities.orchestration import run
-from core.capabilities.workflow_inputs import marketing_plan
+from core.capabilities.workflow_inputs import marketing_plan, research_site, website_input
 
 
 class RepairTests(unittest.TestCase):
+    def test_research_handles_name_punctuation_and_canonical_www(self):
+        page = {'final_url': 'https://www.example.com/', 'status': 'read', 'cleanup_error': None,
+                'inspection': {'title': 'Cedar & Ink – Haifa', 'language': 'en'},
+                'untrusted_text': 'Cedar & Ink is based in Haifa.'}
+        with (
+            patch('tools.web_tools.search_web_evidence', return_value=[
+                {'title': 'Cedar & Ink', 'url': 'https://example.com/'}]) as search,
+            patch('core.capabilities.lead_discovery.public_site') as verify,
+            patch('core.capabilities.browser_runtime.read_page', return_value=page) as browser,
+        ):
+            raw, evidence = research_site('Build a website for Cedar and Ink in Haifa in English', None)
+            self.assertIn('Haifa', search.call_args.args[0])
+            self.assertEqual(browser.call_args.kwargs['allowed_domains'], ('example.com', 'www.example.com'))
+            self.assertEqual(verify.call_args.args[0], page['final_url'])
+            self.assertEqual(raw['facts']['name']['value'], 'Cedar and Ink')
+            self.assertEqual(raw['facts']['city']['value'], 'Haifa')
+            self.assertEqual(evidence['url'], page['final_url'])
+
+    def test_fictional_website_preserves_explicit_name_and_reports_writer_failure(self):
+        request = 'Build a fictional bakery website named “Cedar & Ink” in English'
+        def reply(prompt, validate, *args, **kwargs):
+            return validate({'en': ['Different name', 'Bakery', 'Haifa', 'Small batches daily',
+                                    'Bread', 'Rolls', 'Tarts']})
+        with tempfile.TemporaryDirectory() as folder:
+            with patch('core.capabilities.workflow_inputs.structured', side_effect=reply):
+                result, alternate = website_input(request, None, {}, Path(folder))
+                self.assertEqual(result['facts']['name']['value'], 'Cedar & Ink')
+                self.assertIsNone(alternate)
+            with patch('core.capabilities.workflow_inputs.structured', side_effect=ValueError('Writer failed')):
+                with self.assertRaisesRegex(ValueError, 'Writer failed'):
+                    website_input(request, None, {}, Path(folder))
+
     def test_marketing_rejects_spend_and_retries_using_model_json(self):
         bad = {'objective': 'Use paid ads now', 'audience': 'Local customers',
                'experiments': [{'channel': 'website', 'action': 'Run a page test', 'metric': 'Count visits'},

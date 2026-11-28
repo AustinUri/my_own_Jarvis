@@ -42,6 +42,26 @@ PACKS = ROOT / ".jarvis" / "skill-fabric" / "packs"
 
 
 CAPABILITIES: dict[str, Capability] = {
+    "social-export": Capability(
+        name="social-export", kind="runtime", source="jarvis-project", local_path=ROOT / "skills" / "social-export",
+        load_mode="on-demand", trust="trusted", dependencies=("local artefacts", "FFmpeg"),
+    ),
+    "music-factory": Capability(
+        name="music-factory", kind="runtime", source="jarvis-project", local_path=ROOT / "skills" / "music-factory",
+        load_mode="on-demand", trust="trusted", dependencies=("ACE-Step or original synthesis", "FFmpeg", "Librosa"),
+    ),
+    "anime-edit": Capability(
+        name="anime-edit", kind="runtime", source="jarvis-project", local_path=ROOT / "skills" / "anime-edit",
+        load_mode="on-demand", trust="trusted", dependencies=("FFmpeg", "NumPy", "local rights records"),
+    ),
+    "remotion": Capability(
+        name="remotion", kind="skill", source="remotion-dev/skills",
+        local_path=PACKS / "remotion", load_mode="on-demand", trust="reviewed",
+    ),
+    "reel-factory": Capability(
+        name="reel-factory", kind="runtime", source="jarvis-project", local_path=ROOT / "skills" / "reel-factory",
+        load_mode="on-demand", trust="trusted", dependencies=("Remotion", "Piper or Kokoro", "Whisper", "FFmpeg"),
+    ),
     "image-factory": Capability(
         name="image-factory", kind="runtime", source="jarvis-project",
         local_path=ROOT / "skills" / "image-factory",
