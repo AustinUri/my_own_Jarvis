@@ -1,0 +1,359 @@
+# JARVIS tool and skill registry
+
+Verified on 28 November 2026. Paths are relative to the JARVIS checkout unless marked otherwise. `~` denotes the user's home directory.
+
+## Workstation orchestration
+
+### Image Factory
+
+`core/capabilities/image_factory.py` is the shared image runtime. Website Factory composes the asset prompt from the approved or fictional facts, offering names and selected design. The default route draws a labeled local illustration. Requesting a licensed image uses bounded Wikimedia Commons discovery with creator and license metadata. Requesting diffusion requires a configured loopback ComfyUI endpoint and the official SDXL checkpoint. Each successful mode produces browser-ready 480px and 960px WebPs and saves source, license, seed or query, processor details, duration, image QA and content digests. [Skill](skills/image-factory/SKILL.md)
+
+| Runtime or model | Assessment |
+| --- | --- |
+| Local procedural illustration | Available and exercised from a real dashboard website request. It generates decorative illustrations and retains technical QA evidence. |
+| Wikimedia Commons | Actual retrieval verified with CC BY-SA 4.0 attribution. A resized image retains its applicable license and the site displays its creator, source, license and crop notice. Rights outside the file license require separate review. |
+| Stable Diffusion XL via ComfyUI | Fixed loopback graph, resource preflight and official SHA-256 verification implemented. Commercial use is subject to the model's use restrictions. No installed server and matching weights were verified on this workstation. [SDXL license](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md) · [ComfyUI routes](https://docs.comfy.org/development/comfyui-server/comms_routes) |
+| FLUX.1 schnell | Apache-2.0 commercial option evaluated. No compatible local checkpoint stack or tested FLUX adapter is available here. [FLUX.1 schnell model card](https://huggingface.co/black-forest-labs/FLUX.1-schnell) |
+| FLUX.1 dev | Its weights carry non-commercial terms, with separate terms for generated outputs. The commercial factory excludes this model. [FLUX.1 dev model card](https://huggingface.co/black-forest-labs/FLUX.1-dev) |
+| Open Generative AI | Its local sd.cpp and optional Wan2GP paths were reviewed. No duplicate app, paid integration or external generation service added. [Upstream project](https://github.com/Anil-matcha/Open-Generative-AI) |
+
+Website production and video covers call this runtime. Reel, Anime and Music can use its consumer contract when their own adapters exist. Video scene animation continues using its existing renderer.
+
+The live Clay Current dashboard run built a new site from local Qwen copy and a runtime-produced illustration, then verified the delivered ZIP against the provenance digest. A second live dashboard run generated a video and a separate cover through the shared runtime. The receipts are local review artifacts. [Website run](var/skill-runs/20261128-102240-351caa54/trace.json) · [Video run](var/skill-runs/20261128-102433-cda5aae5/trace.json)
+
+The November 28 repair adds `workflow_inputs.py` for source-backed business briefs, explicitly fictional copy, locale records and validated marketing JSON. The workflow records raw model attempts locally. The artifact route in `workspace/server.py` serves allowlisted files from a run, and the native dashboard opens resolved local files and folders. Retry reuses completed stage outputs and creates a new trace linked to the failed run.
+
+Website inputs accept a business name plus an official HTTPS URL, or a name for local search. Ambiguous identity produces a request for the source URL. Explicit fictional and bilingual instructions control concept labels and linked Hebrew RTL and English LTR pages. Private builds keep their indexing and publishing protections.
+
+The Providers panel distinguishes ChatGPT OAuth catalog discovery from live Responses API completion, tests Qwen and Gemma independently, and provides separate English and Hebrew ChatGPT smoke actions. ChatGPT plan inference remains gated by the current user's cost confirmation and the official OAuth grant. [OpenAI model and inference guide](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)
+
+The Shared conversation uses `core/capabilities/router.py::workstation_workflow` to select an explicit workflow. `workflows.py::runtime_plan` orders allowlisted steps and specifies their prerequisites. `skill_composer.py::classify_harvest` classifies all 157 definitions by namespaced ID, source, task tags and bounded upstream dependency declarations. A missing declaration means the dependency review is open. Harvest metadata never registers a command. `orchestration.py::RUNTIME_SKILLS` identifies the separate executable adapters and their local dependencies.
+
+- The composer loads only the reviewed instructions for the selected advisory step. Names are qualified by pack, duplicate references are deduplicated, and the model receives bounded excerpts as untrusted reference text. Approved facts and runtime contracts take priority. Website design changes are limited to a validated template section order.
+- The existing dashboard exposes **+ Skills & Activity**. Its catalog shows the instruction IDs and task tags. It shows real workflow traces with step status, duration, artifact paths, failures and token counts when provided. Full traces are under `var/skill-runs/<id>/trace.json`. Workstation workflow turns and artifact paths are excluded from Oracle conversation mirroring.
+- Site builds use reviewed facts, local npm installation in offline mode, the existing commercial renderer and real Chromium QA. Business research checks explicitly selected public sources and flags claims without a text match. Marketing assembles two experiments from an allowlist of zero-cost options ranked by local Qwen. The coding adapter checks syntax and patch applicability before returning a proposed improvement in a review directory.
+- Open-ended animation defaults to local Qwen and surfaces failed generation. Only an explicit offline-library request selects curated content in the workstation workflow. The native LM Studio request disables reasoning, caps generated output and records model token usage. Existing CLI auto mode retains its documented offline fallback and records the reason.
+- Reel, Anime Edit, Music and WhatsApp Business IDs are reserved for future adapters. They return unavailable traces. No uploader, paid endpoint, shell tool or third-party installer was added.
+
+Try these requests in Shared conversation.
+
+- `Build a professional Hebrew mobile business website for Elias Motors`
+- `Generate an original animated video for Nori and Blink`
+- `Research and verify Elias Motors business facts`
+- `Audit Elias Motors website for SEO, design and functionality`
+- `Review and improve code in core/capabilities/status.py`
+- `Draft a marketing plan for Elias Motors`
+
+The attached review facts for Elias Motors are already in the repo. For another business with an approved record, give its `skills/website-factory/examples/<business>/facts.json` path. An audit selects the latest build for the same record. To run the full browser proof, set `JARVIS_TEST_SKILL_WORKSTATION=1` and run `python -m unittest discover -s tests -p test_dynamic_skill_workflows.py -v` with Chrome, Agent Browser, the npm cache, Qwen and Piper available.
+
+[STATUS.md](STATUS.md) links the live workflow traces and deliverables. The local [catalog snapshot](var/skill-runs/catalog.json) includes all namespaced classifications and the separate adapter map. The Windows activation retry and idempotency change passed an isolated Desktop-path check with all seven first-party definitions.
+
+## What the counts mean
+
+- **Historical harvest:** 157 indexed `SKILL.md` files, 157 distinct SHA-256 digests, 157 distinct source/name pairs and 156 distinct names. The 20-source lock includes three repositories harvested as runtime metadata or architecture references with zero skills. All 157 files passed the indexed-size check and matched byte for byte in the older `~/Desktop/Jarvis-unified` checkout. There are zero missing historical entries.
+- **Project-owned skills:** seven tracked definitions under `skills/`. All seven are registered. Catalog and isolated activation were tested for each. The source ZIP mentioned in the request was unavailable among local attachments and archives checked. Seven matches the number of tracked project definitions.
+- **Other local definitions:** 15 copies in each of `.claude/skills/` and `.agents/skills/`, one FastAPI dependency skill in `.venv/Lib/site-packages/fastapi/.agents/skills/fastapi/SKILL.md`, and one restored Dogfood definition in the ignored pack cache. The repository scan includes hidden and ignored directories. It yielded 196 paths after restoration or 202 including six generated activation-test copies (174 distinct SHA-256 digests in either count).
+- **External host skills:** `~/.agents` had 2, `~/.claude` had 59, and `~/.codex` had 59 definitions. The scanned `~/.cagent` and `~/.config` trees had none. `~/.cursor` and `~/.gemini` were absent. External installations are outside the harvest. The combined snapshot recorded 322 paths, 289 distinct digests and 24 duplicate-content groups, including the test copies. Exact paths and checksums are in `var/tool-registry-verification/file-inventory.json`.
+
+The historical index is `.jarvis/skill-fabric/packs/_skill-index.json`. Its provenance lock is `.jarvis/skill-fabric/packs/_sources.lock.json` (14 November 2026). `.jarvis/skill-fabric/active.json` lists 13 Claude copies, all present and identical to the corresponding harvested definitions. The same 13 destinations exist under `.agents/skills/`, with five adapted copies (UI/UX Pro Max, Brand, Design System, Marketing Copywriting and CRO). Both repository host folders also contain Agent Browser and Israel Site Scout. `skills-lock.json` is a separate one-entry installer lock for Agent Browser and its commit differs from the historical harvest's Agent Browser metadata pin.
+
+**Name collision:** `marketing-skills/skills/seo-audit/SKILL.md` and `seo-audit/skills/seo-audit/SKILL.md` inside the harvest both declare `seo-audit` and have different content. Resolve them as `marketing-skills/seo-audit` (instructions) and `seo-audit/seo-audit` (standalone upstream skill with a runtime requirement). The two repository host copies of Agent Browser also differ. Those copies and the harvest originals were preserved.
+
+## Earlier skill audit and integration evidence
+
+| Entry | Integration and evidence |
+| --- | --- |
+| `youtube-video-factory` | **Callable desktop agent action.** `agent/jarvis_agent.py::process` recognized an explicit request, rendered an MP4 using Piper/FFmpeg in an isolated library, and returned the real path. The skill audit subsequently passed. See `var/tool-registry-verification/var/youtube_autopilot/creative_drafts/renders/nori-5d80db32a5ac.mp4`. The offline writer has 14 curated plots. A separate attempt to write a new story with the installed local Qwen model failed during the model request. |
+| `website-factory` | **Callable local CLI.** `core.capabilities.website_factory` generated the commercial build, and `core.capabilities.website_review` passed 51 real Chrome checks across three layouts. The Desktop capability router can select the factory. The conversational dispatcher for arbitrary website creation is still open. |
+| `israel-site-scout` | **Registered manual skill and callable local CLI.** `core.capabilities.lead_discovery` audited the public Elias Motors homepage with the Agent Browser adapter and returned `review_required`. It reported a page read. No lead absence, outreach, or publication was recorded. |
+| `code-review`, `code-tutor`, `project-memory`, `claude-code-local` | **Registered manual instructions.** Catalog and isolated activation verified. The existing Cloud Claude router, desktop coding tools and memory features have their own entry points. This registration adds no new tool execution or memory write. |
+| `agent-browser` | **Callable read adapter.** `core.capabilities.browser_runtime.read_page` was exercised by Site Scout, and the browser CLI was exercised by Website Factory. The capability retains its existing setup-required policy for external activation. `agent-browser/dogfood` resolves to the restored workflow instructions. The scripted local reviewer is the independently verified browser execution path. |
+| UI/UX Pro Max, Impeccable, Marketing Skills, Humanizer, Anti-Slop | **Prompt inputs and design tools.** The bounded Website Factory composer loads selected instructions by exact registry ID. Its regression tests pass. Coding-agent use, UI/UX Pro Max's search and the Impeccable CLI critique were also observed in the website sprint. They confer no chat tool, publishing access, or permission to execute bundled commands. |
+| Standalone SEO Audit, Video Lens, Last30Days, Claude-Mem | **Manual/setup required.** SEO Audit principles were applied in the local website review. The standalone CLI was unavailable. Video Lens informed timestamped video review. Its Apple Silicon Whisper path and YouTube transcript workflow were unevaluated at runtime. Last30Days and Claude-Mem were not exercised live. |
+| `find-skills`, Anthropic Skills, Vercel Agent Skills, Scrapling RAG | **Catalog or architecture reference.** External host copies of Find Skills exist. No JARVIS invocation or auto-install dispatcher is registered for these packs. |
+| Caveman, T3 Code, OpenMausBot, Astryx, Sure | **Disabled or quarantined** in the capability registry. Some have copies or references on disk. |
+| Orbit Call Me | **External host installation.** Located under both `~/.agents/skills/orbit-call-me-phone/` and `~/.claude/skills/orbit-call-me-phone/`. Outside the 20-source harvest and not a callable JARVIS phone integration. |
+
+`core/capabilities/registry.py` records known capabilities, `status.py` applies setup/disable policy, `router.py` selects capability names, and `activator.py` catalogs or copies instruction files. `tools/registry.py::ToolRegistry` defines actual LLM-exposed desktop operations. `core/capabilities/workflows.py` lists approved sequences in plan-only mode. Cloud and Android retain separate execution paths.
+
+## Backlog reconciliation
+
+The local backlog is `.jarvis/skill-fabric/registry.md`, supplemented by `core/capabilities/workflows.py`, `docs/NEXT_VALIDATION.md` and the README. Every listed harvest family is represented in the lock. The composed website workflow references all available design/marketing instructions, including prospecting and competitor profiling. Its missing Dogfood reference was restored as described below. `marketingskills`, `seo-audit-skill`, `anthropics-skills` and `scrapling-rag` are backlog spellings of `marketing-skills`, `seo-audit`, `anthropic-skills` and `scrapling-rag-reference`.
+
+Skills IL, Codebase Untangler, REA and Google Stitch are evaluation backlog entries outside the historical harvest, with no verified JARVIS adapter. SupoClip and Open Generative AI were evaluated in the video sprint. SupoClip documents local Whisper and Ollama for post-production clipping. Open Generative AI documents local still-image generation and a separate GPU runtime for video. Neither is required for the current animated draft engine. FreeLLMAPI remains a provider experiment with no active adapter verified. No evidence of a separate exhaustive approval list was found in the inspected local manifests.
+
+### Restored Dogfood instructions
+
+Recovered exactly three Markdown files from the Agent Browser installer lock's [original commit](https://github.com/vercel-labs/agent-browser/tree/4605d82cfc20dbd051f57a631b5b7130e32141a5/skill-data/dogfood). Each download matched the upstream Git tree blob ID. The catalog checks all three SHA-256 digests before exposing the workflow. Base path `.jarvis/skill-fabric/packs/agent-browser/skill-data/dogfood/`.
+
+| File | Upstream Git blob ID |
+| --- | --- |
+| `SKILL.md` | `ac81a14017d8cd387cbdfacbd569b99ae25c2fff` |
+| `references/issue-taxonomy.md` | `c3edbe5733bf6d530e545dd5f597f84c72855f2b` |
+| `templates/dogfood-report-template.md` | `a7732a409f13d3cc27d6abbf9d280793d1b88b35` |
+
+From a fresh checkout, run `python scripts/restore_skill_harvest.py`, followed by `python -m scripts.audit_skill_inventory`. The tracked `skills/harvest-lock.json` pins 20 repository revisions and SHA-256 for all 1,761 restored files, including the three Dogfood files. A clean network restore and the local `--from-cache` route both passed. Dogfood is supplemental to the 157-entry historical index. Verify its discovery with `python -m core.capabilities.activator catalog agent-browser`. Restoring the catalog imports upstream files as data. Only the reviewed JARVIS adapters have runtime permissions.
+
+## Git and tests
+
+- The reproducible checkpoint on `feat/jarvis-unified-core` includes first-party definitions, the Agent Browser installer lock, the hash-pinned historical lock and restore tests.
+- Local pack contents, activation/audit output, `.agents/` and repository Claude copies are kept outside the checkpoint. The restoration manifest is the portable source for the historical catalog.
+- The historical inventory verification passed 157/157 files. All 42 skill and browser workflow tests passed, as did both live entry-point checks in the table. All seven first-party definitions activated twice successfully in isolated Windows temporary storage. An earlier run under the repository's Desktop path hit a Windows permission error renaming the staged Project Memory directory. Activation into the repository's real host directory remains unverified. Use `python -m scripts.audit_skill_inventory` and `python -m core.capabilities.activator catalog <capability>` to reproduce the local checks.
+
+## Historical source pins and exact skill paths
+
+Paths below are relative to `.jarvis/skill-fabric/packs/`. The audit inventory records each file's SHA-256.
+
+### impeccable · 1
+
+`pbakaus/impeccable@1995764b4936f2bfbf4eb719cb37b384a45ceacb` · ready-skill
+
+- `impeccable/plugin/skills/impeccable/SKILL.md`
+
+### ui-ux-pro-max · 7
+
+`nextlevelbuilder/ui-ux-pro-max-skill@6ae86f61f520d6ca229d2f40e070410638c908c5` · ready-skill
+
+- `ui-ux-pro-max/.claude/skills/banner-design/SKILL.md`
+- `ui-ux-pro-max/.claude/skills/brand/SKILL.md`
+- `ui-ux-pro-max/.claude/skills/design/SKILL.md`
+- `ui-ux-pro-max/.claude/skills/design-system/SKILL.md`
+- `ui-ux-pro-max/.claude/skills/slides/SKILL.md`
+- `ui-ux-pro-max/.claude/skills/ui-styling/SKILL.md`
+- `ui-ux-pro-max/.claude/skills/ui-ux-pro-max/SKILL.md`
+
+### ponytail · 1
+
+`DietrichGebert/ponytail@96608e078b2d5ea607c5c3b8b5a54d1c1fba6846` · ready-skill
+
+- `ponytail/skills/ponytail/SKILL.md`
+
+### humanizer · 1
+
+`blader/humanizer@b48c832f0f809c1b5658edbb838c2521b72f2413` · ready-skill
+
+- `humanizer/SKILL.md`
+
+### grill-me · 1
+
+`RobMitt/grill-me-skill@31d61d68fc406f8cc2a944b4b10e6f23877720f1` · ready-skill
+
+- `grill-me/SKILL.md`
+
+### anti-slop · 6
+
+`miqdadbadjuber/anti-slop@35b54dc660aa7d11428ee62c5788ad36bc18ac3c` · ready-skill
+
+- `anti-slop/skills/antislop/SKILL.md`
+- `anti-slop/skills/antislop-code/SKILL.md`
+- `anti-slop/skills/antislop-copywriting/SKILL.md`
+- `anti-slop/skills/antislop-human/SKILL.md`
+- `anti-slop/skills/antislop-layoutmobile/SKILL.md`
+- `anti-slop/skills/antislop-ui/SKILL.md`
+
+### diagram-design · 1
+
+`cathrynlavery/diagram-design@f6db0decea96de66b901331a0f79a8d4b147ebae` · ready-skill
+
+- `diagram-design/skills/diagram-design/SKILL.md`
+
+### caveman-skills · 22
+
+`JuliusBrussee/caveman@b4ee71d557d96e3cbc14f88fa6e953a1362865f5` · ready-skill
+
+- `caveman-skills/skills/cavecrew/SKILL.md`
+- `caveman-skills/skills/caveman/SKILL.md`
+- `caveman-skills/skills/caveman-commit/SKILL.md`
+- `caveman-skills/skills/caveman-compress/SKILL.md`
+- `caveman-skills/skills/caveman-discover/SKILL.md`
+- `caveman-skills/skills/caveman-evidence-review/SKILL.md`
+- `caveman-skills/skills/caveman-explore/SKILL.md`
+- `caveman-skills/skills/caveman-help/SKILL.md`
+- `caveman-skills/skills/caveman-learn/SKILL.md`
+- `caveman-skills/skills/caveman-manage/SKILL.md`
+- `caveman-skills/skills/caveman-optimize/SKILL.md`
+- `caveman-skills/skills/caveman-review/SKILL.md`
+- `caveman-skills/skills/caveman-setup/SKILL.md`
+- `caveman-skills/skills/caveman-stats/SKILL.md`
+- `caveman-skills/skills/investigate-first/SKILL.md`
+- `caveman-skills/skills/lean-build/SKILL.md`
+- `caveman-skills/skills/megacave/SKILL.md`
+- `caveman-skills/skills/migration/SKILL.md`
+- `caveman-skills/skills/safe-refactor/SKILL.md`
+- `caveman-skills/skills/surgical-patch/SKILL.md`
+- `caveman-skills/skills/ultracave/SKILL.md`
+- `caveman-skills/skills/verify-and-stop/SKILL.md`
+
+### superpowers · 31
+
+`obra/superpowers-skills@cdcd624ad3fd8026deb692e565351854569798dd` · ready-skill
+
+- `superpowers/skills/collaboration/brainstorming/SKILL.md`
+- `superpowers/skills/collaboration/receiving-code-review/SKILL.md`
+- `superpowers/skills/problem-solving/collision-zone-thinking/SKILL.md`
+- `superpowers/skills/testing/condition-based-waiting/SKILL.md`
+- `superpowers/skills/debugging/defense-in-depth/SKILL.md`
+- `superpowers/skills/collaboration/dispatching-parallel-agents/SKILL.md`
+- `superpowers/skills/collaboration/executing-plans/SKILL.md`
+- `superpowers/skills/collaboration/finishing-a-development-branch/SKILL.md`
+- `superpowers/skills/meta/gardening-skills-wiki/SKILL.md`
+- `superpowers/skills/using-skills/SKILL.md`
+- `superpowers/skills/problem-solving/inversion-exercise/SKILL.md`
+- `superpowers/skills/problem-solving/meta-pattern-recognition/SKILL.md`
+- `superpowers/skills/architecture/preserving-productive-tensions/SKILL.md`
+- `superpowers/skills/meta/pulling-updates-from-skills-repository/SKILL.md`
+- `superpowers/skills/collaboration/remembering-conversations/SKILL.md`
+- `superpowers/skills/collaboration/requesting-code-review/SKILL.md`
+- `superpowers/skills/debugging/root-cause-tracing/SKILL.md`
+- `superpowers/skills/problem-solving/scale-game/SKILL.md`
+- `superpowers/skills/meta/sharing-skills/SKILL.md`
+- `superpowers/skills/problem-solving/simplification-cascades/SKILL.md`
+- `superpowers/skills/collaboration/subagent-driven-development/SKILL.md`
+- `superpowers/skills/debugging/systematic-debugging/SKILL.md`
+- `superpowers/skills/testing/test-driven-development/SKILL.md`
+- `superpowers/skills/testing/testing-anti-patterns/SKILL.md`
+- `superpowers/skills/meta/testing-skills-with-subagents/SKILL.md`
+- `superpowers/skills/research/tracing-knowledge-lineages/SKILL.md`
+- `superpowers/skills/collaboration/using-git-worktrees/SKILL.md`
+- `superpowers/skills/debugging/verification-before-completion/SKILL.md`
+- `superpowers/skills/problem-solving/when-stuck/SKILL.md`
+- `superpowers/skills/collaboration/writing-plans/SKILL.md`
+- `superpowers/skills/meta/writing-skills/SKILL.md`
+
+### last30days · 1
+
+`mvanhorn/last30days-skill@f0876504bdfcada40fcf5a4a3ada014c9408b9ed` · ready-skill
+
+- `last30days/skills/last30days/SKILL.md`
+
+### video-lens · 1
+
+`kar2phi/video-lens@a354e82174531835c63b5afcb66d455e09cc6d34` · ready-skill
+
+- `video-lens/skills/video-lens/SKILL.md`
+
+### marketing-skills · 53
+
+`coreyhaines31/marketingskills@1f837447b20bb6f0e72d87b80ece1c221c362c7d` · ready-skill-library
+
+- `marketing-skills/skills/ab-testing/SKILL.md`
+- `marketing-skills/skills/ad-creative/SKILL.md`
+- `marketing-skills/skills/ads/SKILL.md`
+- `marketing-skills/skills/ai-seo/SKILL.md`
+- `marketing-skills/skills/analytics/SKILL.md`
+- `marketing-skills/skills/aso/SKILL.md`
+- `marketing-skills/skills/attribution/SKILL.md`
+- `marketing-skills/skills/churn-prevention/SKILL.md`
+- `marketing-skills/skills/co-marketing/SKILL.md`
+- `marketing-skills/skills/cold-email/SKILL.md`
+- `marketing-skills/skills/community-marketing/SKILL.md`
+- `marketing-skills/skills/competitor-profiling/SKILL.md`
+- `marketing-skills/skills/competitors/SKILL.md`
+- `marketing-skills/skills/content-strategy/SKILL.md`
+- `marketing-skills/skills/conversion-tracking/SKILL.md`
+- `marketing-skills/skills/copy-editing/SKILL.md`
+- `marketing-skills/skills/copywriting/SKILL.md`
+- `marketing-skills/skills/cro/SKILL.md`
+- `marketing-skills/skills/customer-research/SKILL.md`
+- `marketing-skills/skills/directory-submissions/SKILL.md`
+- `marketing-skills/skills/emails/SKILL.md`
+- `marketing-skills/skills/events/SKILL.md`
+- `marketing-skills/skills/free-tools/SKILL.md`
+- `marketing-skills/skills/image/SKILL.md`
+- `marketing-skills/skills/influencer-marketing/SKILL.md`
+- `marketing-skills/skills/launch/SKILL.md`
+- `marketing-skills/skills/lead-magnets/SKILL.md`
+- `marketing-skills/skills/link-building/SKILL.md`
+- `marketing-skills/skills/marketing-council/SKILL.md`
+- `marketing-skills/skills/marketing-ideas/SKILL.md`
+- `marketing-skills/skills/marketing-loops/SKILL.md`
+- `marketing-skills/skills/marketing-plan/SKILL.md`
+- `marketing-skills/skills/marketing-psychology/SKILL.md`
+- `marketing-skills/skills/offers/SKILL.md`
+- `marketing-skills/skills/onboarding/SKILL.md`
+- `marketing-skills/skills/paywalls/SKILL.md`
+- `marketing-skills/skills/popups/SKILL.md`
+- `marketing-skills/skills/pricing/SKILL.md`
+- `marketing-skills/skills/product-marketing/SKILL.md`
+- `marketing-skills/skills/programmatic-seo/SKILL.md`
+- `marketing-skills/skills/prospecting/SKILL.md`
+- `marketing-skills/skills/public-relations/SKILL.md`
+- `marketing-skills/skills/referrals/SKILL.md`
+- `marketing-skills/skills/reverse-engineer-marketing/SKILL.md`
+- `marketing-skills/skills/revops/SKILL.md`
+- `marketing-skills/skills/sales-enablement/SKILL.md`
+- `marketing-skills/skills/schema/SKILL.md`
+- `marketing-skills/skills/seo-audit/SKILL.md`
+- `marketing-skills/skills/signup/SKILL.md`
+- `marketing-skills/skills/site-architecture/SKILL.md`
+- `marketing-skills/skills/sms/SKILL.md`
+- `marketing-skills/skills/social/SKILL.md`
+- `marketing-skills/skills/video/SKILL.md`
+
+### pricing-strategy · 1
+
+`mohitagw15856/pm-claude-skills@e0009a385c480fb0b5687e7412df67c7c64f7cee` · ready-skill
+
+- `pricing-strategy/skills/pricing-strategy/SKILL.md`
+
+### vercel-agent-skills · 9
+
+`vercel-labs/agent-skills@1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62` · ready-skill-library
+
+- `vercel-agent-skills/skills/deploy-to-vercel/SKILL.md`
+- `vercel-agent-skills/skills/vercel-cli-with-tokens/SKILL.md`
+- `vercel-agent-skills/skills/composition-patterns/SKILL.md`
+- `vercel-agent-skills/skills/vercel-optimize/SKILL.md`
+- `vercel-agent-skills/skills/react-best-practices/SKILL.md`
+- `vercel-agent-skills/skills/react-native-skills/SKILL.md`
+- `vercel-agent-skills/skills/react-view-transitions/SKILL.md`
+- `vercel-agent-skills/skills/web-design-guidelines/SKILL.md`
+- `vercel-agent-skills/skills/writing-guidelines/SKILL.md`
+
+### find-skills · 1
+
+`vercel-labs/skills@b716f9dc2ba36b6aa8f0080615e5a3a6caeac63b` · ready-skill
+
+- `find-skills/skills/find-skills/SKILL.md`
+
+### anthropic-skills · 19
+
+`anthropics/skills@2c5958ecac7cee2b583967a2c4981d0f4a75c579` · catalog-only
+
+- `anthropic-skills/skills/academy-guide/SKILL.md`
+- `anthropic-skills/skills/algorithmic-art/SKILL.md`
+- `anthropic-skills/skills/brand-guidelines/SKILL.md`
+- `anthropic-skills/skills/canvas-design/SKILL.md`
+- `anthropic-skills/skills/claude-api/SKILL.md`
+- `anthropic-skills/skills/discernment-nudge/SKILL.md`
+- `anthropic-skills/skills/doc-coauthoring/SKILL.md`
+- `anthropic-skills/skills/docx/SKILL.md`
+- `anthropic-skills/skills/frontend-design/SKILL.md`
+- `anthropic-skills/skills/internal-comms/SKILL.md`
+- `anthropic-skills/skills/mcp-builder/SKILL.md`
+- `anthropic-skills/skills/pdf/SKILL.md`
+- `anthropic-skills/skills/pptx/SKILL.md`
+- `anthropic-skills/skills/skill-creator/SKILL.md`
+- `anthropic-skills/skills/slack-gif-creator/SKILL.md`
+- `anthropic-skills/skills/theme-factory/SKILL.md`
+- `anthropic-skills/skills/web-artifacts-builder/SKILL.md`
+- `anthropic-skills/skills/webapp-testing/SKILL.md`
+- `anthropic-skills/skills/xlsx/SKILL.md`
+
+### agent-browser · 0
+
+`vercel-labs/agent-browser@f18b8bb5275ea2be22fca5e6856886827468f41e` · external-runtime
+
+### claude-mem · 0
+
+`thedotmack/claude-mem@0c488b54e761d7f6f4091b3a6e1958712f13b19d` · external-runtime
+
+### seo-audit · 1
+
+`seo-skills/seo-audit-skill@4a69dc96d2e7c9da32c6bab84d8773dbc58f9f75` · external-runtime-plus-skill
+
+- `seo-audit/skill/SKILL.md`
+
+### scrapling-rag-reference · 0
+
+`Tharanika-R-Git/Website-rag-using-scrapling@c2b06e771443ee66ec3bc8236af9ef6b70d90e79` · architecture-reference
