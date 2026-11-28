@@ -396,6 +396,9 @@ public final class JarvisForegroundService extends Service {
 
         switch (jobType) {
 
+            case "phone.jarvis_voice_invite":
+                return VoiceInvite.notifyPhone(this);
+
             case "phone.capabilities":
 
                 out.put(

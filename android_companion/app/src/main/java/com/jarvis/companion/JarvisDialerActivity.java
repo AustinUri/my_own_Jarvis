@@ -51,6 +51,7 @@ public final class JarvisDialerActivity extends Activity {
     private static final int REQUEST_CALL_PHONE = 2302;
     private static final int REQUEST_CONTACTS = 2304;
     private static final int REQUEST_CALL_LOG = 2305;
+    private static final int REQUEST_RECENT_CONTACT = 2306;
 
     private static final int BG = Color.rgb(4, 9, 16);
     private static final int CARD = Color.rgb(15, 23, 34);
@@ -66,8 +67,10 @@ public final class JarvisDialerActivity extends Activity {
     private TextView tabContacts;
     private TextView tabKeypad;
     private String pendingNumber = "";
+    private String pendingRecentContact = "";
     private boolean addCallMode = false;
     private boolean contactsRefreshOnResume = false;
+    private boolean recentsRefreshOnResume = false;
     private boolean favoritesOnly = false;
     private final Set<Long> selectedGroupIds =
             new LinkedHashSet<>();
@@ -107,6 +110,10 @@ public final class JarvisDialerActivity extends Activity {
                 && tabContacts != null) {
             contactsRefreshOnResume = false;
             showContacts();
+        }
+        if (recentsRefreshOnResume) {
+            recentsRefreshOnResume = false;
+            showRecents();
         }
     }
 
@@ -1676,6 +1683,12 @@ public final class JarvisDialerActivity extends Activity {
                         row.name,
                         recentSubtitle(row)
                 );
+        if (!row.number.trim().isEmpty()) {
+            text.setOnClickListener(v -> openRecentContact(row.number));
+            text.setContentDescription(getString(R.string.jarvis_recent_contact, row.name));
+            text.setFocusable(true);
+            avatar.setOnClickListener(v -> openRecentContact(row.number));
+        }
 
         TextView call =
                 chip(
@@ -1768,7 +1781,30 @@ public final class JarvisDialerActivity extends Activity {
             ContactRow row
     ) {
         contactsRefreshOnResume = true;
+        launchContactEditor(row.contactId);
+    }
 
+    private void openRecentContact(String number) {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            pendingRecentContact = number;
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, REQUEST_RECENT_CONTACT);
+            return;
+        }
+        Uri lookup = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number));
+        try (Cursor cursor = getContentResolver().query(lookup,
+                new String[]{ContactsContract.PhoneLookup._ID}, null, null, null)) {
+            if (cursor != null && cursor.getCount() == 1 && cursor.moveToFirst()) {
+                recentsRefreshOnResume = true;
+                launchContactEditor(cursor.getLong(0));
+                return;
+            }
+        } catch (SecurityException ignored) {
+            // Permission can be revoked between the check and the query.
+        }
+        Toast.makeText(this, R.string.jarvis_recent_contact_unavailable, Toast.LENGTH_SHORT).show();
+    }
+
+    private void launchContactEditor(long contactId) {
         Intent intent =
                 new Intent(
                         this,
@@ -1778,7 +1814,7 @@ public final class JarvisDialerActivity extends Activity {
         intent.putExtra(
                 JarvisContactEditorActivity
                         .EXTRA_CONTACT_ID,
-                row.contactId
+                contactId
         );
 
         startActivity(intent);
@@ -1821,6 +1857,14 @@ public final class JarvisDialerActivity extends Activity {
                 grantResults.length > 0
                         && grantResults[0]
                         == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQUEST_RECENT_CONTACT) {
+            String number = pendingRecentContact;
+            pendingRecentContact = "";
+            if (granted && !number.isEmpty()) {
+                openRecentContact(number);
+            }
+            return;
+        }
 
         if (!granted) {
             Toast.makeText(

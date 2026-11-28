@@ -148,23 +148,20 @@ async def cloud_reasoning_chat(
         "max_tokens": max_tokens,
     }
 
-    result = await asyncio.to_thread(
-        _request_json,
-        "/v1/chat/completions",
-        payload,
-        420.0,
-    )
-
-    choices = result.get("choices")
-
-    if not isinstance(choices, list) or not choices:
-        raise ReasoningError(
-            "Reasoning engine returned no choices"
+    for attempt in range(2):
+        result = await asyncio.to_thread(
+            _request_json, "/v1/chat/completions", payload, 420.0,
         )
-
-    choice = choices[0]
-    message = choice.get("message") or {}
-    answer = str(message.get("content") or "").strip()
+        choices = result.get("choices")
+        if not isinstance(choices, list) or not choices:
+            raise ReasoningError("Reasoning engine returned no choices")
+        choice = choices[0]
+        message = choice.get("message") or {}
+        answer = str(message.get("content") or "").strip()
+        if answer or attempt or deep or choice.get("finish_reason") != "length" or max_tokens >= 768:
+            break
+        # Retry only model inference. The assistant's memory and device actions already ran.
+        payload = {**payload, "max_tokens": 768, "chat_template_kwargs": {"enable_thinking": False}}
 
     if not answer:
         raise ReasoningError(

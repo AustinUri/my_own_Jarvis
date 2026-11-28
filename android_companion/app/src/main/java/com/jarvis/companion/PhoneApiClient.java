@@ -129,6 +129,10 @@ public final class PhoneApiClient {
     }
 
     public JSONObject askJarvis(String text) throws Exception {
+        return askJarvis(text, false);
+    }
+
+    public JSONObject askJarvis(String text, boolean voiceSession) throws Exception {
         String clean = text == null ? "" : text.trim();
 
         if (clean.isEmpty()) {
@@ -144,10 +148,10 @@ public final class PhoneApiClient {
         body.put("source_device", DEVICE_ID);
         body.put("memory_scope", "primary");
         body.put("use_memory", true);
-        body.put("route", "auto");
+        body.put("route", voiceSession ? "oracle" : "auto");
         body.put("deep", false);
         body.put("temperature", 0.2);
-        body.put("max_tokens", 500);
+        body.put("max_tokens", voiceSession ? 420 : 500);
 
         return post(
                 "/api/v1/device/" + DEVICE_ID + "/assistant/chat",

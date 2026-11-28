@@ -120,9 +120,9 @@ public final class JarvisContactEditorActivity
         if (checkSelfPermission(
                 Manifest.permission.READ_CONTACTS
         ) != PackageManager.PERMISSION_GRANTED
-                || checkSelfPermission(
+                || (contactId <= 0L && checkSelfPermission(
                 Manifest.permission.WRITE_CONTACTS
-        ) != PackageManager.PERMISSION_GRANTED) {
+        ) != PackageManager.PERMISSION_GRANTED)) {
 
             requestPermissions(
                     new String[]{

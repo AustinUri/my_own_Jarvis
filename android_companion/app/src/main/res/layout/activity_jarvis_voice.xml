@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/voiceScreen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0B131B"
+    android:clipToPadding="false"
+    android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <TextView android:id="@+id/callTitle" style="@style/PhoneTitle"
+            android:text="@string/phone_call_jarvis" />
+        <com.jarvis.companion.VoiceWaveform android:id="@+id/voiceWaveform"
+            android:layout_width="match_parent" android:layout_height="108dp"
+            android:layout_marginTop="12dp" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/callState" style="@style/PhoneSection"
+            android:accessibilityLiveRegion="polite" android:layout_marginTop="0dp" />
+        <TextView android:id="@+id/callAnswer" style="@style/PhoneBody"
+            android:layout_marginTop="10dp" android:textIsSelectable="true" />
+        <TextView android:id="@+id/callMetrics" style="@style/PhoneBody"
+            android:layout_marginTop="6dp" android:textSize="13sp" />
+        <Button android:id="@+id/callHangup" style="@style/PhoneHangupButton"
+            android:text="@string/phone_hangup" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:baselineAligned="false">
+            <Button android:id="@+id/callMute" style="@style/PhoneButton"
+                android:layout_width="0dp" android:layout_weight="1" android:text="@string/phone_mute" />
+            <Button android:id="@+id/callSpeaker" style="@style/PhoneButton"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="8dp"
+                android:text="@string/phone_speaker" />
+        </LinearLayout>
+        <Button android:id="@+id/callLanguage" style="@style/PhoneButton" />
+        <Button android:id="@+id/callListen" style="@style/PhonePrimaryButton"
+            android:text="@string/phone_start_listening" />
+        <Button android:id="@+id/callSettings" style="@style/PhoneButton"
+            android:text="@string/phone_speech_settings" />
+        <EditText android:id="@+id/callText" style="@style/PhoneInput"
+            android:hint="@string/phone_type_reply" android:inputType="textMultiLine" android:maxLength="12000"
+            android:layout_marginTop="18dp" />
+        <Button android:id="@+id/callSend" style="@style/PhoneButton" android:text="@string/phone_send" />
+    </LinearLayout>
+</ScrollView>

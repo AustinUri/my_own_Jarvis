@@ -1,157 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeScreen"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#061018"
+    android:background="#0B131B"
+    android:clipToPadding="false"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="22dp">
+        android:padding="24dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="J.A.R.V.I.S. MOBILE"
-            android:textColor="#8FEFFF"
-            android:textSize="25sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:text="V30 · Oracle Cloud Companion"
-            android:textColor="#A7BBC8"
-            android:textSize="13sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="JARVIS CLOUD"
-            android:textColor="#8FEFFF"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/cloudAddress"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="https://uri-jarvis.duckdns.org"
-            android:textColor="#D9F7FF"
-            android:textIsSelectable="true" />
-
-        <Button
-            android:id="@+id/testConnectionButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="TEST JARVIS CLOUD" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
-            android:text="TALK TO JARVIS"
-            android:textColor="#FFCC78"
-            android:textStyle="bold"
-            android:textSize="15sp" />
-
-        <EditText
-            android:id="@+id/askText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="top"
-            android:hint="Ask JARVIS…"
-            android:inputType="textMultiLine"
-            android:maxLines="5"
-            android:minLines="2"
-            android:textColor="#EAFBFF"
-            android:textColorHint="#68808F" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/askButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="ASK JARVIS" />
-
-            <Button
-                android:id="@+id/voiceAskButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="TALK" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/jarvisReply"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="#0B1B27"
-            android:minHeight="96dp"
-            android:padding="14dp"
-            android:text="JARVIS replies will appear here."
-            android:textColor="#D9F7FF"
-            android:textIsSelectable="true" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="PHONE ACCESS"
-            android:textColor="#8FEFFF"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Calendar, contacts, calling, WhatsApp and call history remain on this Samsung. V30 routes them directly through Oracle, even when the PC is offline."
-            android:textColor="#7895A5"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="SETTINGS"
-            android:textColor="#FFCC78"
-            android:textStyle="bold"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/voiceReplySwitch"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:checked="true"
-            android:text="Voice replies"
-            android:textColor="#D9F7FF" />
-
-        <TextView
-            android:id="@+id/statusText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="#0B1B27"
-            android:padding="14dp"
-            android:text="Not paired with JARVIS Cloud."
-            android:textColor="#A8DCE8"
-            android:textIsSelectable="true" />
-
+        <TextView style="@style/PhoneTitle" android:text="JARVIS" />
+        <Button android:id="@+id/phoneSettings" style="@style/PhoneButton"
+            android:text="@string/phone_settings" />
+        <Button android:id="@+id/voiceSessionButton" style="@style/PhonePrimaryButton"
+            android:text="@string/phone_call_jarvis" />
+        <Button android:id="@+id/phoneDialer" style="@style/PhoneButton"
+            android:text="@string/phone_dialer" />
+        <TextView style="@style/PhoneSection" android:text="@string/phone_chat" />
+        <EditText android:id="@+id/askText" style="@style/PhoneInput"
+            android:hint="@string/phone_message" android:inputType="textMultiLine" />
+        <Button android:id="@+id/askButton" style="@style/PhoneButton"
+            android:text="@string/phone_send" />
+        <TextView android:id="@+id/jarvisReply" style="@style/PhoneBody"
+            android:layout_marginTop="16dp" android:textIsSelectable="true" />
     </LinearLayout>
-
 </ScrollView>

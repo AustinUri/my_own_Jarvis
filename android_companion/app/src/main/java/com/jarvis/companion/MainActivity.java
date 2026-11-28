@@ -2,13 +2,14 @@ package com.jarvis.companion;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -21,15 +22,14 @@ import java.util.Locale;
 public final class MainActivity extends Activity {
 
     private static final int REQ_CORE_PERMISSIONS = 3001;
-    private static final int REQ_VOICE_INPUT = 3002;
 
     private PhoneApiClient api;
 
     private EditText askText;
-    private TextView status;
     private TextView jarvisReply;
-    private Switch voiceReplySwitch;
     private TextToSpeech tts;
+    private boolean ttsReady;
+    private boolean visible;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,38 +43,23 @@ public final class MainActivity extends Activity {
 
         api = new PhoneApiClient(this);
         askText = findViewById(R.id.askText);
-        status = findViewById(R.id.statusText);
         jarvisReply = findViewById(R.id.jarvisReply);
-        voiceReplySwitch = findViewById(R.id.voiceReplySwitch);
-
-        findViewById(R.id.testConnectionButton)
-                .setOnClickListener(v -> testCloud());
-        findViewById(R.id.askButton)
-                .setOnClickListener(v -> askJarvis(
-                        askText.getText().toString()
-                ));
-
-        findViewById(R.id.voiceAskButton)
-                .setOnClickListener(v -> startVoiceInput());
-
-        boolean voiceReplies = api.prefs()
-                .getBoolean("voice_replies_enabled", true);
-
-        voiceReplySwitch.setChecked(voiceReplies);
-        voiceReplySwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
-                api.prefs()
-                        .edit()
-                        .putBoolean("voice_replies_enabled", isChecked)
-                        .apply());
+        PhoneUi.fitSystemBars(findViewById(R.id.homeScreen));
+        findViewById(R.id.phoneSettings).setOnClickListener(v -> showSettings());
+        findViewById(R.id.askButton).setOnClickListener(v -> askJarvis(askText.getText().toString()));
+        findViewById(R.id.voiceSessionButton).setOnClickListener(v ->
+                startActivity(new Intent(this, JarvisVoiceActivity.class)));
+        findViewById(R.id.phoneDialer).setOnClickListener(v ->
+                startActivity(new Intent(this, JarvisDialerActivity.class)));
 
         tts = new TextToSpeech(this, statusCode -> {
             if (statusCode == TextToSpeech.SUCCESS) {
+                ttsReady = true;
                 tts.setLanguage(Locale.getDefault());
             }
         });
 
         ensurePermissions();
-        updateStatus();
 
         // V30 is cloud-first. Once paired, the Samsung should not depend on the PC
         // or on a manual Start Link button.
@@ -83,32 +68,54 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void testCloud() {
-        setStatus("Testing JARVIS Cloud…");
-
-        new Thread(() -> {
-            try {
-                JSONObject result = api.health();
-
-                runOnUiThread(() ->
-                        setStatus(
-                                "JARVIS Cloud ONLINE\n" +
-                                result.optString("service", "jarvis-cloud-core") +
-                                "\nVersion: " + result.optString("version", "V30") +
-                                "\nPaired: " + (api.isPaired() ? "YES" : "NO")
-                        ));
-
-            } catch (Exception ex) {
-                runOnUiThread(() ->
-                        setStatus(
-                                "Cloud connection failed:\n" +
-                                ex.getMessage()
-                        ));
-            }
-        }, "jarvis-cloud-test").start();
+    private void showSettings() {
+        String details = PhoneApiClient.CLOUD + "\n" + PhoneApiClient.DEVICE_ID + "\n"
+                + getString(api.isPaired() ? R.string.phone_paired : R.string.jarvis_voice_unpaired);
+        LinearLayout settings = new LinearLayout(this);
+        settings.setOrientation(LinearLayout.VERTICAL);
+        int inset = (int) (24 * getResources().getDisplayMetrics().density);
+        settings.setPadding(inset, 0, inset, 0);
+        TextView connection = new TextView(this);
+        connection.setText(details);
+        connection.setTextIsSelectable(true);
+        settings.addView(connection);
+        Switch replies = new Switch(this);
+        replies.setText(R.string.phone_voice_replies);
+        replies.setMinHeight(2 * inset);
+        replies.setChecked(api.prefs().getBoolean("voice_replies_enabled", true));
+        replies.setOnCheckedChangeListener((view, checked) -> api.prefs().edit()
+                .putBoolean("voice_replies_enabled", checked).apply());
+        settings.addView(replies);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.phone_settings)
+                .setView(settings)
+                .setNeutralButton(R.string.phone_test_connection, null)
+                .setPositiveButton(android.R.string.ok, null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                .setOnClickListener(v -> {
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
+                    new Thread(() -> {
+                        String result;
+                        try {
+                            JSONObject health = api.health();
+                            result = getString(R.string.phone_oracle_online, health.optString("version"));
+                        } catch (Exception ex) {
+                            result = getString(R.string.jarvis_voice_oracle_failed);
+                        }
+                        String message = result;
+                        runOnUiThread(() -> {
+                            if (dialog.isShowing()) {
+                                connection.setText(details + "\n\n" + message);
+                                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(true);
+                            }
+                        });
+                    }, "jarvis-connection-check").start();
+                }));
+        dialog.show();
     }
 
-private void askJarvis(String text) {
+    private void askJarvis(String text) {
         String clean = text == null ? "" : text.trim();
         if (clean.isEmpty()) {
             jarvisReply.setText("Enter a message for JARVIS.");
@@ -133,8 +140,10 @@ private void askJarvis(String text) {
 
                 final String answer = reply;
                 runOnUiThread(() -> {
+                    if (isDestroyed()) return;
                     jarvisReply.setText(answer);
-                    if (voiceReplySwitch.isChecked() && tts != null) {
+                    if (visible && api.prefs().getBoolean("voice_replies_enabled", true) && ttsReady
+                            && JarvisSpeechLocale.applyToTts(tts, answer)) {
                         tts.speak(
                                 answer,
                                 TextToSpeech.QUEUE_FLUSH,
@@ -153,55 +162,17 @@ private void askJarvis(String text) {
         }, "jarvis-mobile-chat").start();
     }
 
-    private void startVoiceInput() {
-        ensurePermissions();
-
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-        );
-        intent.putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE,
-                Locale.getDefault().toLanguageTag()
-        );
-        intent.putExtra(
-                RecognizerIntent.EXTRA_PROMPT,
-                "Speak to JARVIS"
-        );
-
-        try {
-            startActivityForResult(intent, REQ_VOICE_INPUT);
-        } catch (Exception ex) {
-            jarvisReply.setText(
-                    "Voice recognition is unavailable:\n" + ex.getMessage()
-            );
-        }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        visible = true;
     }
 
     @Override
-    protected void onActivityResult(
-            int requestCode,
-            int resultCode,
-            Intent data
-    ) {
-        super.onActivityResult(requestCode, resultCode, data);
-
-        if (requestCode != REQ_VOICE_INPUT || resultCode != RESULT_OK || data == null) {
-            return;
-        }
-
-        ArrayList<String> matches = data.getStringArrayListExtra(
-                RecognizerIntent.EXTRA_RESULTS
-        );
-
-        if (matches == null || matches.isEmpty()) {
-            return;
-        }
-
-        String transcript = matches.get(0);
-        askText.setText(transcript);
-        askJarvis(transcript);
+    protected void onPause() {
+        visible = false;
+        if (tts != null) tts.stop();
+        super.onPause();
     }
 
     private void startCloudLink() {
@@ -234,7 +205,6 @@ private void askJarvis(String text) {
         addIfMissing(wanted, Manifest.permission.READ_CALENDAR);
         addIfMissing(wanted, Manifest.permission.READ_CONTACTS);
         addIfMissing(wanted, Manifest.permission.CALL_PHONE);
-        addIfMissing(wanted, Manifest.permission.RECORD_AUDIO);
         addIfMissing(wanted, Manifest.permission.READ_CALL_LOG);
         addIfMissing(wanted, Manifest.permission.READ_PHONE_STATE);
 
@@ -258,27 +228,6 @@ private void askJarvis(String text) {
                 != PackageManager.PERMISSION_GRANTED) {
             list.add(permission);
         }
-    }
-
-    private void updateStatus() {
-        if (api.isPaired()) {
-            boolean connected = api.prefs()
-                    .getBoolean("cloud_connected", false);
-
-            setStatus(
-                    "JARVIS V30\n" +
-                    "Cloud: " + PhoneApiClient.CLOUD +
-                    "\nDevice: " + PhoneApiClient.DEVICE_ID +
-                    "\nPaired: YES" +
-                    "\nDevice Bus: " + (connected ? "ONLINE" : "CONNECTING")
-            );
-        } else {
-            setStatus("JARVIS V30 Cloud is not paired yet.");
-        }
-    }
-
-    private void setStatus(String text) {
-        status.setText(text);
     }
 
     @Override
