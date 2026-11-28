@@ -1,8 +1,10 @@
 # JARVIS roadmap
 
-## Next milestone · Viral Trend Intelligence
+## Active milestone · Viral Trend Intelligence
 
 Make a fresh evidence brief a prerequisite for trend-driven media production and social planning. Reuse Skill Fabric, Agent Browser, Marketing Skills and Video Lens. Keep publishing behind the existing separate approval. Trend evidence never grants rights to footage, music, characters, captions or other assets.
+
+The adapter now verifies public Short, Reel and TikTok references and accepts normalized creator-authorized metrics. All six upstream repositories have been reviewed. A dashboard run generated an original video from the initial public attention evidence. Production Reel repurposes approved footage and applies Viral Radar and Video Style Analyzer automatically. Automatic discovery of approved references, live owner analytics validation, native export mapping and broader permitted social coverage remain open. See [STATUS.md](STATUS.md) for live acceptance evidence.
 
 ### Upstream review
 
@@ -24,6 +26,8 @@ Make a fresh evidence brief a prerequisite for trend-driven media production and
 
 ## Remaining work after the media checkpoint
 
+- Benchmark local LTX-Video 2B distilled on the RTX 3070 with a short vertical clip and repeat runs. Capture model revision and license, wall time, peak VRAM and RAM, native output dimensions, visible action and motion QA. Keep WanGP and AnimateDiff as separate candidates until they pass the same checks.
+- Establish cold and warm dashboard response baselines from submission to acknowledgement and first provider output. Record queue, voice, render and QA times separately for media runs. The last Reel trace spent about 68 seconds on narration and 82 seconds on rendering. Use that timing to select the first optimization and rerun the same case.
 - Exercise licensed franchise edits, third-party covers and decade or genre crossfades with authorized inputs. The current original edit and audio demos verify the local mechanics. Credit records attribution and requires a separate permission basis.
 - Improve consistent tempo matching. The current QA flags mismatches. Recheck artistic quality and caption accuracy across varied episode and Reel topics.
 - Extend the verified two- or three-episode Reel batch into unattended local production with bounded workload, recovery and review. Keep trend collection, media production and publication separately controlled.

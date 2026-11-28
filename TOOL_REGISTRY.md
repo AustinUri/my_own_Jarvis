@@ -4,7 +4,27 @@ Verified on 28 November 2026. Paths are relative to the JARVIS checkout unless m
 
 ## Workstation orchestration
 
+### Viral Trend Intelligence
+
+The local `viral-trend-intelligence` adapter runs in Shared chat via `Refresh Viral Radar for trend profile music`. Profiles are defined in `skills/viral-trend-intelligence/profiles.json`. Copy the entire file to `var/viral-trends/profiles.json` to customize it. Run `python -m core.capabilities.viral_trends --profile music --watch` for a six-hour foreground schedule. Snapshot history stays under `var/viral-trends/`.
+
+- **Viral Scout** is restored as an instruction-only supplement pinned at `e3d5ed441f816541f7532d51c2a782d78fb52da2`. JARVIS adapts profile and repeated-snapshot concepts. Paid collectors and upstream automation stay disabled. [Viral Scout](https://github.com/disit-tech/viral-scout)
+- **Last30Days** retains its existing pinned instruction file. JARVIS adapts the recent-evidence approach and records the verified instruction digest. The upstream runner and its credentialed collectors stay disabled. [Last30Days](https://github.com/mvanhorn/last30days-skill)
+- **Runtime collection** checks operator-supplied Shorts, Reels, and TikTok links on their official embed endpoints. It ranks permitted local creator snapshots together only where platform, dataset and view definitions match. Google Trends RSS and Wikimedia article views remain separate secondary sources. No authenticated platform analytics or Reddit collector is configured. [Input schema and metric definitions](skills/viral-trend-intelligence/SKILL.md) · [Live evidence](var/skill-runs/20261128-212115-391d601f/trend-evidence.json)
+- **The four additional repositories** supplied implementation ideas. Content Skills informed the hook and payoff structure. Attract Signal informed normalized evidence and audience-specific briefs. TrendPulse informed snapshot velocity with explicit source boundaries. Virlo informed the separate sound, creator and platform fields. The runtime uses local JARVIS code. It does not run the upstream collectors, cookie extraction, exporters or hosted MCP. [Content Skills](https://github.com/vyralcontent/content-skills) · [Attract Signal](https://github.com/1GMedia/attract-signal-skill) · [TrendPulse](https://github.com/HddMedia/trendpulse-community) · [Virlo](https://github.com/Virlo-AI/Virlo-Agent-Plugin)
+- **Verified handoff** uses `Generate an original animated video for Nori and Blink, trend-driven, trend profile music` in Shared chat. The trace records public evidence, local Qwen story generation, rendering and local QA. `Prepare Instagram and YouTube export for run 20261128-210316-64f5e573` produced a local review package containing the source evidence. [Video trace](var/skill-runs/20261128-210316-64f5e573/trace.json) · [Export trace](var/skill-runs/20261128-210815-1609e06a/trace.json)
+
+### Video Style Analyzer
+
+Install the pinned local dependencies with `.\.venv\Scripts\python.exe -m pip install -r requirements-video-style.txt`. Shared chat accepts `Analyze video style from reference run <run-id>` for original JARVIS outputs and `Analyze video style from media project <slug>` for a checksum-backed clip with `analyze` permission. Add `with spoken hook` for voiced references when local whisper.cpp is installed. The reusable JSON profile is the workflow's output. Apply it with `using style profile <analysis-run-id>` in an Original Edit or Reel request. Video Lens contributes the reviewed timestamped-analysis method. The executable adapter decodes with FFmpeg and analyzes locally with OpenCV, PySceneDetect and Librosa. [Skill](skills/video-style-analyzer/SKILL.md) · [Video Lens](https://github.com/kar2phi/video-lens) · [PySceneDetect](https://www.scenedetect.com/docs/) · [Librosa](https://librosa.org/doc/0.11.0/beat.html)
+
+Styled drafts support `diffusion visuals` through the existing SDXL setup. For serial rendering on a dedicated loopback ComfyUI instance shared with LM Studio on the same GPU, use `--lowvram --cache-none --disable-smart-memory`, `JARVIS_COMFYUI_PROFILE=compact` and `JARVIS_COMFYUI_SERIAL_OFFLOAD=1`. The opt-in setting unloads cached models between image requests and still checks RAM and VRAM before inference.
+
 ### Reel Factory
+
+Production requests use `Repurpose reference run <run-id> as a reel` or `Create a reel from media project <slug>`. The runtime applies Viral Radar and Video Style Analyzer automatically and verifies subject motion, approved action cues, word captions and a 1080 × 1920 MP4. Add `illustrated draft` to request a still-image 720 × 1280 preview. [Rights and cue format](skills/reel-factory/SKILL.md)
+
+LTX-Video 2B distilled, WanGP and AnimateDiff are evaluation candidates. This checkpoint has no verified local video-diffusion backend. For latency work, use the per-stage `duration_ms` values in workflow traces and measure dashboard acknowledgement and provider first output separately. The latest motion Reel trace records about 68 seconds for Kokoro and 82 seconds for Remotion. [Production trace](var/skill-runs/20261128-221040-3104c54a/trace.json) · [Benchmark acceptance criteria](ROADMAP.md#remaining-work-after-the-media-checkpoint)
 
 Shared chat routes explicit reel requests to local Qwen, Image Factory, Piper or Kokoro, Whisper and Remotion. The trace distinguishes pinned upstream guidance from executable adapters. The three Remotion definitions are supplemental to the 157 historical definitions. Executed Reel verification covers a 720 × 1280 H.264/AAC MP4 with caption timing from the generated audio. [Dashboard proof](var/skill-runs/20261128-160855-4349e6fd/trace.json) · [Official skills](https://github.com/remotion-dev/skills) · [Remotion Free License eligibility](https://www.remotion.dev/docs/license/faq)
 
@@ -26,7 +46,7 @@ An actual dashboard ACE-Step request passed in 43.5 seconds after loading from t
 
 Use `Prepare Instagram and YouTube export for run <ID>` for a passed local video. Use `Prepare music distribution for run <ID>` or `Prepare a digital music product for run <ID>` for a music master. The ZIP includes local media, draft metadata and available credits. Music distribution includes square draft cover art, and a digital product also includes an MP3 sample. Supplied media requires explicit `export` scope. The existing dashboard shows prepared packages in Skills & Activity. [Reel export](var/skill-runs/20261128-161332-3f4f7284/trace.json) · [Distribution export](var/skill-runs/20261128-161700-62ae4369/trace.json)
 
-To generate a bounded series, ask `Create a reel series about topic one | topic two`. Each episode invokes Reel Factory and keeps its own trace and MP4. A live two-episode run completed with one Kokoro voice and one Piper voice. [Series proof](var/skill-runs/20261128-162814-948603ac/trace.json)
+To generate a bounded illustrated series, ask `Create a reel series about illustrated draft topic one | illustrated draft topic two`. Each episode invokes Reel Factory and keeps its own trace and MP4. An earlier live two-episode run completed with one Kokoro voice and one Piper voice. [Historical series proof](var/skill-runs/20261128-162814-948603ac/trace.json)
 
 ### Image Factory
 

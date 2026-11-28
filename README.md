@@ -4,7 +4,7 @@
 
 JARVIS is a personal assistant project built around a Windows desktop client, a Samsung Android companion, and an Oracle-hosted cloud core. The goal is to keep the assistant available across devices while preserving local control of AI, voice, tools, memory, and phone actions.
 
-Current development branch: `cloud-v30`
+Current development branch: `feat/jarvis-unified-core`
 
 Repository: `AustinUri/my_own_Jarvis`
 
@@ -12,7 +12,21 @@ Repository: `AustinUri/my_own_Jarvis`
 
 ## Current Status
 
-The Windows Control Center includes a native Private AI panel for ChatGPT plan sign-in, local Qwen/Gemma fallback and selective conversation import. [Setup and privacy guide](docs/PRIVATE_AI.md)
+The Windows Control Center hosts Shared and Private conversation, project-scoped private memory, and local factory workflows. Live ChatGPT plan replies in English and Hebrew were verified, and LM Studio provides Qwen/Gemma fallback. Website, Reel, original Anime Edit and Music demos ran through the dashboard. [Current status and verification](STATUS.md) · [Runtime and skill setup](TOOL_REGISTRY.md) · [Roadmap](ROADMAP.md)
+
+### Quick start on Windows
+
+From the repository root in PowerShell, use your existing virtual environment or create one for a fresh checkout:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
+```
+
+Use **Conversation → Shared** for factories and **Conversation → Private → Providers** for private AI. **Skills & Activity** shows progress, traces, previews and prepared export packages. For local inference, start LM Studio and load a supported model. [Private AI setup and privacy](docs/PRIVATE_AI.md)
+
+The desktop prerequisites above bring up the Control Center. Media workflows have their own local tools and model requirements. Restore the pinned skill packs with `.\.venv\Scripts\python.exe scripts/restore_skill_harvest.py`, then follow the setup for your workflow. [Factory setup](TOOL_REGISTRY.md) · [Android build and device verification](docs/JARVIS_PHONE_VOICE.md)
 
 JARVIS V30 has completed its cloud foundation and the first stage of phone intelligence.
 
@@ -311,7 +325,9 @@ JARVIS V30 follows several project rules:
 
 ---
 
-## Current Milestone
+## Original V30 phase plan
+
+This earlier phase plan is retained for context. Active work is tracked in [ROADMAP.md](ROADMAP.md).
 
 ```text
 Phase 1   Cloud Foundation            COMPLETE
@@ -624,95 +640,37 @@ Useful patterns to study include:
 Phase 6 remains the home for deeper OS portability and Windows -> Linux adaptation work.
 <!-- JARVIS_TODAY_DECISIONS_END -->
 
-<!-- BEGIN JARVIS PROJECT STATUS v0.7 (managed) -->
-## Updated JARVIS project status (21 Nov 2026)
+## Factory workflows
 
-JARVIS is a personal, privacy-focused assistant spanning a Windows workstation, an Android phone companion, an Oracle cloud service, and optional locally hosted AI models. The repository also includes a **Revenue Track** for business website research/generation and a **Video Factory** for original English-language children's cartoon drafts.
+| Workflow | What to try in Shared chat |
+| --- | --- |
+| Website Factory | Build a fictional Italian restaurant website in Netanya in Hebrew and English. |
+| Video Factory | Generate an original animated video for Nori and Blink. |
+| Reel Factory | Repurpose reference run `<video-factory-run-id>` as a reel with Kokoro. |
+| Anime Edit | Create an original anime edit with a moonlit forest and a cinematic beat. |
+| Music Factory | Create 18 seconds of original procedural Phonk music at 142 BPM. |
+| Social exports | Prepare Instagram and YouTube export for run `<run-id>`. |
 
-> **Repository status note — 21 November 2026.** This documentation reflects the source snapshot `JARVIS_MINI_REVIEW_20261121_142846.zip` and the successful v0.6 install reported on the user's PC. It is not a claim that every component has been end-to-end tested. For Hebrew project notes, see `README_HE.md` if present locally.
+Image Factory supplies illustrations to these workflows. Local SDXL through ComfyUI and local ACE-Step music generation were verified on an RTX 3070. Installed models, available memory and the requested workflow determine which tools can run. [Runtime requirements and launch steps](TOOL_REGISTRY.md)
 
-## Architecture at a glance
+Use **Skills & Activity → Viral Radar** to refresh trend evidence. You can also paste official Shorts, Reels or TikTok post links into a Shared chat Radar request. Add `trend-driven` to a Video, Reel, Anime Edit or Music request to use the evidence. Radar ranks authorized creator snapshots where available and uses Wikipedia and Google search activity as secondary context. [Accepted data and examples](skills/viral-trend-intelligence/SKILL.md)
 
-| Component | Purpose | Current caveat |
-|---|---|---|
-| `core/`, `agent/`, `services/` | Assistant orchestration, capabilities, providers and device integration | Actual running paths must be verified before production changes |
-| `cloud_core/`, `cloud_client/` | Cloud/device interoperability | Online availability depends on deployment and credentials |
-| `android_companion/` | Android phone client and call-related features | Device permissions and phone integration need on-device testing |
-| `core/capabilities/website_factory.py` and related modules | Evidence-first website research, approved facts and React site drafts | Not an automatically verified production deployment |
-| `core/capabilities/youtube_autopilot/` | Episode planning, local narration, animated MP4 drafts and QA | Current procedural renderer is **not publication quality** |
-| `core/capabilities/activator.py`, `registry.py`, `router.py` | Skill discovery, activation and capability routing | Local project-skill catalog has been tested; conversational/dashboard execution still requires integration testing |
-| `skills/` | First-party skills owned by this repository | Source and `SKILL.md` should be version controlled |
-| `tests/` | Regression and behavior tests | Test **source** belongs in Git; generated test outputs do not |
+Production Reels use rights-checked motion footage and deliver 1080 × 1920. Local LTX-Video generation and cold/warm response latency still need benchmarks. The last verified Reel spent about 68 seconds on narration and 82 seconds on rendering. [Current blockers and timing](STATUS.md#production-reel-upgrade--november-29)
 
-## Video Factory — Nori & Blink (development, NOT auto-publishing)
+For a local Video Factory diagnostic, run `.\.venv\Scripts\python.exe -m core.capabilities.youtube_autopilot.creative_factory status`. The existing renderer uses jointed characters, illustrated environments and scene timing based on Piper narration. Watch and listen to the draft before making a release decision. [Video Factory skill](skills/youtube-video-factory/SKILL.md) · [Separate Manus prototype review](docs/VIDEO_FACTORY_MANUS_REVIEW.md)
 
-The first-party skill is at `skills/youtube-video-factory/SKILL.md`. Its implementation uses `core/capabilities/youtube_autopilot/`. The series uses original characters and English-language preschool scripts.
+Generated sites, media, traces and export packages stay local under `var/` or `.jarvis/website-demos/`. Review drafts before release. Existing footage and music require permission for the intended use. Publishing requires separate approval.
 
-From the repository root on Windows PowerShell:
+## Development and verification
 
-```powershell
-python -m core.capabilities.activator catalog youtube-video-factory
-python -m core.capabilities.youtube_autopilot.creative_factory status
-python -m core.capabilities.youtube_autopilot.creative_factory create --count 1 --backend offline --render
-```
-
-Optional local-AI writing (requires a running, compatible LM Studio server/model; no paid token API):
-
-```powershell
-python -m core.capabilities.youtube_autopilot.creative_factory create --count 1 --backend local-ai --render
-```
-
-Offline generation draws from thirteen original staged plots. The local-AI backend checks new stories against the renderer vocabulary and the saved draft history. The draft renderer uses jointed characters, illustrated backgrounds, and cuts timed to each Piper recording. Ask JARVIS “Create an English kids animation draft” for a local preview. **Creative approval requires watching and listening to the episode.**
-
-**Release rule:** no YouTube uploads or autonomous publishing until the visual engine is substantially improved, the story and visuals match, originality and child-safety are reviewed, audio/captions are checked, and the owner approves a release process. YouTube OAuth credentials, tokens, rendered media, queue data, voice models, and drafts must stay outside Git.
-
-A separately supplied `youtube_cartoon_upgrade.zip` (Manus) has been **reviewed as a prototype only**, not installed into the active renderer. See [`docs/VIDEO_FACTORY_MANUS_REVIEW.md`](docs/VIDEO_FACTORY_MANUS_REVIEW.md) for its features, limitations and a safe integration plan. Do **not** copy its `renderer.py` or `quality.py` over the JARVIS package: their content contracts are different.
-
-## Website Factory (development)
-
-The website capability includes local business evidence gathering, fact verification, and draft site generation. Relevant code includes `core/capabilities/website_factory.py`, `verified_facts.py`, `verified_website.py`, `creative_website.py`, `business_evidence.py` and `lead_discovery.py`; the project-owned skill is in `skills/website-factory/SKILL.md`.
-
-Do not publish claims about a real business without verification/approval. Generated demonstrations under `.jarvis/website-demos/` and local customer data are **not** source code and must not be committed.
-
-## Skills and tests
-
-```powershell
-python -m core.capabilities.activator catalog youtube-video-factory
-python -m core.capabilities.activator catalog website-factory
-python -m unittest discover -s tests -p test_repo_first_party_skills_v06.py -v
-```
-
-Source code, project-owned `SKILL.md` files, tests, and reproducible non-secret configuration examples belong in version control. Harvested skill caches, downloaded model weights, build directories, generated examples, local videos, logs, and secrets do not.
-
-## Git safety
-
-Review changes before committing; the active branch reported by the user is `feat/jarvis-unified-core`. Some new capabilities and tests are still **untracked** and must be staged deliberately after review. A local checkout being 'up to date with origin' does **not** mean these uncommitted changes are on the remote.
+- [STATUS.md](STATUS.md) records completed workflows, the evidence for each, and current blockers. Generated previews are available in the workspace where they were produced.
+- [ROADMAP.md](ROADMAP.md) tracks Viral Trend Intelligence, unattended production and work that still needs permission or verification.
+- [TOOL_REGISTRY.md](TOOL_REGISTRY.md) documents the pinned skill restore, local dependencies and executable adapters.
 
 ```powershell
 git status --short
-git check-ignore -v examples/ var/ .jarvis/website-demos/
-git diff -- .gitignore README.md
+git diff --check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_local_media_factories.py
 ```
 
-For documentation changes only:
-
-```powershell
-git add -- .gitignore README.md docs/VIDEO_FACTORY_MANUS_REVIEW.md
-git diff --cached --stat
-git diff --cached --check
-```
-
-**Do not** use `git add -A`, `git clean -fd` or `git reset --hard` as shortcuts while untracked working code and deleted historical build scripts are being reconciled. `.gitignore` does not remove files already tracked, and does not guarantee a file contains no secrets. Run a secrets review before `git push`. Never commit `.env`, local `config.json`, OAuth credentials, device/user data, or raw conversation exports.
-
-Note: the repository intentionally tracks `workspace_ui/dist/` as a zero-build UI runtime. Do **not** add a blanket `dist/` ignore rule without checking that behavior.
-
-## Current priorities
-
-1. Preserve and version the actual working source safely.
-2. Finish JARVIS Skill Fabric activation and the runtime dispatcher integration.
-3. Replace the Video Factory's placeholder animation renderer with a reusable, varied character/scene system and visual QA.
-4. Validate the Website Factory's production output and evidence controls.
-5. Only then consider an explicitly approved publishing/automation workflow.
-
-This README describes the codebase as of the stated snapshot; revalidate commands and status after future upgrades.
-<!-- END JARVIS PROJECT STATUS v0.7 (managed) -->
+Track source, skill definitions, tests and non-secret installation manifests. Keep credentials, local data, skill caches, model weights and generated media out of Git. The repository intentionally tracks `workspace_ui/dist/` as the desktop UI bundle.
