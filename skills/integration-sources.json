@@ -1,0 +1,2297 @@
+{
+  "handoff": "JARVIS_INTEGRATION_HANDOFF_2026-12-02.md",
+  "handoff_sha256": "f24e1aec33029ac42e9aab20c69b19b90b45c6396a8714cfce12ee09d55ae804",
+  "sources": [
+    {
+      "id": "source-196112286f5e4228",
+      "url": "https://abstracted-leotard-15c.notion.site/5-Claude-3fef9d1f8c4c81fcb60ad421b8a6982f",
+      "access": "blocked",
+      "scope": "Inaccessible earlier; do not infer content",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export"
+    },
+    {
+      "id": "source-98d7ad23665d74f2",
+      "url": "https://abstracted-leotard-15c.notion.site/Claudex-Loop-Claude-GPT-6-Astra-3f7f9d1f8c4c8174a311e170c4e5f695",
+      "access": "blocked",
+      "scope": "Guide inaccessible earlier; no Claude subscription",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "code-review"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export"
+    },
+    {
+      "id": "source-812d44343bc840ea",
+      "url": "https://buildercult.ai",
+      "access": "pending",
+      "scope": "Proof/QA concept; no paid service needed for local implementation",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "website-audit",
+        "launch-proof"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-70580fcb3bf24e1a",
+      "url": "https://composio.dev",
+      "access": "pending",
+      "scope": "Composio guide read in earlier turn; optional provider; https://composio.dev/",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "business-research",
+        "social-export"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-b36881a94ca0683c",
+      "url": "https://developers.facebook.com/docs/insights/overview",
+      "access": "pending",
+      "scope": "Official documentation supplied; account scope unconfirmed",
+      "provenance": [
+        "Owner analytics references"
+      ],
+      "capabilities": [
+        "viral-radar",
+        "social-export"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-352f42aec5d1d735",
+      "url": "https://developers.facebook.com/docs/insights/references",
+      "access": "pending",
+      "scope": "Official documentation supplied; account scope unconfirmed",
+      "provenance": [
+        "Owner analytics references"
+      ],
+      "capabilities": [
+        "viral-radar",
+        "social-export"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-558d559711708be5",
+      "url": "",
+      "access": "blocked",
+      "scope": "Composio guide read in earlier turn; optional provider; https://composio.dev/",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "business-research",
+        "social-export"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration",
+      "origin_type": "shared-drive",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-5d7bdc94576b59bf",
+      "url": "",
+      "access": "blocked",
+      "scope": "Proof Prompt read earlier; extend existing QA",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "website-audit",
+        "launch-proof"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration",
+      "origin_type": "shared-drive",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-b0ad63d0b8c9eb37",
+      "url": "",
+      "access": "blocked",
+      "scope": "Ariel Kahana business-direction questionnaire read earlier; optional advisor workflow",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration",
+      "origin_type": "shared-drive",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-5987dc5f5fcc6eb0",
+      "url": "https://ezye.com.au/guide/7-github-repos-agent-stack",
+      "access": "prior-review",
+      "scope": "Previously reviewed collection; candidates below",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-fddb3dd97cdb7ecc",
+      "url": "https://ezye.com.au/vault",
+      "access": "blocked",
+      "scope": "Content not retrieved earlier",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export"
+    },
+    {
+      "id": "source-d5c6ddcda6ae8057",
+      "url": "https://freecode.sh",
+      "access": "pending",
+      "scope": "Isolated trial candidate; review privacy before private repo access",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-d1c18d7845472286",
+      "url": "https://github.com/666ghj/MiroFish",
+      "access": "pending",
+      "scope": "Historical candidate; exact integration unverified",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-b4484a96aa90c3f2",
+      "url": "https://github.com/Tencent/WeKnora",
+      "access": "pending",
+      "scope": "RAG candidate",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-ea4e4af2752cbf0f",
+      "url": "https://github.com/affaan-m/ecc",
+      "access": "pending",
+      "scope": "Historical candidate; exact integration unverified",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-c489e6fb5febf2ab",
+      "url": "https://github.com/alibaba/open-code-review",
+      "access": "pending",
+      "scope": "Historical candidate; exact integration unverified",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-7fdac29581e58161",
+      "url": "https://github.com/alphaXiv/OpenResearch",
+      "access": "pending",
+      "scope": "Research candidate",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-6d5173d63e5de4bc",
+      "url": "https://github.com/apify/apify-mcp-server",
+      "access": "pending",
+      "scope": "Optional research/lead adapter; https://github.com/apify/apify-mcp-server",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "business-research",
+        "viral-radar"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-2db4f7d2d7de0ea2",
+      "url": "https://github.com/blader/humanizer",
+      "access": "pending",
+      "scope": "Already registered as instruction; deduplicate",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "humanizer"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Keep the existing registered instruction scope"
+    },
+    {
+      "id": "source-136d462e3b4ef200",
+      "url": "https://github.com/chaseai-yt/claudex-loop",
+      "access": "pending",
+      "scope": "Candidate; check exact upstream and access before implementation",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "code-review"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-da8ac24508773f98",
+      "url": "https://github.com/debpalash/VoiceStudio",
+      "access": "pending",
+      "scope": "Voice/audio candidate",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-4a11291d3bed5ffb",
+      "url": "https://github.com/espocrm/espocrm",
+      "access": "reviewed",
+      "scope": "Isolated local Business Center verified with synthetic lead intake, tracking, booking and follow-up",
+      "provenance": [
+        "Additional source intake",
+        "December 2 upstream documentation review",
+        "December 2 Shared dashboard acceptance"
+      ],
+      "capabilities": [
+        "whatsapp-business",
+        "business-center"
+      ],
+      "license": "AGPL-3.0 upstream repository",
+      "dependencies": "Pinned EspoCRM and MariaDB images, Docker and two team-scoped API users",
+      "cost": "Free self-hosted core; no hosted plan or paid extension approved",
+      "security": "Internal Docker network, no published port, six live permission checks and no external messages",
+      "evidence": [
+        "https://docs.espocrm.com/development/api/",
+        "https://docs.espocrm.com/administration/webhooks/",
+        "var/skill-runs/20261202-154038-577ef38e/business-acceptance.json"
+      ],
+      "next_action": "Define production dashboard tenancy, website lead capture and consent retention before testing live integrations"
+    },
+    {
+      "id": "source-6e18aa23e1f0d144",
+      "url": "https://github.com/heygen-com/hyperframes",
+      "access": "pending",
+      "scope": "Media renderer candidate",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "reel-factory"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-809a5e9573333bc9",
+      "url": "https://github.com/melgarafael/DeskcommCRM",
+      "access": "reviewed",
+      "scope": "Reviewed official Meta and WAHA transport paths described upstream; no parallel CRM pilot",
+      "provenance": [
+        "Additional source intake",
+        "December 2 upstream documentation review"
+      ],
+      "capabilities": [
+        "whatsapp-business"
+      ],
+      "license": "MIT upstream repository",
+      "dependencies": "Separate services and official-only channel acceptance",
+      "cost": "No external service or paid provider approved",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [
+        "https://github.com/melgarafael/DeskcommCRM#readme"
+      ],
+      "next_action": "Retain as an evaluated alternative"
+    },
+    {
+      "id": "source-dec36f96df8d997b",
+      "url": "https://github.com/microsoft/markitdown",
+      "access": "pending",
+      "scope": "Document conversion candidate",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-0c13739dbedc7f32",
+      "url": "https://github.com/openai/codex-plugin-cc",
+      "access": "pending",
+      "scope": "Candidate; Claude Code access required for live test",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-a20220596b25af30",
+      "url": "https://github.com/twentyhq/twenty",
+      "access": "reviewed",
+      "scope": "Reviewed self-hosted API alternative; no parallel CRM pilot",
+      "provenance": [
+        "Additional source intake",
+        "December 2 upstream documentation review"
+      ],
+      "capabilities": [
+        "whatsapp-business"
+      ],
+      "license": "Upstream terms require review for any future deployment",
+      "dependencies": "Self-hosted instance and restricted API key",
+      "cost": "API documented for self-hosted use; no deployment spend approved",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [
+        "https://docs.twenty.com/developers/extend/api"
+      ],
+      "next_action": "Retain as an evaluated alternative"
+    },
+    {
+      "id": "source-47db3670b28afbb0",
+      "url": "https://higgsfield.ai/cli",
+      "access": "pending",
+      "scope": "Optional media provider; credit controls and explicit approval",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-4e0ba66d25926cbb",
+      "url": "https://laeshaai.pages.dev/r/claude-trading-framework",
+      "access": "pending",
+      "scope": "Deferred, not core commercial priority",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-2bc89f142b118fed",
+      "url": "https://laeshaai.pages.dev/r/founder-skill",
+      "access": "blocked",
+      "scope": "Inaccessible earlier; business advisor candidate",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export"
+    },
+    {
+      "id": "source-437afc52d75e1f71",
+      "url": "https://laeshaai.pages.dev/r/replica-clone-skill",
+      "access": "blocked",
+      "scope": "Inaccessible earlier; authorized design adaptation only",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export"
+    },
+    {
+      "id": "source-ed94f2aa2ad498a9",
+      "url": "https://laeshaai.pages.dev/r/supoclip-setup",
+      "access": "pending",
+      "scope": "SupoClip already candidate; no restricted commercial code reuse",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "supoclip",
+        "reel-factory"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-58a3c8da62cd7005",
+      "url": "https://launchpoint.popout.link/vvqdttF",
+      "access": "pending",
+      "scope": "UGC reference; content unverified",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-16f7a9395df2bd86",
+      "url": "https://pelegdror.com/guides/advisor-guide",
+      "access": "pending",
+      "scope": "Fast-to-strong routing concept; reconcile existing router",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-45af49ad69084904",
+      "url": "https://pelegdror.com/guides/apify-mcp-guide",
+      "access": "pending",
+      "scope": "Optional research/lead adapter; https://github.com/apify/apify-mcp-server",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "business-research",
+        "viral-radar"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-587650f29b87ca00",
+      "url": "https://pelegdror.com/guides/apple-hig-audit-guide",
+      "access": "pending",
+      "scope": "UI audit; guide access pending",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-a5c5b896289a521f",
+      "url": "https://pelegdror.com/guides/cc-three-hacks-guide",
+      "access": "pending",
+      "scope": "Coding efficiency; guide access pending",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-fde1eee6d6052311",
+      "url": "https://pelegdror.com/guides/claude-code-loop-guide",
+      "access": "pending",
+      "scope": "Bounded development/review; guide access pending",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-67b662dee45c1508",
+      "url": "https://pelegdror.com/guides/kimi-k3-guide",
+      "access": "pending",
+      "scope": "Provider candidate; exact guide not verified in registry; verify access/cost",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-d9ae59d2b94119aa",
+      "url": "https://potlakai.github.io/nus",
+      "access": "pending",
+      "scope": "Computer guidance concept; source/license unverified",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration"
+    },
+    {
+      "id": "source-6bfe04652894856a",
+      "url": "https://striped-thief-c4a.notion.site/The-Website-Preview-Outreach-System-40773bd1b02b81ae826aca1208fdc367",
+      "access": "blocked",
+      "scope": "Inaccessible earlier; preview outreach concept only",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [
+        "website-factory"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export"
+    },
+    {
+      "id": "source-ca88ae8e13e80949",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 41",
+        "Pasted growth group B"
+      ],
+      "capabilities": [
+        "instagram-saves",
+        "viral-radar",
+        "marketing",
+        "reel-factory",
+        "social-export"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-f04189ef9dfb4e90",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 67"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-8296feb3d854dd91",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 1"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-eb704ba42d452f5f",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 35"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-826c7cd59f2541f9",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 46"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-e5aaed08a94b6bf4",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 71",
+        "Pasted growth group C"
+      ],
+      "capabilities": [
+        "instagram-saves",
+        "viral-radar",
+        "marketing",
+        "reel-factory",
+        "social-export"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-789435566faeb95d",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 23"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-8cf2390b3b3fd7c2",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 28"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-d343f26136d7a203",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 39"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-73ef63780a556785",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 5"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-8fa4933e4ff510b5",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 63"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-d5238013eaaa4254",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 11"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-7c07f78d6e9445d0",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 60"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-9384e767fef91777",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 66"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-e19e39c5b4429f94",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 43"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-1ac3259c34a39a33",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 19"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-415cb1ed99234152",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 20"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-5b1fc0b3084a5a57",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 44"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-47e6490b2d2b70b5",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 62"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-deb003c7ca9c0160",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 8"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-80a12e9122298b6f",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 6"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-2b06d2f4ae2ee91a",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 22"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-951f8efad3d9a291",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 55"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-c2dbeea13647b845",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 3"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-165bb75e382d2142",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 16"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-d7025a7c8b241bd1",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 61"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-9ce6224a4fca14a2",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 70"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-72c3430d1ab6cada",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 25"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-ea69e5e088dbc339",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 38"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-ea0b900fc38ef38f",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 69"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-4f98d1d2876252fa",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 64"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-149477ad104dcf4e",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 24"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-80710cd76ce78c75",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 72"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-b543e734a6f8e991",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 68"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-c1ffc9ed06713826",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 59"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-ea057c25d85570b2",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 65"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-f6d0277382fbdbc5",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 58"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-c28f0c29edd74be9",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 57"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-f8aa61c181daf3e7",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 56"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-cac1533d08696c9a",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 52"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-ea98a6d6deb55157",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 48"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-a6432aecd13b6844",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 49"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-ae365177d51b1657",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 54"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "carousel_image_index": 1,
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-a09bca54b24d729f",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 53"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-fb86db38a416b895",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 2"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-a68af9430a368898",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 50"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-b6609b7b67452519",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 47"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-0f2da40132f95e7c",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 45"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-c2ad38d71277b303",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 51"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-971db287321edf25",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 33"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-943c4323fa3b7dc4",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 26"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-c986a970bfe4f44a",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 29"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-b131b0a070b4eac2",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 42"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-e2f8591e3a3daabe",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 40"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-12f986efd6f78fab",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 37"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-c0fae2f339bb8596",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 34"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-7a69c3bdd09a9a37",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 36"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-ddc4366dd6561836",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 31"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-b3eada22536c9ec2",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 32"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-883cfcd142526342",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 30"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-1a98292b6027712e",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 9"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-c1a7a42847fcf924",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 17"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-1cb8d322d394ae69",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 21"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-98a207b01e8c52c5",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 4"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-322230c240ce158c",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 7"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-cce8090a0bdc41b3",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 27",
+        "Pasted growth group A"
+      ],
+      "capabilities": [
+        "instagram-saves",
+        "viral-radar",
+        "marketing",
+        "reel-factory",
+        "social-export"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-26bf7eb6bc369df0",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 14"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-57d339d6204630eb",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 13"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-a1f7fa0415219e34",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 18"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-38e10ec615f1e82e",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 15"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-9d5c1cbddd66c587",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 10"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-6b9eb839c89e6802",
+      "url": "",
+      "access": "blocked",
+      "scope": "Post content unavailable in supplied review",
+      "provenance": [
+        "Instagram intake 12"
+      ],
+      "capabilities": [
+        "instagram-saves"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export",
+      "origin_type": "instagram-post",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-f3c347440182b771",
+      "url": "",
+      "access": "blocked",
+      "scope": "Adjacent link, authorship and claims unverified",
+      "provenance": [
+        "Pasted growth group A"
+      ],
+      "capabilities": [
+        "viral-radar",
+        "marketing",
+        "reel-factory",
+        "social-export"
+      ],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "Reference only; no execution, credentials or external writes",
+      "evidence": [],
+      "next_action": "Review source, terms and scope before integration",
+      "origin_type": "instagram-reference",
+      "visibility": "private-link-withheld"
+    },
+    {
+      "id": "source-0cace404f4ab4748",
+      "url": "https://www.youtube.com/watch?v=7WZ6XldxX0U",
+      "access": "blocked",
+      "scope": "Content not retrieved earlier",
+      "provenance": [
+        "Additional source intake"
+      ],
+      "capabilities": [],
+      "license": "unverified for proposed use",
+      "dependencies": "Source access and scope review",
+      "cost": "unverified; zero paid spend",
+      "security": "No login bypass or session-cookie reuse",
+      "evidence": [],
+      "next_action": "Request user-supplied material or a permitted export"
+    }
+  ],
+  "growth_groups": {
+    "A": {
+      "kind": "pasted text; independent from source access",
+      "adjacent_sources": [
+        "source-cce8090a0bdc41b3",
+        "source-f3c347440182b771"
+      ],
+      "requirements": [
+        "Analyze owner insights and non-follower reach; identify content opportunities.",
+        "Research recent (14-day) high-performing niche content; extract recurring subjects, hooks, formats.",
+        "Generate ten curiosity-driven hooks for the target audience.",
+        "Diagnose account bottlenecks and propose a seven-day plan for reach, shares and followers.",
+        "Compare best/worst reels by retention, hook and engagement; suggest what to repeat or change."
+      ]
+    },
+    "B": {
+      "kind": "pasted text; independent from source access",
+      "adjacent_sources": [
+        "source-ca88ae8e13e80949"
+      ],
+      "requirements": [
+        "Analyze ten recent niche trends when ten supported examples exist, propose five practical ideas.",
+        "Derive ten audience pain points and hooks of at most ten words.",
+        "Produce 30-second scripts: hook, story, CTA.",
+        "Produce five short social-proof phrases based solely on documented results.",
+        "Produce five concise actionable tips for a useful carousel (up to 12 words each).",
+        "Repurpose authorized input into a 7-second reel, five-slide carousel and static post.",
+        "Generate ten specific, non-generic CTAs, without deceptive engagement tactics."
+      ]
+    },
+    "C": {
+      "kind": "pasted text; independent from source access",
+      "adjacent_sources": [
+        "source-e5aaed08a94b6bf4"
+      ],
+      "requirements": [
+        "Compare the last ten reels to identify performance patterns.",
+        "Produce twenty audience-specific ideas using problems, goals and frustrations.",
+        "Generate ten original variants of a winning format without copying protected content.",
+        "Produce ten clear, specific hook variants understandable quickly.",
+        "Identify underserved audience needs and content gaps.",
+        "Adapt an idea into genuinely useful shareable content.",
+        "Propose five follow-up experiments with evidence, hypothesis and success metric."
+      ]
+    }
+  },
+  "named_sources_without_urls": [
+    {
+      "name": "Astryx",
+      "access": "no source URL supplied",
+      "scope": "No verification inferred; see existing registry decisions"
+    },
+    {
+      "name": "T3 Code",
+      "access": "no source URL supplied",
+      "scope": "No verification inferred; see existing registry decisions"
+    },
+    {
+      "name": "OpenMausBot",
+      "access": "no source URL supplied",
+      "scope": "No verification inferred; see existing registry decisions"
+    },
+    {
+      "name": "Sure",
+      "access": "no source URL supplied",
+      "scope": "No verification inferred; see existing registry decisions"
+    },
+    {
+      "name": "Ruflo",
+      "access": "no source URL supplied",
+      "scope": "No verification inferred; see existing registry decisions"
+    },
+    {
+      "name": "Atticus",
+      "access": "no source URL supplied",
+      "scope": "No verification inferred; see existing registry decisions"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from core.capabilities.youtube_autopilot.episodes import EPISODES,validate_episode
 from core.capabilities.youtube_autopilot.renderer import cartoon_frame
 from core.capabilities.youtube_autopilot.manager import setup,plan,config,read,switch,run_one
@@ -25,6 +26,21 @@ class TestAutoPilot(unittest.TestCase):
             js=read(r/'jobs.json',[])
             self.assertEqual(len(set(j['id'] for j in js)),3)
             self.assertTrue(all(j['publish_at'] for j in js))
+    def test_rejected_creative_state_blocks_old_upload_approval(self):
+        from core.capabilities.youtube_autopilot import manager
+        with tempfile.TemporaryDirectory() as tmp:
+            root=setup(Path(tmp))
+            plan(root)
+            jobs=read(root/'jobs.json')
+            jobs[0]['state']='ready'
+            Path(jobs[0]['video_path']).touch()
+            manager.dump(root/'jobs.json', jobs)
+            manager.dump(root/'config.json', {**config(root), 'autopublish_enabled':True, 'series_approved':True})
+            with patch.object(manager, 'upload') as upload:
+                self.assertEqual(run_one(root)['note'], manager.SERIES_CREATIVE_STATUS)
+                upload.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, 'CREATIVE_QUALITY_REJECTED'):
+                switch(root, True, 'I APPROVE NORI AND BLINK AUTOPUBLISH')
     def test_preview_without_voice_is_never_uploadable(self):
         with tempfile.TemporaryDirectory() as tmp:
             r=setup(Path(tmp));plan(r)

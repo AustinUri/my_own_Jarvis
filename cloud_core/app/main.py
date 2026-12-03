@@ -24,6 +24,7 @@ from .claude_skill_router import try_handle_claude_skill
 from .phone_action_router import try_handle_phone_action
 from .device_events import device_event_store
 from .caller_intelligence import CallerIntelligence
+from .management import lifespan as management_lifespan, router as management_router
 from .phone_pairing import (
     router as phone_pairing_router,
     validate_device_token,
@@ -43,7 +44,8 @@ from .shared_memory import DEFAULT_SCOPE, memory_store
 
 app = FastAPI(
     title="JARVIS Cloud Core",
-    version="30.0-alpha"
+    version="30.0-alpha",
+    lifespan=management_lifespan,
 )
 
 
@@ -732,3 +734,4 @@ async def device_socket(
 
 
 app.include_router(phone_pairing_router)
+app.include_router(management_router)

@@ -5,14 +5,17 @@ import json
 import threading
 from dataclasses import asdict
 from pathlib import Path
+from sqlite3 import Error as SQLiteError
 from typing import Any, Callable
 
 import psutil
 
 from core.resource_governor import ResourceGovernor
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 
 class WorkspaceConnectionManager:
@@ -84,6 +87,14 @@ class WorkspaceServer:
         manager = self.manager
         dist = self.base_dir / "workspace_ui" / "dist"
         assets = dist / "assets"
+        from core.capabilities import website_intake
+        from core.capabilities.business_center import _website
+
+        inquiry_limit = website_intake.RateLimit()
+
+        def inquiry_error(message: str, status: int, headers=None):
+            return JSONResponse({"error": message}, status_code=status,
+                                headers={"Cache-Control": "no-store", **(headers or {})})
 
         @app.middleware("http")
         async def require_local_dashboard(request: Request, call_next):
@@ -131,6 +142,25 @@ class WorkspaceServer:
             except Exception:
                 return JSONResponse([])
 
+        @app.api_route("/api/management", methods=["GET", "POST"])
+        async def management(request: Request):
+            from workspace.management_client import request as oracle_management
+            if not request.client or request.client.host != "127.0.0.1" or request.headers.get("sec-fetch-site") == "cross-site":
+                return inquiry_error("Local dashboard access required.", 403)
+            action = None
+            if request.method == "POST":
+                length = request.headers.get("content-length", "")
+                if len(length) > 5 or not length.isascii() or not length.isdecimal() or int(length) > 66000:
+                    return inquiry_error("Invalid management request.", 400)
+                try:
+                    action = await request.json()
+                    if not isinstance(action, dict):
+                        raise ValueError()
+                except ValueError:
+                    return inquiry_error("Invalid management request.", 400)
+            code, data = await run_in_threadpool(oracle_management, action)
+            return JSONResponse(data, status_code=code, headers={"Cache-Control": "no-store"})
+
         @app.get("/skill-artifacts/{ident}/{kind}/{member:path}")
         async def skill_artifact(ident: str, kind: str, member: str, request: Request):
             from core.capabilities.orchestration import artifact
@@ -140,10 +170,74 @@ class WorkspaceServer:
                 path = artifact(self.base_dir, ident, kind, member)
             except (ValueError, OSError):
                 return JSONResponse({"error": "Artifact unavailable"}, status_code=404)
-            return FileResponse(path, filename=path.name if kind == 'zip' else None, headers={
+            headers = {
                 "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
                 "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; form-action 'none'; frame-ancestors 'none'",
-            })
+            }
+            if kind == "site" and path.name == "index.html" and request.client and request.client.host == "127.0.0.1":
+                try:
+                    settings = website_intake.load(self.base_dir.resolve(), ident)
+                    if settings:
+                        _website(self.base_dir.resolve(), ident)
+                        page = website_intake.preview(path, ident, settings)
+                        if page is not None:
+                            headers["Content-Security-Policy"] = headers["Content-Security-Policy"].replace(
+                                "form-action 'none'", "form-action 'self'")
+                            return HTMLResponse(page, headers=headers)
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    return inquiry_error("The local intake configuration is invalid.", 503)
+            return FileResponse(path, filename=path.name if kind in ('zip', 'source') else None, headers=headers)
+
+        @app.get("/website-inquiry/{ident}")
+        async def website_inquiry_read(ident: str):
+            return inquiry_error("Submit the website contact form.", 405, {"Allow": "POST"})
+
+        @app.post("/website-inquiry/{ident}")
+        async def website_inquiry(ident: str, request: Request):
+            if not request.client or request.client.host != "127.0.0.1":
+                return inquiry_error("Local preview access required.", 403)
+            root = self.base_dir.resolve()
+            try:
+                settings = website_intake.load(root, ident)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                return inquiry_error("The local intake configuration is invalid.", 503)
+            if not settings:
+                return inquiry_error("This website has no local intake configured.", 404)
+            try:
+                trace = _website(root, ident)
+            except (OSError, ValueError, KeyError, TypeError):
+                return inquiry_error("This preview is unavailable.", 404)
+            if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/x-www-form-urlencoded":
+                return inquiry_error("Submit the website contact form.", 415)
+            if not inquiry_limit.allow(ident):
+                return inquiry_error("Too many submissions. Wait a minute and retry.", 429, {"Retry-After": "60"})
+            body = bytearray()
+            try:
+                async with asyncio.timeout(5):
+                    async for chunk in request.stream():
+                        if len(body) + len(chunk) > website_intake.MAX_BODY:
+                            return inquiry_error("The inquiry is too large.", 413)
+                        body.extend(chunk)
+            except (TimeoutError, ClientDisconnect):
+                return inquiry_error("The inquiry timed out.", 408)
+            try:
+                form = website_intake.parse(body, settings[2])
+                website_intake.require_synthetic_address(root, trace, form["email"])
+            except ValueError as error:
+                return inquiry_error(str(error), 400)
+            try:
+                reused = await run_in_threadpool(website_intake.submit, root, ident, settings, form)
+            except (OSError, RuntimeError, ValueError, KeyError, TypeError, SQLiteError):
+                return inquiry_error("The CRM could not confirm receipt. Please try again later.", 503)
+            lang = form["language"]
+            message, link = ("הפנייה התקבלה.", "חזרה לאתר") if lang == "he" else ("Your inquiry was received.", "Back to the website")
+            direction = "rtl" if lang == "he" else "ltr"
+            return HTMLResponse(
+                f'<!doctype html><html lang="{lang}" dir="{direction}"><meta charset="utf-8">'
+                f'<title>{message}</title><main><h1>{message}</h1>'
+                f'<a href="/skill-artifacts/{ident}/site/index.html">{link}</a></main></html>',
+                status_code=200 if reused else 201, headers={"Cache-Control": "no-store",
+                                          "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"})
 
         @app.websocket("/ws")
         async def websocket_endpoint(websocket: WebSocket) -> None:

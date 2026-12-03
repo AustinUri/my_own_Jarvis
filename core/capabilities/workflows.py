@@ -79,6 +79,12 @@ def _runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
         return (RuntimeStep('trend-evidence', 'trend-evidence'),)
     if workflow == 'video-style':
         return (RuntimeStep('analyze', 'style-analyze'),)
+    if workflow == 'launch-proof':
+        return (RuntimeStep('proof', 'launch-proof'),)
+    if workflow == 'whatsapp-simulation':
+        return (RuntimeStep('simulate', 'whatsapp-simulation'),)
+    if workflow == 'business-center':
+        return (RuntimeStep('crm', 'business-center'),)
     if workflow == 'website-factory':
         design = ('ui-ux-pro-max/ui-ux-pro-max', 'marketing-skills/copywriting')
         if any(word in brief.casefold() for word in ('mobile', 'rtl', 'hebrew', 'עברית')):

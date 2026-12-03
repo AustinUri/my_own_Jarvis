@@ -1,10 +1,16 @@
+import { makeUnifiedUI } from './unified.js'
+
+import { openFactoryArtifact, renderSharedCRM } from './shared-crm.js'
+
 const app = document.getElementById('app')
 const COLS = 12, ROW = 54, GAP = 12
 const WIDGETS = {
+  business:'Business Center',
   orb:'JARVIS Core', conversation:'Conversation', briefing:'Daily Briefing', weather:'Weather', calendar:'Calendar', sports:'Champions League', learning:'F1 Learning', services:'Runtime Services', phone:'Phone Link', calls:'Call History',
   activity:'Agent Activity', skills:'Skills & Activity', sources:'Sources', system:'System Monitor', context:'Context', camera:'Camera / Vision', agentmesh:'Agent Mesh', engineering:'Engineering Tutor', coding:'Coding JARVIS', settings:'Settings'
 }
 const SIZE = {
+  business:{w:6,h:10,minW:4,minH:7},
   orb:{w:6,h:9,minW:4,minH:6}, conversation:{w:6,h:10,minW:4,minH:6}, briefing:{w:6,h:10,minW:4,minH:6}, weather:{w:3,h:5,minW:3,minH:4}, calendar:{w:4,h:7,minW:3,minH:5}, sports:{w:5,h:8,minW:3,minH:5}, learning:{w:4,h:6,minW:3,minH:4}, services:{w:3,h:5,minW:3,minH:4}, phone:{w:4,h:7,minW:3,minH:5}, calls:{w:5,h:9,minW:4,minH:6}, activity:{w:5,h:8,minW:4,minH:5},
   sources:{w:5,h:9,minW:3,minH:5}, skills:{w:5,h:9,minW:4,minH:5}, system:{w:3,h:5,minW:3,minH:4}, context:{w:4,h:5,minW:3,minH:4},
   camera:{w:4,h:7,minW:3,minH:5}, agentmesh:{w:4,h:8,minW:3,minH:5}, engineering:{w:5,h:8,minW:4,minH:6}, coding:{w:5,h:9,minW:4,minH:6}, settings:{w:5,h:8,minW:3,minH:5}
@@ -73,14 +79,15 @@ function connect(){
   ws.onmessage=e=>{try{handleMessage(JSON.parse(e.data))}catch{}}
 }
 function handleMessage(m){const t=m.type,v=m.payload
-  if(t==='snapshot'){Object.assign(state,v);document.title=`JARVIS Control Center v${v.build||v.version||'30'}`;state.runtime=v.runtime||state.runtime;state.runtime.activity=v.activity||state.runtime.activity||[];state.config=v.config||{};state.dailyBriefing=v.dailyBriefing||state.dailyBriefing;state.weather=v.weather||state.weather;state.calendarStatus=v.calendarStatus||state.calendarStatus;state.calendarEvents=v.calendarEvents||state.calendarEvents;state.f1Lesson=v.f1Lesson||state.f1Lesson;state.engineeringStatus=v.engineeringStatus||state.engineeringStatus;state.codingStatus=v.codingStatus||state.codingStatus;state.serviceStatus=v.serviceStatus||state.serviceStatus;state.phoneStatus=v.phoneStatus||state.phoneStatus;state.phonePairing=v.phonePairing||state.phonePairing;state.phoneCallHistory=v.phoneCallHistory||state.phoneCallHistory;state.agentMesh=v.agentMesh||state.agentMesh;renderAll()}
+  if(t==='snapshot'){Object.assign(state,v);document.title='JARVIS';state.runtime=v.runtime||state.runtime;state.runtime.activity=v.activity||state.runtime.activity||[];state.config=v.config||{};state.dailyBriefing=v.dailyBriefing||state.dailyBriefing;state.weather=v.weather||state.weather;state.calendarStatus=v.calendarStatus||state.calendarStatus;state.calendarEvents=v.calendarEvents||state.calendarEvents;state.f1Lesson=v.f1Lesson||state.f1Lesson;state.engineeringStatus=v.engineeringStatus||state.engineeringStatus;state.codingStatus=v.codingStatus||state.codingStatus;state.serviceStatus=v.serviceStatus||state.serviceStatus;state.phoneStatus=v.phoneStatus||state.phoneStatus;state.phonePairing=v.phonePairing||state.phonePairing;state.phoneCallHistory=v.phoneCallHistory||state.phoneCallHistory;state.agentMesh=v.agentMesh||state.agentMesh;renderAll()}
+  if(t==='snapshot'&&!unified.isCommand()&&unified.panel())renderWidget(unified.panel())
   else if(t==='state'){state.runtime.assistantState=v;renderTop();renderWidget('orb')}
   else if(t==='transcript'){state.runtime.transcript=v.text||'';state.runtime.responseLanguage=v.language||'en';renderWidget('conversation')}
   else if(t==='response'){state.runtime.response=v.text||'';state.runtime.responseLanguage=v.language||'en';renderWidget('conversation');renderWidget('sources')}
   else if(t==='spoken'){state.runtime.spoken=v||''}
   else if(t==='log'){state.runtime.logs=[...state.runtime.logs,String(v)].slice(-300)}
   else if(t==='activity'){state.runtime.activity=[...(state.runtime.activity||[]),v].slice(-400);renderWidget('activity')}
-  else if(t==='skill_activity'){state.skillActivity={...state.skillActivity,...v};renderWidget('skills')}
+  else if(t==='skill_activity'){state.skillActivity={...state.skillActivity,...v};renderWidget('skills');renderWidget('business');unified.activity()}
   else if(t==='error'){state.runtime.error=String(v||'');renderWidget('context')}
   else if(t==='config'){state.config=v||{};renderTop();renderWidget('context');renderWidget('settings')}
   else if(t==='ai_status'){state.aiStatus=String(v||'');renderTop();renderWidget('context')}
@@ -131,16 +138,20 @@ function handleUiCommand(v){const a=v?.action,payload=v?.payload||{}
 
 function renderAll(){
   const pop=new URLSearchParams(location.search).get('popout')
-  if(pop&&WIDGETS[pop])return renderPopout(pop)
+  if(pop&&WIDGETS[pop]){unified.applyAppearance('command');return renderPopout(pop)}
+  if(!unified.isCommand()){unified.render();bindGlobalKeys();return}
+  unified.rememberDraft()
+  unified.applyAppearance('command')
   if (!document.getElementById('workspace')) app.innerHTML=`<div class="app"><div id="top"></div><div id="toolbar"></div><div class="workspace-wrap"><div id="workspace" class="workspace ${state.editing?'editing':''}"></div></div></div>`
   renderTop();renderToolbar();renderWorkspace();bindGlobalKeys()
 }
-function renderTop(){const el=document.getElementById('top');if(!el)return
+function renderTop(){const el=document.getElementById('top');if(!el){unified.status();return}
   const mesh=state.agentMesh||{},active=Array.isArray(mesh.active)?mesh.active.length:0,gov=String(state.metrics?.state||'normal').toUpperCase()
-  el.className='topbar';el.innerHTML=`<div class="brand"><span class="brand-dot"></span>JARVIS <small>v${esc(state.build||'30.0-cloud')} · HOLO CORE</small></div><div class="statusline"><span class="${state.connected?'link-ok':'link-bad'}">${state.connected?'CORE LINKED':'OFFLINE'}</span><span>${esc(state.runtime.assistantState)}</span><span title="${attr(state.aiStatus)}">${esc(state.config.ai_model_name||'jarvis-qwen')} · ${state.aiStatus.startsWith('AI server OK')?'API reachable':state.aiStatus.startsWith('Connecting')||state.aiStatus.startsWith('Checking')?'checking':'check connection'}</span><span class="agent-mini">AGENTS ${active}/${mesh.registered||47}</span><span class="governor-mini gov-${String(state.metrics?.state||'normal')}">${esc(gov)}</span>${state.cameraHasFrame?'<span class="vision-top">VISION</span>':''}<span class="service-mini">WEB:${esc((state.serviceStatus?.searxng||'').toUpperCase()||'—')}</span></div><div class="top-actions"><select id="workspaceSelect">${Object.keys(state.layouts).map(w=>`<option ${w===state.workspace?'selected':''}>${w}</option>`).join('')}</select><button id="editToggle">${state.editing?'Lock layout':'Edit layout'}</button><button id="paletteBtn" title="Ctrl+K">⌘K</button></div>`
+  el.className='topbar';el.innerHTML=`<div class="brand"><span class="brand-dot"></span>JARVIS</div><div class="statusline"><span class="${state.connected?'link-ok':'link-bad'}">${state.connected?'CORE LINKED':'OFFLINE'}</span><span>${esc(state.runtime.assistantState)}</span><span title="${attr(state.aiStatus)}">${esc(state.config.ai_model_name||'jarvis-qwen')} · ${state.aiStatus.startsWith('AI server OK')?'API reachable':state.aiStatus.startsWith('Connecting')||state.aiStatus.startsWith('Checking')?'checking':'check connection'}</span><span class="agent-mini">AGENTS ${active}/${mesh.registered||47}</span><span class="governor-mini gov-${String(state.metrics?.state||'normal')}">${esc(gov)}</span>${state.cameraHasFrame?'<span class="vision-top">VISION</span>':''}<span class="service-mini">WEB:${esc((state.serviceStatus?.searxng||'').toUpperCase()||'—')}</span></div><div class="top-actions"><select id="workspaceSelect">${Object.keys(state.layouts).map(w=>`<option ${w===state.workspace?'selected':''}>${w}</option>`).join('')}</select><button id="editToggle">${state.editing?'Lock layout':'Edit layout'}</button><button id="paletteBtn" title="Ctrl+K">⌘K</button></div>`
   qs('#workspaceSelect',el).onchange=e=>applyWorkspace(e.target.value)
   qs('#editToggle',el).onclick=()=>{state.editing=!state.editing;renderTop();renderWorkspace()}
   qs('#paletteBtn',el).onclick=showPalette
+  const back=document.createElement('button');back.type='button';back.dataset.homeLegacy='';back.textContent='Workspace home';back.onclick=()=>unified.go('overview');qs('.top-actions',el).prepend(back)
 }
 function renderToolbar(){const el=document.getElementById('toolbar');if(!el)return;el.className='toolbar'
   const visible=new Set(activeLayout().filter(x=>!activeHidden().includes(x.id)).map(x=>x.id)); const missing=Object.keys(WIDGETS).filter(id=>!visible.has(id))
@@ -153,7 +164,7 @@ function renderToolbar(){const el=document.getElementById('toolbar');if(!el)retu
 }
 function activeLayout(){return state.layouts[state.workspace]||structuredClone(DEFAULT[state.workspace])}
 function activeHidden(){return state.hidden[state.workspace]||[]}
-function applyWorkspace(name){if(!state.layouts[name])return;state.workspace=name;const meta=state.profileMeta[name]||{};if(meta.theme){state.theme=meta.theme;document.documentElement.dataset.theme=state.theme}save();renderAll();if(name==='Phone Center'){send('phone_status');send('phone_call_history',{limit:30});send('refresh_calendar',{days:7})}}
+function applyWorkspace(name){if(!state.layouts[name])return;state.workspace=name;const meta=state.profileMeta[name]||{};if(meta.theme){state.theme=meta.theme;document.documentElement.dataset.theme=state.theme}save();if(unified.isCommand())renderAll();else unified.go('command-center');if(name==='Phone Center'){send('phone_status');send('phone_call_history',{limit:30});send('refresh_calendar',{days:7})}}
 function renderWorkspace(){const ws=document.getElementById('workspace');if(!ws)return;ws.className=`workspace ${state.editing?'editing':''}`
   const items=activeLayout().filter(i=>!activeHidden().includes(i.id))
   const chat=items.some(i=>i.id==='conversation') && ws.querySelector('[data-id="conversation"]')
@@ -186,12 +197,13 @@ function smartInsert(id){const layout=activeLayout();if(layout.some(x=>x.id===id
   if(t){const right=Math.max(d.minW,Math.floor(t.w/2)),left=t.w-right;if(left>=(t.minW||2)){t.w=left;layout.push(p(id,t.x+left,t.y,right,Math.max(d.minH,t.h),d.minW,d.minH));return}}
   let bx=0,by=1e9;for(let x=0;x<=COLS-d.w;x++){const y=layout.filter(it=>!(it.x+it.w<=x||x+d.w<=it.x)).reduce((m,it)=>Math.max(m,it.y+it.h),0);if(y<by){bx=x;by=y}}layout.push(p(id,bx,by,d.w,d.h,d.minW,d.minH))
 }
-function showWidget(id){if(!WIDGETS[id])return;state.hidden[state.workspace]=activeHidden().filter(x=>x!==id);smartInsert(id);save();renderToolbar();renderWorkspace()}
-function hideWidget(id){state.hidden[state.workspace]=[...new Set([...activeHidden(),id])];if(id==='camera'&&state.cameraStream)stopCamera();save();renderToolbar();renderWorkspace()}
-function renderWidget(id){const el=document.querySelector(`.widget[data-id="${CSS.escape(id)}"]`);if(el)renderWidgetInto(el,id);const pop=document.querySelector(`.popout .widget[data-id="${CSS.escape(id)}"]`);if(pop)renderWidgetInto(pop,id)}
+function showWidget(id){if(!WIDGETS[id])return;if(!unified.isCommand()&&unified.showPanel(id))return;state.hidden[state.workspace]=activeHidden().filter(x=>x!==id);smartInsert(id);save();renderToolbar();renderWorkspace()}
+function hideWidget(id){if(id==='camera'&&state.cameraStream)stopCamera();if(!unified.isCommand()){if(unified.panel()===id)unified.go('overview');return}state.hidden[state.workspace]=[...new Set([...activeHidden(),id])];save();renderToolbar();renderWorkspace()}
+function renderWidget(id){const key=CSS.escape(id);const el=document.querySelector(`.widget[data-id="${key}"], [data-workspace-panel="${key}"]`);if(el)renderWidgetInto(el,id)}
 function renderWidgetInto(el,id){const body=qs('.widget-body',el);if(!body)return
   if(id==='orb')renderOrb(body)
   else if(id==='conversation')renderConversation(body)
+  else if(id==='business')renderBusiness(body)
   else if(id==='briefing')renderBriefing(body)
   else if(id==='weather')renderWeather(body)
   else if(id==='calendar')renderCalendar(body)
@@ -218,7 +230,7 @@ function _coreMode(){const raw=String(state.runtime?.assistantState||'idle').toL
 function _hexToRgb(hex){const h=String(hex).replace('#','');return{r:parseInt(h.slice(0,2),16),g:parseInt(h.slice(2,4),16),b:parseInt(h.slice(4,6),16)}}
 function renderOrb(body){
   const mode=_coreMode(),mesh=state.agentMesh||{},active=Array.isArray(mesh.active)?mesh.active.length:0,gov=String(state.metrics?.state||'normal').toUpperCase()
-  body.innerHTML=`<div class="orb-box neutrino-core" data-core-mode="${attr(mode)}"><canvas class="neutrino-canvas"></canvas><div class="core-vignette"></div><div class="core-title">JARVIS · NEUTRINO CORE</div><div class="core-center-mark"><i></i><span></span><b></b></div><div class="core-readout"><strong>${esc(String(state.runtime?.assistantState||'Idle').toUpperCase())}</strong><small>${active} specialist${active===1?'':'s'} active · governor ${esc(gov)}</small></div><div class="core-caption">PARTICLE INTELLIGENCE FIELD · v${esc(state.build||'30.0-cloud')}</div></div>`
+  body.innerHTML=`<div class="orb-box neutrino-core" data-core-mode="${attr(mode)}"><canvas class="neutrino-canvas"></canvas><div class="core-vignette"></div><div class="core-title">JARVIS · NEUTRINO CORE</div><div class="core-center-mark"><i></i><span></span><b></b></div><div class="core-readout"><strong>${esc(String(state.runtime?.assistantState||'Idle').toUpperCase())}</strong><small>${active} specialist${active===1?'':'s'} active · governor ${esc(gov)}</small></div><div class="core-caption">PARTICLE INTELLIGENCE FIELD</div></div>`
   const canvas=qs('.neutrino-canvas',body);if(canvas)startNeutrinoCore(canvas)
 }
 function startNeutrinoCore(canvas){
@@ -255,17 +267,255 @@ function startNeutrinoCore(canvas){
   resize();raf=requestAnimationFrame(frame)
 }
 
+const businessView={display:'table',pending:null,shared:false}
+function renderBusiness(body){
+  const modern=document.documentElement.dataset.uiMode==='unified'
+  if(modern&&businessView.shared){
+    if(qs('[data-shared-crm]',body))return
+    body.innerHTML='<button type="button" data-local-crm>Local CRM workspace</button><section data-shared-crm></section>'
+    qs('[data-local-crm]',body).onclick=()=>{businessView.shared=false;renderBusiness(body)}
+    renderSharedCRM(qs('[data-shared-crm]',body))
+    return
+  }
+  const t=modern?unified.text:(en)=>en
+  const board=state.skillActivity?.business_center||{}
+  const tenant=businessView.tenant||board.tenant||'alpha'
+  const loaded=board.tenant===tenant
+  const leads=loaded?(board.leads||[]):[], events=loaded?(board.events||[]):[]
+  const selected=leads.some(row=>row.id===businessView.lead)?businessView.lead:''
+  const workflow=(state.skillActivity?.runs||[]).find(run=>run.workflow==='business-center')
+  const pending=businessView.pending
+  if(pending&&board.run&&board.run!==pending.before&&loaded)businessView.pending=null
+  else if(pending&&workflow?.id!==pending.last&&workflow?.status==='failed'){
+    businessView.error=workflow.steps?.find(step=>step.status==='failed')?.error||
+      t('The CRM request failed. Open Factory Studio for the trace.','בקשת ה־CRM נכשלה. לפרטים פתחו את הסטודיו.')
+    businessView.pending=null
+  }
+  const busy=!!businessView.pending
+  const stateLabel=status=>({'New':t('New','חדש'),'In Process':t('Contacted','נוצר קשר'),
+    'Planned':t('Planned','מתוכנן'),'Not Started':t('Not started','טרם התחיל')}[status]||status)
+  const source=row=>row.source==='website'?t('Website inquiry','פנייה מהאתר'):t('Synthetic WhatsApp','וואטסאפ מדומה')
+  const leadName=row=>row.business_name||t('Unnamed business','עסק ללא שם')
+  const selectLead=row=>`<button type="button" data-select-lead="${attr(row.id)}" aria-pressed="${selected===row.id}">
+    <bdi>${esc(leadName(row))}</bdi><small dir="ltr">#${esc(row.id.slice(-6))}</small></button>`
+  const moveLead=row=>['New','In Process'].includes(row.status)?`<button type="button" data-move-lead="${attr(row.id)}"
+    data-stage="${row.status==='New'?'contacted':'new'}" ${busy?'disabled':''}>
+    ${row.status==='New'?t('Mark contacted','סימון כנוצר קשר'):t('Move to new','החזרה לחדש')}</button>`:''
+  const status=row=>`<span class="crm-stage" data-stage="${attr(row.status)}">${esc(stateLabel(row.status))}</span>`
+  const leadTable=`<div class="crm-table-wrap" role="region" tabindex="0" aria-label="${t('Lead table','טבלת פניות')}"><table class="crm-table"><thead><tr>
+    <th scope="col">${t('Business','עסק')}</th><th scope="col">${t('Source','מקור')}</th>
+    <th scope="col">${t('Stage','שלב')}</th><th scope="col">${t('Action','פעולה')}</th></tr></thead><tbody>
+    ${leads.map(row=>`<tr ${row.id===selected?'data-selected':''}><td>${selectLead(row)}</td>
+      <td>${source(row)}</td><td>${status(row)}</td><td>${moveLead(row)}</td></tr>`).join('')}</tbody></table></div>`
+  const stages=['New','In Process',...(leads.some(row=>!['New','In Process'].includes(row.status))?['Other']:[])]
+  const kanban=`<div class="crm-kanban">${stages.map(stage=>{
+    const rows=leads.filter(row=>stage==='Other'?!['New','In Process'].includes(row.status):row.status===stage)
+    return `<section class="crm-lane"><h3>${stage==='Other'?t('Other','אחר'):stateLabel(stage)} <span>${rows.length}</span></h3>
+      ${rows.length?rows.map(row=>`<article>${selectLead(row)}<p>${source(row)}</p>${moveLead(row)}</article>`).join(''):
+        `<p class="crm-empty">${t('No leads in this stage.','אין פניות בשלב זה.')}</p>`}</section>`
+  }).join('')}</div>`
+  const display=businessView.display
+  const canAct=!!selected&&!busy
+  const date=businessView.date||''
+  const activeLead=leads.find(row=>row.id===selected)
+  const quote=activeLead?.quote
+  const formatFee=amount=>new Intl.NumberFormat(document.documentElement.lang,{style:'currency',currency:quote.currency}).format(amount)
+  body.innerHTML=`<div class="crm">
+    ${modern?'<button type="button" data-open-shared-crm>Shared Business Center</button>':''}
+    <div class="crm-toolbar">
+      <div class="crm-inline"><label>${t('CRM profile','פרופיל CRM')} <select data-biz-tenant ${busy?'disabled':''}>
+        <option value="alpha" ${tenant==='alpha'?'selected':''}>Alpha</option><option value="beta" ${tenant==='beta'?'selected':''}>Beta</option></select></label>
+        <button type="button" data-biz="refresh" ${busy?'disabled':''}>${t('Refresh','רענון')}</button></div>
+      <div class="crm-inline crm-switch" aria-label="${t('Lead view','תצוגת פניות')}">
+        <button type="button" data-biz-display="table" aria-pressed="${display==='table'}">${t('Table','טבלה')}</button>
+        <button type="button" data-biz-display="kanban" aria-pressed="${display==='kanban'}">${t('Kanban','קנבן')}</button></div>
+    </div>
+    <p data-biz-status role="status" ${businessView.error?'data-error':''}>${esc(businessView.error||
+      (busy?t('Waiting for EspoCRM…','ממתין ל־EspoCRM…'):loaded?
+        (t(`${leads.length} leads · ${events.length} activities`,`${leads.length} פניות · ${events.length} פעילויות`)):
+        t('Refresh to load this CRM profile.','רעננו כדי לטעון את הפרופיל.')))}</p>
+    <div class="crm-work">
+      <div class="crm-pipeline"><h2>${t('Lead pipeline','מעקב פניות')}</h2>
+      ${display==='kanban'?kanban:leads.length?leadTable:`<p class="crm-empty">${loaded?t('No leads in this profile.','אין פניות בפרופיל זה.'):
+        t('Lead records will appear here.','פניות יופיעו כאן.')}</p>`}
+      <h2 class="crm-activity-heading">${t('Scheduled activity','פעילות מתוכננת')}</h2>
+      ${events.length?`<div class="crm-table-wrap" role="region" tabindex="0" aria-label="${t('Scheduled activity table','טבלת פעילות מתוכננת')}"><table class="crm-table"><thead><tr>
+        <th scope="col">${t('Activity','פעילות')}</th><th scope="col">${t('Date and time (UTC)','תאריך ושעה (UTC)')}</th>
+        <th scope="col">${t('Status','סטטוס')}</th></tr></thead><tbody>
+        ${events.map(row=>`<tr><td>${row.kind==='booking'?t('Booking','פגישה'):t('Follow-up','מעקב')}</td>
+        <td><bdi dir="ltr">${esc(row.utc)}</bdi></td><td>${status(row)}</td></tr>`).join('')}</tbody></table></div>`:
+        `<p class="crm-empty">${t('No bookings or follow-ups.','אין פגישות או משימות המשך.')}</p>`}
+      ${loaded&&board.run?`<p><a href="/skill-artifacts/${encodeURIComponent(board.run)}/trace/" target="_blank" rel="noopener">
+        ${t('Latest CRM trace','תיעוד CRM אחרון')}</a></p>`:''}
+      </div>
+      <aside class="crm-actions">
+        <h2>${t('Schedule for a lead','תיאום לפנייה')}</h2>
+        <label>${t('Lead','פנייה')} <select data-biz-lead><option value="">${t('Select a lead','בחרו פנייה')}</option>
+        ${leads.map(row=>`<option value="${attr(row.id)}" ${row.id===selected?'selected':''}>${esc(leadName(row))} · #${esc(row.id.slice(-6))} · ${esc(stateLabel(row.status))}</option>`).join('')}</select></label>
+        ${quote?`<p>${quote.type==='CUSTOM'?t('Custom quote request','בקשת הצעה מותאמת'):t('Catalog estimate','אומדן קטלוג')}
+          <br><bdi>${esc(formatFee(quote.listed_one_time))}</bdi> ${t('one-time','חד־פעמי')} ·
+          <bdi>${esc(formatFee(quote.listed_monthly))}</bdi> ${t('monthly','לחודש')}
+          <br>${quote.infrastructure==='client-owned'?t('Client-owned accounts','חשבונות בבעלות הלקוח'):t('Provider-managed accounts','חשבונות בניהול הספק')}</p>`:''}
+        ${modern?'':`<button type="button" data-biz="track" ${canAct?'':'disabled'}>Mark contacted</button>`}
+        <form data-biz-activity><label>${t('Date and time (UTC)','תאריך ושעה (UTC)')}
+          <input data-biz-time ${modern?'type="datetime-local"':'type="text" placeholder="YYYY-MM-DDTHH:MM:00Z" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"'}
+            dir="ltr" value="${attr(modern?date.slice(0,16):date)}" required></label>
+          <div class="crm-inline"><button class="primary" value="book" ${canAct?'':'disabled'}>${t('Book locally','קביעת פגישה')}</button>
+          <button value="follow" ${canAct?'':'disabled'}>${t('Plan follow-up','תכנון מעקב')}</button></div>
+        </form>
+        <form data-biz-intake><h2>${t('Test lead intake','בדיקת קליטת פנייה')}</h2>
+          <label>${t('Website Factory run','הרצת Website Factory')}<input data-biz-run dir="ltr" value="${attr(businessView.website||'')}"
+            required pattern="[0-9]{8}-[0-9]{6}-[a-f0-9]{8}"></label>
+          <button ${busy?'disabled':''}>${t('Import synthetic lead','ייבוא פנייה מדומה')}</button>
+        </form>
+      </aside>
+    </div>
+  </div>`
+  const submit=text=>{
+    if(businessView.pending)return
+    businessView.error=state.connected?'':t('JARVIS is offline. Reconnect and try again.','ג׳ארוויס לא מחובר. התחברו ונסו שוב.')
+    if(state.connected){
+      const request={before:board.run,last:workflow?.id}
+      businessView.pending=request
+      send('submit_text',{text})
+      setTimeout(()=>{
+        if(businessView.pending!==request)return
+        businessView.pending=null
+        businessView.error=t('CRM response timed out. Refresh to check the result.','זמן ההמתנה ל־CRM הסתיים. רעננו כדי לבדוק.')
+        renderWidget('business')
+      },25000)
+    }
+    renderBusiness(body)
+  }
+  const move=(id,stage)=>submit(`Track business lead ${id} in ${tenant} as ${stage}`)
+  const refresh=()=>submit(`Open Business Center for ${tenant}`)
+  const keepFocus=(after,selector)=>{after();qs(selector,body)?.focus()}
+  const utcValue=value=>modern&&value?value+(value.length===16?':00Z':'Z'):value
+  qs('[data-biz-tenant]',body).onchange=e=>{
+    businessView.tenant=e.target.value;businessView.lead='';businessView.error=''
+    if(modern&&!busy)submit(`Open Business Center for ${businessView.tenant}`)
+    else renderBusiness(body)
+    qs('[data-biz-tenant]',body)?.focus()
+  }
+  qs('[data-biz=refresh]',body).onclick=refresh
+  body.querySelectorAll('[data-biz-display]').forEach(button=>button.onclick=()=>{
+    businessView.display=button.dataset.bizDisplay
+    keepFocus(()=>renderBusiness(body),`[data-biz-display="${businessView.display}"]`)
+  })
+  body.querySelectorAll('[data-select-lead]').forEach(button=>button.onclick=()=>{
+    businessView.lead=button.dataset.selectLead
+    keepFocus(()=>renderBusiness(body),`[data-select-lead="${CSS.escape(businessView.lead)}"]`)
+  })
+  body.querySelectorAll('[data-move-lead]').forEach(button=>button.onclick=()=>move(button.dataset.moveLead,button.dataset.stage))
+  qs('[data-biz-lead]',body).onchange=e=>{businessView.lead=e.target.value;keepFocus(()=>renderBusiness(body),'[data-biz-lead]')}
+  const track=qs('[data-biz=track]',body)
+  if(track)track.onclick=()=>move(selected,'contacted')
+  const shared=qs('[data-open-shared-crm]',body)
+  if(shared)shared.onclick=()=>{businessView.shared=true;renderBusiness(body)}
+  qs('[data-biz-run]',body).oninput=e=>{businessView.website=e.target.value}
+  qs('[data-biz-time]',body).oninput=e=>{businessView.date=utcValue(e.target.value)}
+  qs('[data-biz-intake]',body).onsubmit=e=>{
+    e.preventDefault();submit(`Create synthetic business lead for website run ${qs('[data-biz-run]',body).value} in ${tenant}`)
+  }
+  qs('[data-biz-activity]',body).onsubmit=e=>{
+    e.preventDefault();if(!canAct)return
+    const field=qs('[data-biz-time]',body), utc=utcValue(field.value)
+    businessView.date=utc
+    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(utc))return
+    const action=e.submitter?.value==='follow'?'Plan business follow-up for lead':'Book business lead'
+    submit(`${action} ${selected} in ${tenant} at ${utc}`)
+  }
+}
+
+async function renderJobQueue(target, action) {
+  target.textContent='Loading Oracle jobs…'
+  try {
+    const response=await fetch('/api/management',action?{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action)
+    }:undefined)
+    const data=await response.json()
+    if(!target.isConnected)return
+    if(!response.ok)throw new Error(data.error||'The management request failed.')
+    if(action){await renderJobQueue(target);return}
+    target.innerHTML=`<p>${data.worker_online?'Windows worker online':'Windows worker offline. Approved jobs wait in Oracle.'}</p>
+      <button type="button" data-queue-refresh>Refresh</button>
+      ${data.businesses.length?'':'<p>No business workspace is assigned.</p>'}
+      ${data.businesses.map((row,index)=>`<details ${index===0?'open':''}><summary>${esc(row.name)}</summary>
+        ${row.role!=='viewer'&&row.website_runs.length?`<form class="crm-inline" data-queue-submit="${attr(row.id)}"><label>Approved website
+          <select>${row.website_runs.map(run=>`<option>${esc(run)}</option>`).join('')}</select></label>
+          <button>Request website check</button></form>`:''}
+        ${row.jobs.length?`<table class="crm-table"><thead><tr><th scope="col">Website</th><th scope="col">Status</th>
+          <th scope="col">Receipt</th><th scope="col">Review</th></tr></thead><tbody>${row.jobs.map(job=>`<tr>
+          <td>${esc(job.website_run)}</td><td>${esc(job.status)}</td><td>${job.has_artifact?
+            `<button data-job-artifact="${attr(job.id)}" data-business="${attr(row.id)}">Open preview and report</button><div></div>`:
+            esc(job.receipt||'—')}</td>
+          <td>${row.role==='approver'&&job.status==='awaiting-approval'?`<button type="button" data-queue-review="${attr(job.id)}"
+            data-business="${attr(row.id)}" data-decision="approve">Approve</button>
+            <button type="button" data-queue-review="${attr(job.id)}" data-business="${attr(row.id)}" data-decision="decline">Decline</button>`:''}</td>
+          </tr>`).join('')}</tbody></table>`:'<p>No website checks requested.</p>'}</details>`).join('')}`
+    qs('[data-queue-refresh]',target).onclick=()=>renderJobQueue(target)
+    target.querySelectorAll('[data-job-artifact]').forEach(button=>button.onclick=()=>
+      openFactoryArtifact(button.nextElementSibling,button.dataset.business,button.dataset.jobArtifact))
+    target.querySelectorAll('[data-queue-submit]').forEach(form=>form.onsubmit=event=>{
+      event.preventDefault()
+      renderJobQueue(target,{business:form.dataset.queueSubmit,website_run:qs('select',form).value,
+        request_id:crypto.randomUUID().replaceAll('-','')})
+    })
+    target.querySelectorAll('[data-queue-review]').forEach(button=>button.onclick=()=>{
+      const approved=button.dataset.decision==='approve'
+      if(confirm(approved?'Approve this local website check?':'Decline this website check?'))
+        renderJobQueue(target,{business:button.dataset.business,job:button.dataset.queueReview,approved})
+    })
+  }catch(error){
+    const message=document.createElement('p')
+    message.textContent=error instanceof Error?error.message:'The management connection failed.'
+    const retry=document.createElement('button')
+    retry.textContent='Refresh'
+    retry.onclick=()=>renderJobQueue(target)
+    target.replaceChildren(message,retry)
+  }
+}
+
+let factoryTab='runs'
 function renderSkills(body){
+  const modern=document.documentElement.dataset.uiMode==='unified', t=modern?unified.text:(en)=>en
   const data=state.skillActivity||{}, query=qs('[data-skill-filter]',body)?.value||''
   const runs=Array.isArray(data.runs)?data.runs:[]
   const exports=Array.isArray(data.export_queue)?data.export_queue:[]
   const trends=Array.isArray(data.viral_radar)?data.viral_radar:[]
   const openIds=new Set([...body.querySelectorAll('details[open]')].map(el=>el.dataset.run))
+  const integrations=data.integrations||{}, openIntegrations=new Set([...body.querySelectorAll('[data-integration][open]')].map(el=>el.dataset.integration))
+  const intake=data.integration_sources||{}, sourceSearch=qs('[data-source-filter]',body)?.value||''
+  const integrationSearch=qs('[data-integration-filter]',body)?.value||''
+  const integrationStage=qs('[data-integration-stage]',body)?.value||''
   body.innerHTML=`<div class="skills-panel">
-    <p class="skills-count">${Number(data.harvested||0)} harvested instructions · ${(data.workflows||[]).length} runnable workflows</p>
+    ${modern?`<div class="factory-heading"><div class="crm-inline crm-switch" role="group" aria-label="${t('Factory views','תצוגות סטודיו')}">
+      ${[['runs','Runs','הרצות'],['jobs','Oracle jobs','משימות Oracle'],['catalog','Skills','מיומנויות'],['radar','Viral Radar','מגמות'],['exports','Exports','יצוא']].map(([id,en,he])=>
+        `<button type="button" data-factory-tab="${id}" aria-pressed="${factoryTab===id}">${t(en,he)}</button>`).join('')}</div>
+      <a href="#conversation" data-factory-new>${t('New workflow','הרצה חדשה')}</a></div>`:''}
+    ${modern?'<section data-factory-view="jobs" class="skill-runs" aria-label="Oracle jobs"></section>':''}
+    <div data-factory-view="catalog">
+    <p class="skills-count">${integrations.unavailable?'Integration lifecycle unavailable. Check the local registry manifest.':
+      `${Number(integrations.verified_runtime||0)} verified executable integrations with local evidence`}</p>
+    <section aria-label="Integration lifecycle">
+      <h4>Integration lifecycle</h4>
+      <label class="skill-search">Search integrations <input type="search" data-integration-filter value="${attr(integrationSearch)}" placeholder="Integration, capability or gap"></label>
+      <label>Stage <select data-integration-stage><option value="">All stages</option>${(integrations.stages||[]).map(stage=>
+        `<option ${stage===integrationStage?'selected':''}>${esc(stage)}</option>`).join('')}</select></label>
+      <p>Commercial priorities first. Usage covers ${Number(integrations.usage_window||0)} recent workflow traces.</p>
+      <div class="skill-runs" data-integration-results></div>
+    </section>
+    ${(intake.sources||[]).length?`<section aria-label="Source intake">
+      <h4>Source intake</h4>
+      <p>${intake.sources.length} source records · ${Number(intake.blocked)} blocked · ${Number(intake.named_count)} names without links · ${Number(intake.requirements)} pasted requirements</p>
+      <label class="skill-search">Find a source <input data-source-filter type="search" value="${attr(sourceSearch)}" placeholder="URL, access status or capability"></label>
+      <div class="skill-runs" data-source-results></div>
+    </section>`:''}
+    <p class="skills-count">${Number(data.harvested||0)} harvested instructions in the catalog</p>
     <label class="skill-search">Find instructions <input data-skill-filter value="${attr(query)}" type="search" placeholder="Name or task"></label>
     <ul data-skill-results></ul>
-    <section class="skill-export-queue" aria-label="Viral Radar">
+    </div>
+    <section class="skill-export-queue" data-factory-view="radar" aria-label="Viral Radar">
       <h4>Viral Radar</h4>
       <button type="button" data-trend-refresh="music">Refresh music trends</button>
       <button type="button" data-trend-refresh="anime">Refresh anime trends</button>
@@ -280,11 +530,12 @@ function renderSkills(body){
       <br><small>${esc(row.observed_at)} · ${Object.entries(row.sources).map(([key,value])=>esc(key+' '+value)).join(' · ')}</small>
       </li>`).join('')}</ul>`:'<p>Refresh to collect public trend evidence.</p>'}
     </section>
-    ${exports.length?`<section class="skill-export-queue" aria-label="Prepared exports">
+    ${exports.length?`<section class="skill-export-queue" data-factory-view="exports" aria-label="Prepared exports">
       <h4>Prepared exports</h4><ul>${exports.map(row=>`<li>
       <a data-skill-artifact="${attr(row.id)}" data-kind="zip" href="/skill-artifacts/${encodeURIComponent(row.id)}/zip/">${esc(row.title)}</a>
-      <span>${row.destinations.map(esc).join(', ')}</span></li>`).join('')}</ul></section>`:''}
-    <div class="skill-runs">${runs.length?runs.map(run=>`<details data-run="${attr(run.id)}" ${run.status==='running'||openIds.has(run.id)?'open':''}>
+      <span>${row.destinations.map(esc).join(', ')}</span></li>`).join('')}</ul></section>`:
+      modern?`<p data-factory-view="exports">${t('No prepared exports.','אין חבילות יצוא מוכנות.')}</p>`:''}
+    <div class="skill-runs" data-factory-view="runs">${runs.length?runs.map(run=>`<details data-run="${attr(run.id)}" ${run.status==='running'||openIds.has(run.id)?'open':''}>
       <summary><span>${esc(run.workflow)}</span><span class="skill-status" data-status="${attr(run.status)}">${esc(run.status)}</span></summary>
       ${run.status==='running'&&run.total_steps?`<progress aria-label="Workflow progress" value="${run.steps.filter(x=>['passed','reused'].includes(x.status)).length}" max="${Number(run.total_steps)}"></progress>`:''}
       ${run.steps.map(step=>{
@@ -296,10 +547,62 @@ function renderSkills(body){
       }).join('')}
       <div class="skill-links">${(run.links||[]).map(kind=>kind==='folder'
         ? `<button data-skill-folder="${attr(run.id)}">Output folder</button>`
-        : `<a data-skill-artifact="${attr(run.id)}" data-kind="${attr(kind)}" target="_blank" rel="noopener" href="/skill-artifacts/${encodeURIComponent(run.id)}/${kind}/${kind==='site'?'index.html':''}">${esc(({site:'Website',output:'Deliverable',image:'Image',provenance:'Image provenance',mobile:'Mobile preview',desktop:'Desktop preview',zip:'ZIP',trend:'Trend evidence',trace:'Trace'})[kind])}</a>`).join('')}
+        : `<a data-skill-artifact="${attr(run.id)}" data-kind="${attr(kind)}" target="_blank" rel="noopener" href="/skill-artifacts/${encodeURIComponent(run.id)}/${kind}/${kind==='site'?'index.html':''}">${esc(({site:'Website',output:'Deliverable',image:'Image',provenance:'Image provenance',mobile:'Mobile preview',desktop:'Desktop preview',zip:'ZIP',source:'Source handoff',trend:'Trend evidence',trace:'Trace'})[kind])}</a>`).join('')}
         ${run.retryable?`<button data-skill-retry="${attr(run.id)}">Retry failed stage</button>`:''}</div></details>`).join(''):'<p>No workflow runs yet.</p>'}</div>
     </div>`
   const search=qs('[data-skill-filter]',body), results=qs('[data-skill-results]',body)
+  const integrationInput=qs('[data-integration-filter]',body), lifecycleStage=qs('[data-integration-stage]',body)
+  const integrationResults=qs('[data-integration-results]',body)
+  const renderIntegrationResults=()=>{
+    const term=integrationInput.value.trim().toLowerCase(), stage=lifecycleStage.value
+    for(const row of integrationResults.querySelectorAll('[data-integration]')){
+      if(row.open)openIntegrations.add(row.dataset.integration);else openIntegrations.delete(row.dataset.integration)
+    }
+    integrationResults.innerHTML=(integrations.rows||[]).filter(row=>(!stage||row.stages.includes(stage)) &&
+      [row.name,row.id,row.kind,row.capability,row.missing].some(value=>String(value).toLowerCase().includes(term))).map(row=>{
+      const source=typeof row.source==='string'&&row.source.startsWith('https://')?row.source:''
+      const evidence=row.evidence_state==='local trace available'&&/^\d{8}-\d{6}-[a-f0-9]{8}$/.test(row.evidence)
+      return `<details data-integration="${attr(row.id)}" ${openIntegrations.has(row.id)?'open':''}>
+        <summary><span>${esc(row.name)}</span><span>${esc(row.kind)} · ${esc(row.stages.at(-1))}</span></summary>
+        <p><b>Lifecycle</b> ${row.stages.map(esc).join(' · ')}${row.recorded_verified&&!row.stages.includes('verified')?' · prior verification recorded':''}</p>
+        <p><b>Capability</b> ${esc(row.capability)}<br><b>Open work</b> ${esc(row.missing)}<br><b>Dependencies</b> ${esc(row.dependencies)}</p>
+        <p><b>Recent usage</b> ${Number(row.usage.workflow)} workflow runs · ${Number(row.usage.runtime)} runtime uses · ${Number(row.usage.instruction)} instruction uses · ${Number(row.usage.method)} method references</p>
+        <p>${source?`<a href="${attr(source)}" target="_blank" rel="noopener noreferrer">Source</a> · `:''}${evidence?
+          `<a href="/skill-artifacts/${encodeURIComponent(row.evidence)}/trace/" target="_blank" rel="noopener noreferrer">Evidence trace</a>`:
+          esc(row.evidence_state==='none'?'No run linked':row.evidence_state)}</p>
+      </details>`
+    }).join('')||'<p>No integrations match.</p>'
+  }
+  const showFactoryTab=()=>{
+    body.querySelectorAll('[data-factory-view]').forEach(view=>{view.hidden=view.dataset.factoryView!==factoryTab})
+    body.querySelectorAll('[data-factory-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.factoryTab===factoryTab)))
+    if(factoryTab==='catalog')renderIntegrationResults()
+    if(factoryTab==='jobs')renderJobQueue(qs('[data-factory-view=jobs]',body))
+  }
+  if(modern){
+    showFactoryTab()
+    qs('[data-factory-new]',body).onclick=event=>{
+      event.preventDefault()
+      unified.go('conversation')
+      qs('.composer input')?.focus()
+    }
+    body.querySelectorAll('[data-factory-tab]').forEach(button=>button.onclick=()=>{factoryTab=button.dataset.factoryTab;showFactoryTab()})
+  }
+  integrationInput.oninput=renderIntegrationResults
+  lifecycleStage.onchange=renderIntegrationResults
+  if(!modern)renderIntegrationResults()
+  const sourceInput=qs('[data-source-filter]',body), sourceResults=qs('[data-source-results]',body)
+  if(sourceInput){
+    sourceInput.oninput=()=>{
+      const query=sourceInput.value.trim().toLowerCase()
+      sourceResults.innerHTML=query?intake.sources.filter(row=>[row.url,row.scope,row.access,...row.capabilities]
+        .some(value=>value.toLowerCase().includes(query))).slice(0,24).map(row=>`<details>
+        <summary>${esc(row.url || 'Private link withheld')} · ${esc(row.access)}</summary>
+        <p>${esc(row.scope)}<br>${esc(row.next_action)}<br>${esc(row.license)} · ${esc(row.cost)}</p>
+        <p>${esc(row.security)}<br>${esc(row.capabilities.join(', '))}</p></details>`).join('')||'<p>No matching sources.</p>':''
+    }
+    sourceInput.oninput()
+  }
   const filter=()=>{const term=search.value.toLowerCase().trim(); results.innerHTML=term?(data.catalog||[]).filter(skill=>[skill.id,...skill.tasks].some(value=>value.includes(term))).slice(0,24).map(skill=>`<li>${esc(skill.id)} · ${skill.tasks.map(esc).join(', ')} · ${esc(skill.mode)}</li>`).join('')||'<li>No matching instructions.</li>':''}
   search.oninput=filter
   filter()
@@ -322,7 +625,7 @@ function renderPhone(body){
   const st=state.phoneStatus||{},pair=state.phonePairing||{},devices=Array.isArray(st.devices)?st.devices:[]
   const device=devices[0]||{},connected=!!st.connected,paired=!!st.paired,pairActive=!!pair.code
   const cloudOnline=st.cloud_online!==false
-  body.innerHTML=`<div class="phone-card"><div class="phone-status"><span class="${connected?'ok':paired?'warn':'off'}"></span><div><b>${connected?'SAMSUNG CONNECTED TO ORACLE':paired?'PAIRED — PHONE OFFLINE':'PHONE NOT PAIRED'}</b><small>${esc(device.name||device.device_name||'Samsung companion')}</small></div></div><div class="phone-grid"><span>Oracle Cloud<b class="${cloudOnline?'ok':'warn'}">${cloudOnline?'ONLINE':'OFFLINE'}</b></span><span>Transport<b>${esc(st.transport||'Oracle Device Bus (WSS)')}</b></span><span>Security<b>${esc(st.security||'TLS + per-device cloud token')}</b></span><span>Cloud<b>${esc(st.server_url||'https://uri-jarvis.duckdns.org')}</b></span><span>Calendar<b>${connected?'Native phone calendar available':'Phone must be online'}</b></span></div>${st.error?`<div class="phone-note warn-note">${esc(st.error)}</div>`:''}${pair.error?`<div class="phone-note warn-note">${esc(pair.error)}</div>`:''}${pairActive?`<div class="pair-box"><small>PAIRING CODE · ${esc(String(pair.minutes||10))} MINUTES</small><strong>${esc(pair.code)}</strong><span>Enter this code in JARVIS Mobile.</span></div>`:''}<div class="phone-actions"><button class="primary" data-phone="pair">Create pairing code</button><button data-phone="refresh">Test / refresh connection</button>${connected?'<button data-phone="history">Call history</button><button data-phone="find">Find contact</button><button data-phone="call">Call contact</button><button data-phone="whatsapp">WhatsApp</button>':''}</div><div class="phone-foot">V30: PC and Samsung connect independently to Oracle. The old PC-local phone transport has been removed.</div></div>`
+  body.innerHTML=`<div class="phone-card"><div class="phone-status"><span class="${connected?'ok':paired?'warn':'off'}"></span><div><b>${connected?'SAMSUNG CONNECTED TO ORACLE':paired?'PAIRED — PHONE OFFLINE':'PHONE NOT PAIRED'}</b><small>${esc(device.name||device.device_name||'Samsung companion')}</small></div></div><div class="phone-grid"><span>Oracle Cloud<b class="${cloudOnline?'ok':'warn'}">${cloudOnline?'ONLINE':'OFFLINE'}</b></span><span>Transport<b>${esc(st.transport||'Oracle Device Bus (WSS)')}</b></span><span>Security<b>${esc(st.security||'TLS + per-device cloud token')}</b></span><span>Cloud<b>${esc(st.server_url||'https://uri-jarvis.duckdns.org')}</b></span><span>Calendar<b>${connected?'Native phone calendar available':'Phone must be online'}</b></span></div>${st.error?`<div class="phone-note warn-note">${esc(st.error)}</div>`:''}${pair.error?`<div class="phone-note warn-note">${esc(pair.error)}</div>`:''}${pairActive?`<div class="pair-box"><small>PAIRING CODE · ${esc(String(pair.minutes||10))} MINUTES</small><strong>${esc(pair.code)}</strong><span>Enter this code in JARVIS Mobile.</span></div>`:''}<div class="phone-actions"><button class="primary" data-phone="pair">Create pairing code</button><button data-phone="refresh">Test / refresh connection</button>${connected?'<button data-phone="history">Call history</button><button data-phone="find">Find contact</button><button data-phone="call">Call contact</button><button data-phone="whatsapp">WhatsApp</button>':''}</div><div class="phone-foot">The PC and Samsung connect independently to Oracle.</div></div>`
   body.querySelectorAll('[data-phone]').forEach(btn=>btn.onclick=()=>{const a=btn.dataset.phone;if(a==='pair')send('phone_pair');else if(a==='refresh')send('phone_status');else if(a==='history')send('phone_call_history',{limit:30});else if(a==='find'){const q=(prompt('Contact name to find:')||'').trim();if(q)send('submit_text',{text:`Find ${q} in my phone contacts.`})}else if(a==='call'){const q=(prompt('Contact name to call:')||'').trim();if(q)send('submit_text',{text:`Call ${q} on my phone.`})}else if(a==='whatsapp'){const q=(prompt('WhatsApp contact name:')||'').trim();if(!q)return;const m=(prompt(`Message for ${q}:`)||'').trim();if(m)send('submit_text',{text:`WhatsApp ${q} and say: ${m}`})}})
 }
 function renderAgentMesh(body){
@@ -393,7 +696,7 @@ function renderCalls(body){
   const data=state.phoneCallHistory||{},calls=Array.isArray(data.calls)?data.calls:[]
   if(!data.ok&&data.error){body.innerHTML=`<div class="call-history-head"><div><b>RECENT CALLS</b><small>Phone metadata</small></div><button data-call-refresh>Refresh</button></div><div class="phone-note warn-note">${esc(data.error)}</div><div class="call-summary-note">Android may restrict full call-log access for a sideloaded non-dialer app. Calls started by JARVIS still work; full history may require a later dialer-role integration.</div>`;qs('[data-call-refresh]',body).onclick=()=>send('phone_call_history',{limit:30});return}
   const selected=calls.find(c=>String(c.id)===String(state.selectedCallId))||calls[0]||null
-  body.innerHTML=`<div class="call-history-head"><div><b>RECENT CALLS</b><small>${calls.length} loaded · ${data.full_history?'full phone history':'JARVIS-started calls only'}</small></div><button data-call-refresh>Refresh</button></div><div class="call-list">${calls.length?calls.map(c=>`<button class="call-row ${selected&&String(c.id)===String(selected.id)?'selected':''}" data-call-id="${attr(String(c.id))}"><span class="call-direction ${attr(String(c.type||'other'))}">${esc(String(c.type||'call').toUpperCase())}</span><div><b>${esc(c.name||'Unknown')}</b><small>${esc(c.number||'')} · ${esc(new Date(Number(c.date_ms||0)).toLocaleString())}</small></div><em>${esc(formatCallDuration(c.duration_seconds))}</em></button>`).join(''):'<div class="empty">No call-history rows were returned.</div>'}</div>${selected?`<div class="call-detail"><b>${esc(selected.name||'Unknown')}</b><span>${esc(selected.number||'')}</span><span>${esc(String(selected.type||'call'))} · ${esc(formatCallDuration(selected.duration_seconds))}</span><div class="call-summary-note"><strong>CONVERSATION SUMMARY</strong><p>No conversation audio is attached to this cellular call yet. JARVIS will never invent a summary. V30 keeps the call-history UI; recorded-call import / JARVIS VoIP transcripts will plug into this panel later.</p></div></div>`:''}`
+  body.innerHTML=`<div class="call-history-head"><div><b>RECENT CALLS</b><small>${calls.length} loaded · ${data.full_history?'full phone history':'JARVIS-started calls only'}</small></div><button data-call-refresh>Refresh</button></div><div class="call-list">${calls.length?calls.map(c=>`<button class="call-row ${selected&&String(c.id)===String(selected.id)?'selected':''}" data-call-id="${attr(String(c.id))}"><span class="call-direction ${attr(String(c.type||'other'))}">${esc(String(c.type||'call').toUpperCase())}</span><div><b>${esc(c.name||'Unknown')}</b><small>${esc(c.number||'')} · ${esc(new Date(Number(c.date_ms||0)).toLocaleString())}</small></div><em>${esc(formatCallDuration(c.duration_seconds))}</em></button>`).join(''):'<div class="empty">No call-history rows were returned.</div>'}</div>${selected?`<div class="call-detail"><b>${esc(selected.name||'Unknown')}</b><span>${esc(selected.number||'')}</span><span>${esc(String(selected.type||'call'))} · ${esc(formatCallDuration(selected.duration_seconds))}</span><div class="call-summary-note"><strong>CONVERSATION SUMMARY</strong><p>No conversation audio is attached to this cellular call yet. JARVIS will never invent a summary. Recorded calls and JARVIS call transcripts may appear here when available.</p></div></div>`:''}`
   qs('[data-call-refresh]',body).onclick=()=>send('phone_call_history',{limit:30})
   body.querySelectorAll('[data-call-id]').forEach(btn=>btn.onclick=()=>{state.selectedCallId=btn.dataset.callId;renderCalls(body)})
 }
@@ -413,18 +716,23 @@ function renderBriefing(body){
 }
 function renderSports(body){const s=briefingSection('champions')||{};body.innerHTML=`<div class="sports-title"><b>UEFA Champions League</b><button class="primary">Refresh briefing</button></div>${s.summary?`<div class="sports-copy">${esc(s.summary)}</div><div class="brief-sources">${linkifySources(s.sources)}</div>`:'<div class="empty">No Champions League briefing loaded yet.</div>'}`;qs('button',body).onclick=()=>send('refresh_briefing')}
 function renderLearning(body){const l=state.f1Lesson||state.dailyBriefing?.f1_learning||{};body.innerHTML=`<div class="lesson"><div class="lesson-kicker">FORMULA 1 · DAILY LEARNING</div><h3>${esc(l.topic||'Ready for a new lesson?')}</h3><p>${esc(l.seed||'Jarvis can build your F1 knowledge one topic at a time and remember where you are.')}</p><div class="lesson-actions"><button class="primary" data-teach>Teach me this</button><button data-next>Next topic</button></div></div>`;qs('[data-next]',body).onclick=()=>send('next_f1_lesson');qs('[data-teach]',body).onclick=()=>send('submit_text',{text:`Teach me about ${l.topic||'Formula 1'} in a clear way, with a practical race example.`})}
-function renderServices(body){const s=state.serviceStatus||{};const rows=[['Oracle Cloud',s.cloud_core],['Windows Agent',s.windows_device],['Samsung Agent',s.samsung_device],['AI server',s.lm_studio],['Qwen',s.model],['Docker',s.docker],['SearXNG API',s.searxng]];body.innerHTML=`<div class="service-list">${rows.map(([k,v])=>`<div class="service-row"><span>${k}</span><b class="${v==='online'||v==='loaded'?'ok':'warn'}">${esc(String(v||'checking'))}</b></div>`).join('')}</div><small>V30 device status is cloud-first. Local AI and web services may remain optional workers.</small>`}
+function renderServices(body){const s=state.serviceStatus||{};const rows=[['Oracle Cloud',s.cloud_core],['Windows Agent',s.windows_device],['Samsung Agent',s.samsung_device],['AI server',s.lm_studio],['Qwen',s.model],['Docker',s.docker],['SearXNG API',s.searxng]];body.innerHTML=`<div class="service-list">${rows.map(([k,v])=>`<div class="service-row"><span>${k}</span><b class="${v==='online'||v==='loaded'?'ok':'warn'}">${esc(String(v||'checking'))}</b></div>`).join('')}</div><small>Device status comes from Oracle. The AI and web workers can run locally.</small>`}
 
 function renderConversation(body){
+  const t=document.documentElement.dataset.uiMode==='unified'?unified.text:(en)=>en
   if(!body.querySelector('.conversation')){
-    body.innerHTML='<div class="conversation"><div class="conversation-scroll"></div><form class="composer"><button type="button" class="mic-button" aria-label="Push to talk">◉</button><input aria-label="Shared command" placeholder="Type or speak to Jarvis…"><button class="primary">Send</button></form></div>'
+    body.innerHTML=`<div class="conversation"><div class="conversation-scroll" role="log"></div>
+      <form class="composer"><button type="button" class="mic-button" aria-label="${t('Push to talk','לחצו כדי לדבר')}">◉</button>
+      <input dir="auto" aria-label="${t('Shared command','פקודה לשיתוף')}" placeholder="${t('Type or speak to JARVIS…','הקלידו או דברו אל ג׳ארוויס…')}">
+      <button class="primary">${t('Send','שליחה')}</button></form></div>`
     const input=qs('input',body)
     qs('form',body).onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(text){send('submit_text',{text});input.value=''}}
     qs('.mic-button',body).onclick=()=>send('push_to_talk')
     if(window.jarvisDesktopChat && !new URLSearchParams(location.search).has('popout')){
       const mode=document.createElement('div')
       mode.className='chat-controls'
-      mode.innerHTML='<label>Conversation <select aria-label="Conversation mode"><option>Shared</option><option>Private</option></select></label>'
+      mode.innerHTML=`<label>${t('Conversation','שיחה')} <select aria-label="${t('Conversation mode','מצב שיחה')}">
+        <option value="Shared">${t('Shared','משותפת')}</option><option value="Private">${t('Private','פרטית')}</option></select></label>`
       qs('.conversation',body).prepend(mode)
       qs('select',mode).onchange=e=>{
         const privateMode=e.target.value==='Private'
@@ -452,7 +760,7 @@ function renderConversation(body){
   const pending=state.runtime.transcript&&state.runtime.transcript!==lastUser?`<div class="bubble you"><div class="bubble-title">YOU · PENDING</div>${esc(state.runtime.transcript)}</div>`:''
   const fallback=!hist.length?((state.runtime.transcript?`<div class="bubble you"><div class="bubble-title">YOU</div>${esc(state.runtime.transcript)}</div>`:'')+(state.runtime.response?`<div class="bubble jarvis ${state.runtime.responseLanguage==='he'?'rtl':''}"><div class="bubble-title">JARVIS</div>${esc(state.runtime.response)}</div>`:'')):''
   const scroll=qs('.conversation-scroll',body)
-  scroll.innerHTML=bubbles+pending||fallback||'<div class="empty">Say “Hey Jarvis” or type below.</div>'
+  scroll.innerHTML=bubbles+pending||fallback||`<div class="empty">${t('Say “Hey JARVIS” or type below.','אמרו ״היי ג׳ארוויס״ או הקלידו למטה.')}</div>`
   requestAnimationFrame(()=>{scroll.scrollTop=scroll.scrollHeight})
 }
 function parseSources(){return state.runtime.response.split(/\r?\n/).flatMap(line=>{const m=line.match(/https?:\/\/\S+/);if(!m)return[];return[{url:m[0].replace(/[),.;]+$/,''),label:line.replace(m[0],'').replace(/^\s*\d+[.)]\s*/,'').replace(/[—–-]\s*$/,'').trim()||m[0]}]})}
@@ -503,7 +811,7 @@ function renderSettings(body){
     <label>Google Calendar fallback<select data-k="google_calendar_fallback_enabled"><option value="true">On</option><option value="false">Off</option></select></label>
     <label>Weather in briefing<select data-k="briefing_include_weather"><option value="true">On</option><option value="false">Off</option></select></label>
     <label>Calendar in briefing<select data-k="briefing_include_calendar"><option value="true">On</option><option value="false">Off</option></select></label>
-    <div class="settings-note">v28 keeps 47 specialist identities registered but does not run 47 model copies. The local Qwen model is shared and the governor caps expensive parallel work.</div>
+    <div class="settings-note">The registered specialists share the local Qwen model. The resource governor limits parallel work.</div>
     <div class="settings-actions"><button data-a="toggle_wake_word">Toggle wake word</button><button data-a="toggle_voice">Mute / unmute</button><button data-a="test_microphone">Test mic</button><button data-a="test_voice">Test voice</button><button data-a="clear_memory">Clear memory</button><button data-a="refresh_briefing">Refresh briefing</button></div>
   </div>`
   const selects=['tone_mode','language_mode',...boolKeys]
@@ -512,9 +820,12 @@ function renderSettings(body){
   body.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>send(x.dataset.a))
 }
 function renderPopout(id){app.innerHTML=`<div class="popout"></div>`;const item=p(id,0,0,12,12),el=makeWidget(item);el.classList.remove('fullscreen-widget');qs('.popout').appendChild(el);qs('[data-hide]',el).onclick=()=>window.close()}
-function showPalette(){if(document.querySelector('.palette-backdrop'))return;const div=document.createElement('div');div.className='palette-backdrop';div.innerHTML=`<div class="palette"><h3>Command Palette</h3><input autofocus placeholder="Type a command…"><div class="palette-results"></div></div>`;document.body.appendChild(div);div.onclick=e=>{if(e.target===div)div.remove()};const inp=qs('input',div),res=qs('.palette-results',div),commands=[...Object.keys(state.layouts).map(w=>({label:`Switch to ${w}`,run:()=>applyWorkspace(w)})),{label:'Push-to-talk',run:()=>send('push_to_talk')},{label:'Show Settings',run:()=>showWidget('settings')},{label:'Show Agent Activity',run:()=>showWidget('activity')},{label:'Show Camera / Vision',run:()=>showWidget('camera')},{label:'Show Sources',run:()=>showWidget('sources')},{label:'Show Daily Briefing',run:()=>showWidget('briefing')},{label:'Show Calendar',run:()=>showWidget('calendar')},{label:'Show Phone Link',run:()=>showWidget('phone')},{label:'Show Weather',run:()=>showWidget('weather')},{label:'Show Champions League',run:()=>showWidget('sports')},{label:'Show F1 Learning',run:()=>showWidget('learning')},{label:'Show Engineering Tutor',run:()=>showWidget('engineering')},{label:'Show Coding JARVIS',run:()=>showWidget('coding')},{label:'Show Agent Mesh',run:()=>showWidget('agentmesh')},{label:'Show Call History',run:()=>showWidget('calls')}];const draw=()=>{const q=inp.value.toLowerCase(),filtered=commands.filter(c=>c.label.toLowerCase().includes(q));res.innerHTML=filtered.map((c,i)=>`<button data-i="${i}">${esc(c.label)}</button>`).join('');res.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{filtered[i].run();div.remove()})};inp.oninput=draw;draw();setTimeout(()=>inp.focus(),0)}
-function bindGlobalKeys(){window.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();showPalette()}}}
+function showPalette(){if(document.querySelector('.palette-backdrop'))return;const div=document.createElement('div');div.className='palette-backdrop';div.innerHTML=`<div class="palette"><h3>Command Palette</h3><input autofocus placeholder="Type a command…"><div class="palette-results"></div></div>`;document.body.appendChild(div);div.onclick=e=>{if(e.target===div)div.remove()};const inp=qs('input',div),res=qs('.palette-results',div),commands=[...(unified.isCommand()?[]:unified.commands()),...Object.keys(state.layouts).map(w=>({label:`Switch to ${w}`,run:()=>applyWorkspace(w)})),{label:'Push-to-talk',run:()=>send('push_to_talk')},{label:'Show Settings',run:()=>showWidget('settings')},{label:'Show Agent Activity',run:()=>showWidget('activity')},{label:'Show Camera / Vision',run:()=>showWidget('camera')},{label:'Show Sources',run:()=>showWidget('sources')},{label:'Show Daily Briefing',run:()=>showWidget('briefing')},{label:'Show Calendar',run:()=>showWidget('calendar')},{label:'Show Phone Link',run:()=>showWidget('phone')},{label:'Show Weather',run:()=>showWidget('weather')},{label:'Show Champions League',run:()=>showWidget('sports')},{label:'Show F1 Learning',run:()=>showWidget('learning')},{label:'Show Engineering Tutor',run:()=>showWidget('engineering')},{label:'Show Coding JARVIS',run:()=>showWidget('coding')},{label:'Show Agent Mesh',run:()=>showWidget('agentmesh')},{label:'Show Call History',run:()=>showWidget('calls')}];const draw=()=>{const q=inp.value.toLowerCase(),filtered=commands.filter(c=>c.label.toLowerCase().includes(q));res.innerHTML=filtered.map((c,i)=>`<button data-i="${i}">${esc(c.label)}</button>`).join('');res.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{filtered[i].run();div.remove()})};inp.oninput=draw;draw();setTimeout(()=>inp.focus(),0)}
+function bindGlobalKeys(){window.onkeydown=e=>{if(e.key==='Escape'){const palette=qs('.palette-backdrop');if(palette)palette.remove();else unified.closeMenu()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();showPalette()}}}
 window.onresize=()=>positionAll()
 window.addEventListener('beforeunload',()=>{if(state.cameraStream)stopCamera()})
 function clamp(n,a,b){return Math.max(a,Math.min(b,n))}function qs(s,r=document){return r.querySelector(s)}function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function attr(v){return esc(v)}
+const unified=makeUnifiedUI({app,state,widgets:WIDGETS,panel:renderWidgetInto,renderAll,send,palette:showPalette,esc})
+window.addEventListener('hashchange',renderAll)
+if(window.jarvisDesktopChat)window.addEventListener('popstate',renderAll)
 connect();renderAll()

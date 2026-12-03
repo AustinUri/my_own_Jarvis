@@ -1,0 +1,44 @@
+services:
+  db:
+    image: mariadb@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+    environment:
+      MARIADB_DATABASE: espocrm
+      MARIADB_USER: espocrm
+      MARIADB_PASSWORD: ${JARVIS_ESPO_DB_PASSWORD:?generate local credentials}
+      MARIADB_ROOT_PASSWORD: ${JARVIS_ESPO_DB_ROOT_PASSWORD:?generate local credentials}
+    volumes:
+      - db:/var/lib/mysql
+    networks: [crm]
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  app:
+    image: espocrm/espocrm@sha256:755c8284b6e5071cf6ba16a96ef9f84ba73f938314a97a2fd96b6bbd969b4052
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ESPOCRM_DATABASE_HOST: db
+      ESPOCRM_DATABASE_NAME: espocrm
+      ESPOCRM_DATABASE_USER: espocrm
+      ESPOCRM_DATABASE_PASSWORD: ${JARVIS_ESPO_DB_PASSWORD:?generate local credentials}
+      ESPOCRM_ADMIN_USERNAME: local-admin
+      ESPOCRM_ADMIN_PASSWORD: ${JARVIS_ESPO_ADMIN_PASSWORD:?generate local credentials}
+      ESPOCRM_SITE_URL: http://127.0.0.1:18724
+    volumes:
+      - data:/var/www/html/data
+      - custom:/var/www/html/custom
+      - client-custom:/var/www/html/client/custom
+    networks:
+      crm:
+        aliases: [jarvis-espo]
+networks:
+  crm:
+    internal: true
+volumes:
+  db:
+  data:
+  custom:
+  client-custom:

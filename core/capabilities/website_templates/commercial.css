@@ -3,7 +3,7 @@
   src: url("/assets/rubik-hebrew.woff2") format("woff2");
   font-style: normal;
   font-weight: 400 900;
-  font-display: swap;
+  font-display: optional;
   unicode-range: U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;
 }
 
@@ -197,6 +197,33 @@ h2 { font-size: clamp(2rem, 4vw, 3.7rem); font-weight: 780; line-height: 1.1; te
 .restaurant .service-list li { border: 1px solid #d5c2a8; padding: .8rem 1rem; background: #fffaf1; }
 .language-link { text-decoration: underline; text-underline-offset: .25em; }
 .has-runtime-image .hero { display: grid; }
+.concept-section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem;
+  border-block-start: 1px solid var(--line); padding-block: clamp(2rem, 6vw, 5rem); }
+.concept-section img { display: block; inline-size: min(100%, 30rem); block-size: auto; margin-block-start: 1.4rem; }
+.concept-section h3 { font-size: 1.35rem; margin-block-start: 0; }
+.interior { --accent: #964521; }
+.interior .hero-band { background: #f3e5d8; color: #29231f; }
+.interior .hero h1 { font-family: Georgia, Rubik, serif; }
+.bicycle { --accent: #25583e; }
+.bicycle .hero-band { background: #e5ebdd; color: #1d2e25; }
+.bicycle .hero h1 { font-weight: 800; }
+.concept:is(.interior,.bicycle) .identity { color: var(--accent); }
+.concept:is(.interior,.bicycle) .tagline { color: var(--ink); }
+.concept .study { max-inline-size: 100%; }
+.concept .masthead nav a { min-block-size: 44px; }
+#website-inquiry { padding-block: 2.5rem 4rem; }
+#website-inquiry form { max-inline-size: 38rem; margin-block-start: 1.3rem; }
+#website-inquiry form > :is(p,fieldset) { margin-block-end: .95rem; }
+#website-inquiry :is(input:not([type=checkbox]), textarea, select) { display: block; inline-size: 100%;
+  min-block-size: 44px; margin-block-start: .3rem; padding: .6rem .7rem; border: 1px solid #67736d;
+  border-radius: 3px; background: white; color: var(--ink); font: inherit; }
+#website-inquiry textarea { min-block-size: 7rem; resize: vertical; }
+#website-inquiry input[type=checkbox] { inline-size: 1.15rem; block-size: 1.15rem; accent-color: var(--accent); }
+#website-inquiry button { min-block-size: 44px; padding: .55rem 1.1rem; border: 0;
+  background: var(--ink); color: white; font: inherit; cursor: pointer; }
+@media (max-width: 700px) {
+  .concept-section { grid-template-columns: 1fr; gap: .3rem; }
+}
 @media (min-width: 701px) {
   .has-runtime-image .hero { grid-template-columns: minmax(0,1fr) minmax(0,1.15fr); align-items: center; gap: 2rem; }
 }

@@ -257,7 +257,7 @@ function App() {
   const items = Array.from(visible)
   return <div className="app-shell">
     <header className="topbar">
-      <div className="brand"><span className="brand-dot"/>JARVIS <small>v24</small></div>
+      <div className="brand"><span className="brand-dot"/>JARVIS</div>
       <div className="top-status"><span className={`connection ${connected?'ok':'bad'}`}>{connected?'LINKED':'OFFLINE'}</span><span>{snapshot.runtime.assistantState}</span><span>{String(snapshot.config.ai_model_name||'jarvis-qwen')}</span>{cameraStatus.hasFrame&&<span className="vision-top">VISION</span>}</div>
       <div className="top-actions">
         <select value={workspace} onChange={e=>setWorkspace(e.target.value as WorkspaceName)}>{Object.keys(defaultLayouts).map(w=><option key={w}>{w}</option>)}</select>

@@ -146,22 +146,26 @@ def website_input(request, config, receipt, job, reviewed=None):
                 raise ValueError('Use exactly the requested locale keys')
             locales = {}
             for language, fields in data.items():
-                if not isinstance(fields, list) or len(fields) != 7 or not all(isinstance(x, str) for x in fields):
-                    raise ValueError('Each locale value is an array of exactly seven short strings')
-                values = dict(zip(('name', 'category', 'city', 'tagline'), fields[:4]))
+                if not isinstance(fields, list) or len(fields) not in (6, 7) or not all(isinstance(x, str) for x in fields):
+                    raise ValueError('Each locale needs three identity fields, an optional tagline, and three offerings')
+                values = dict(zip(('name', 'category', 'city'), fields[:3]))
                 if named:
                     values['name'] = named.group(1)
-                if not re.search('[א-ת]' if language == 'he' else '[A-Za-z]', values['tagline']):
+                if len(fields) == 7:
+                    values['tagline'] = fields[3]
+                if values.get('tagline') and not re.search('[א-ת]' if language == 'he' else '[A-Za-z]', values['tagline']):
                     raise ValueError('Use the requested language for the tagline')
-                locales[language] = _record(language, values, fields[4:], 'synthetic',
+                locales[language] = _record(language, values, fields[-3:], 'synthetic',
                                             'Explicit fictional website concept', fictional=True)
             return locales
 
         locales = structured(
             'Write one short fictional business concept. Respect the city and category in the brief. '
             'No addresses, phone numbers, prices, hours or reviews. Respond in compact JSON with these keys: '
-            + ', '.join(languages) + '. Each value is an array of seven strings in this order: '
-            'name, category, city, short tagline, offering 1, offering 2, offering 3. '
+            + ', '.join(languages) + '. Each value is an array in this order: '
+            'name, category, city, optional tagline, offering 1, offering 2, offering 3. '
+            'Offerings must describe what the business does for visitors. Ignore website implementation directives '
+            'like layout, accessibility, navigation, mobile or images when composing business offerings. '
             'he is Hebrew. en is English. Present the same concept in each locale. Use 2–5 words per field. Brief: '
             + json.dumps(request[:1200], ensure_ascii=False),
             validate, receipt, job, 'concept', tokens=310 if bilingual else 175, timeout=125)

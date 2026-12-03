@@ -51,6 +51,8 @@ its tool dispatcher in the live app; do NOT imply that routing equals execution.
 
 The commercial renderer uses the existing verified-facts contract. The reviewed Elias Motors record and its sources are in `examples/elias-motors/`. A verified phone number enables calling. WhatsApp requires its own verified number. Automotive previews group verified services and use a responsive, credited workshop photograph. Hebrew pages load the local Rubik font.
 
+Passed commercial previews can opt into the local EspoCRM contact form through the site binding in [the tool registry](../../TOOL_REGISTRY.md#local-website-factory-contact-intake). The Shared dashboard serves that form. The static build and ZIP preserve their private preview policy.
+
 ```powershell
 python -m core.capabilities.website_factory --commercial --slug elias-motors-client-review --facts-file skills/website-factory/examples/elias-motors/facts.json --approve-design --approve-facts
 Set-Location .jarvis/website-demos/elias-motors-client-review/commercial-preview

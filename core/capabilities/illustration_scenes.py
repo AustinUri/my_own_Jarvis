@@ -16,6 +16,60 @@ def _sky(top, bottom):
     return image
 
 
+def interior_study(seed):
+    rng = random.Random(seed)
+    image = _sky((224, 189, 154), (171, 113, 85))
+    draw = ImageDraw.Draw(image)
+    draw.polygon([(0, 496), (1000, 442), (1000, 680), (0, 680)], fill='#bd8969')
+    draw.polygon([(493, 477), (687, 428), (998, 532), (803, 634)], fill='#dbaf83')
+    x = rng.randint(630, 720)
+    draw.rounded_rectangle((x, 88, x+192, 432), radius=95, fill='#52392e')
+    draw.rounded_rectangle((x+9, 97, x+183, 420), radius=84, fill='#f7d69b')
+    draw.rectangle((x+9, 251, x+183, 413), fill='#d8cba0')
+    draw.polygon([(x+9, 349), (x+90, 294), (x+183, 353), (x+183, 413), (x+9, 413)], fill='#9fa783')
+    draw.line((x+98, 102, x+98, 419), fill='#805844', width=5)
+    draw.ellipse((83, 499, 606, 591), fill='#93634e')
+    draw.rounded_rectangle((125, 304, 549, 525), radius=47, fill='#6c7254')
+    draw.rounded_rectangle((141, 331, 530, 466), radius=42, fill='#888e6e')
+    draw.rounded_rectangle((104, 400, 555, 518), radius=34, fill='#747959')
+    draw.rounded_rectangle((176, 358, 261, 436), radius=18, fill='#cbae85')
+    draw.rounded_rectangle((391, 352, 473, 432), radius=17, fill='#b16d51')
+    draw.ellipse((444, 512, 708, 585), fill='#674538')
+    draw.rectangle((518, 501, 531, 568), fill='#674538')
+    draw.rectangle((645, 498, 658, 556), fill='#674538')
+    draw.ellipse((441, 474, 708, 541), fill='#a15e40')
+    draw.ellipse((565, 480, 662, 505), fill='#d8b28c')
+    return image
+
+
+def bicycle_study(seed):
+    rng = random.Random(seed)
+    image = _sky((181, 192, 162), (94, 114, 91))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 510, 1000, 679), fill='#465b4b')
+    draw.line((0, 510, 1000, 510), fill='#ced0a7', width=4)
+    draw.rectangle((65, 76, 935, 117), fill='#45594a')
+    draw.rectangle((70, 117, 931, 125), fill='#6c7e65')
+    for x in range(138, 888, 55):
+        length = rng.choice((20, 33, 42))
+        draw.line((x, 126, x, 126+length), fill='#324439', width=5)
+        draw.ellipse((x-7, 120+length, x+7, 134+length), outline='#324439', width=3)
+    draw.ellipse((146, 566, 895, 620), fill='#394b3d')
+    for x in (270, 759):
+        draw.ellipse((x-137, 306, x+137, 580), outline='#202c29', width=15)
+        draw.ellipse((x-121, 322, x+121, 564), outline='#d9d4ad', width=3)
+        for i in range(20):
+            angle = i*pi/10
+            draw.line((x, 443, x+120*cos(angle), 443+120*sin(angle)), fill='#6c7a65', width=2)
+    nodes = [(270, 443), (434, 303), (504, 454), (270, 443)]
+    draw.line(nodes + [(434, 303), (675, 299), (504, 454)], fill='#f0c265', width=14, joint='curve')
+    draw.line((759, 443, 674, 270, 660, 234, 706, 226), fill='#e2b955', width=13, joint='curve')
+    draw.line((439, 313, 420, 260, 378, 260), fill='#232c28', width=12)
+    draw.line((504, 454, 537, 489, 569, 489), fill='#282e2a', width=9)
+    draw.ellipse((479, 429, 529, 479), outline='#28332e', width=5)
+    return image
+
+
 def landscape(subject, seed):
     rng = random.Random(seed)
     dawn = any(word in subject for word in ('sunrise', 'last light', 'dawn'))

@@ -82,6 +82,13 @@ def _procedural(facts, consumer, design, seed):
     if consumer == 'anime':
         from .illustration_scenes import landscape
         return landscape(subject, seed)
+    if consumer == 'website':
+        if re.search(r'interior design|עיצוב פנים', subject):
+            from .illustration_scenes import interior_study
+            return interior_study(seed)
+        if re.search(r'bicycle|bike repair|אופניים', subject):
+            from .illustration_scenes import bicycle_study
+            return bicycle_study(seed)
     if consumer == 'reel' and re.search(r'\b(?:basil|mint|seedling|plant|tomato|garden)\b', subject):
         from .illustration_scenes import botanical
         return botanical(subject, seed)

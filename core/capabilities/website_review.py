@@ -20,7 +20,7 @@ class QuietFiles(SimpleHTTPRequestHandler):
         pass
 
 
-DETAILS = """(async () => {
+DETAILS = r"""(async () => {
   await Promise.all(Array.from(document.images, image => image.decode()));
   await document.fonts.ready;
   const metric = (type) => new Promise(resolve => {
@@ -40,6 +40,21 @@ DETAILS = """(async () => {
   const entries = performance.getEntriesByType('resource');
   const nav = performance.getEntriesByType('navigation')[0];
   const ids = Array.from(document.querySelectorAll('[id]'), e=>e.id);
+  const ratios = {};
+  const luminance = (color) => color.match(/[\d.]+/g).slice(0,3)
+    .map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+    .reduce((total, channel, i)=>total+channel*[.2126,.7152,.0722][i],0);
+  for (const selector of ['.identity','.tagline','#title','.hero-actions .primary']) {
+    const element = document.querySelector(selector);
+    if (!element) continue;
+    const fg = luminance(getComputedStyle(element).color);
+    let bg = 1;
+    for (let node = element; node; node = node.parentElement) {
+      const color = getComputedStyle(node).backgroundColor;
+      if (color.startsWith('rgb(')) { bg = luminance(color); break; }
+    }
+    ratios[selector] = Math.round((Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)*100)/100;
+  }
   return JSON.stringify({
     dir:document.documentElement.dir, main:document.querySelectorAll('main').length,
     text:document.body.innerText, phones:links.filter(a=>a.protocol==='tel:').map(a=>a.getAttribute('href')),
@@ -47,6 +62,9 @@ DETAILS = """(async () => {
     skip:links[0]?.getAttribute('href'), duplicateIds:ids.length!==new Set(ids).size,
     missingAnchor:links.some(a=>a.hash && !document.getElementById(decodeURIComponent(a.hash.slice(1)))),
     unnamedLinks:links.filter(a=>!((a.textContent||'').trim()||a.getAttribute('aria-label'))).length,
+    headings:[...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(el=>Number(el.tagName[1])),
+    localeLink:document.querySelector('a[hreflang]')?.getAttribute('hreflang') || null,
+    contrastRatios:ratios,
     blockedImages:Array.from(document.images).some(img=>!img.complete||!img.naturalWidth),
     externalResources:entries.filter(e=>new URL(e.name).origin!==location.origin).length,
     schema:JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent),
@@ -65,10 +83,10 @@ DETAILS = """(async () => {
 })()"""
 
 
-def review(dist: Path, evidence: Path, out: Path, executable=None):
+def review(dist: Path, evidence: Path, out: Path, executable=None, *, entry='index.html'):
     data = BusinessFacts.parse(strict_json(evidence.read_text(encoding='utf8'))).render_data()
     dist = dist.resolve(strict=True)
-    if not (dist / 'index.html').is_file():
+    if entry not in ('index.html', 'alternate/index.html') or not (dist / entry).is_file():
         raise ValueError('Select the built dist directory')
     if dist == out.resolve() or dist in out.resolve().parents:
         raise ValueError('Keep review artifacts outside the public site')
@@ -93,9 +111,12 @@ def review(dist: Path, evidence: Path, out: Path, executable=None):
         listener.start()
         try:
             origin = f'http://127.0.0.1:{server.server_port}'
-            for label, width, height in [('desktop', 1440, 900), ('mobile', 390, 844), ('narrow', 320, 720)]:
+            viewports = [('desktop', 1440, 900), ('mobile', 390, 844), ('narrow', 320, 720)]
+            if data.get('fictional'):
+                viewports += [('small-phone', 360, 800), ('tablet', 768, 1024), ('wide', 1920, 1080)]
+            for label, width, height in viewports:
                 run('set', 'viewport', str(width), str(height))
-                run('open', origin + '/?view=' + label)
+                run('open', origin + '/' + entry + '?view=' + label)
                 run('wait', 'h1')
                 dom = parse_inspection(run('eval', SITE_CHECKS))
                 details = json.loads(run('eval', DETAILS))
@@ -128,6 +149,11 @@ def review(dist: Path, evidence: Path, out: Path, executable=None):
                 run('press', 'Tab')
                 focus = run('eval', "document.activeElement.getAttribute('href')")
                 checks['keyboard_skip'] = bool(details['skip'] and json.loads(focus) == details['skip'])
+                if data.get('fictional'):
+                    checks['heading_order'] = all(b <= a + 1 for a, b in zip(details['headings'], details['headings'][1:]))
+                    checks['visible_focus'] = json.loads(run('eval', "getComputedStyle(document.activeElement).outlineStyle")) != 'none'
+                    checks['hero_contrast'] = all(value >= (3 if selector == '#title' else 4.5)
+                                                  for selector, value in details['contrastRatios'].items())
                 run('press', 'Enter')
                 checks['skip_navigates'] = json.loads(run('eval', 'location.hash')) == details['skip']
                 if data['services']:
@@ -139,6 +165,12 @@ def review(dist: Path, evidence: Path, out: Path, executable=None):
                 checks['contact_navigation'] = json.loads(run('eval', 'location.hash')) == '#contact'
                 run('eval', "document.activeElement.blur(); window.scrollTo({top:0,behavior:'instant'})")
                 run('screenshot', str(out / (label + '.png')), '--full')
+                if data.get('fictional') and details['localeLink']:
+                    run('click', 'a[hreflang]')
+                    run('wait', 'html[lang="' + details['localeLink'] + '"]')
+                    checks['locale_switch'] = (json.loads(run('eval', 'document.documentElement.lang')) == details['localeLink']
+                                               and json.loads(run('eval', 'document.documentElement.dir')) ==
+                                               ('rtl' if details['localeLink'] == 'he' else 'ltr'))
                 report['viewports'][label] = {**dom, **details, 'checks': checks}
         finally:
             server.shutdown()

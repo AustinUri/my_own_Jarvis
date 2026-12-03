@@ -32,7 +32,7 @@ class WorkspaceTray:
             except Exception:
                 self.workspace_window = None
         self.icon = QSystemTrayIcon(self._make_icon(), app)
-        self.icon.setToolTip('JARVIS v29.2 — background runtime active')
+        self.icon.setToolTip('JARVIS')
         self.menu = QMenu()
 
         open_action = QAction('Open JARVIS Control Center', self.menu)

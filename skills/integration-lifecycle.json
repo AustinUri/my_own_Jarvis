@@ -1,0 +1,900 @@
+[
+  {
+    "id": "website-factory",
+    "name": "Website Factory",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Bilingual briefs, verified business facts, private React sites, mobile/browser QA",
+    "missing": "Client launch and real lead conversions are unverified",
+    "dependencies": "Local Qwen, Image Factory, Node, Chromium",
+    "evidence": "20261128-162547-7ad49108",
+    "workflow": "website-factory",
+    "priority": 1,
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/website_factory.py"
+  },
+  {
+    "id": "business-research",
+    "name": "Business research",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Read public business sources and cite observed facts",
+    "missing": "Confirm coverage on new businesses before client use",
+    "dependencies": "Agent Browser, permitted sources",
+    "priority": 1,
+    "evidence": "20261128-093603-3a42e8be",
+    "workflow": "business-research",
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/lead_discovery.py"
+  },
+  {
+    "id": "website-audit",
+    "name": "Website audit",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Local SEO, design and functional browser review",
+    "missing": "Production hosting and post-launch analytics are pending",
+    "dependencies": "Agent Browser, completed site",
+    "priority": 1,
+    "evidence": "20261128-093634-8724c10b",
+    "workflow": "website-audit",
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/website_review.py"
+  },
+  {
+    "id": "marketing",
+    "name": "Marketing workflow",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Structured model-generated plans with bounded recovery",
+    "missing": "Verify results for new niches and no existing facts",
+    "dependencies": "Local Qwen, verified facts",
+    "priority": 1,
+    "evidence": "20261128-101218-1377f36f",
+    "workflow": "marketing",
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/workflow_inputs.py"
+  },
+  {
+    "id": "whatsapp-business",
+    "name": "WhatsApp Business lead workflows",
+    "kind": "planned",
+    "stages": [
+      "received"
+    ],
+    "capability": "Lead intake, first reply, follow-up and review requests",
+    "missing": "No production adapter or verified delivery; consent and attribution are untested",
+    "dependencies": "Approved account, allowed channel, lead event source",
+    "priority": 0
+  },
+  {
+    "id": "email-automation",
+    "name": "Email Automation",
+    "kind": "planned",
+    "stages": [
+      "received"
+    ],
+    "capability": "Personal and commercial Gmail and Outlook inbox triage, draft threaded replies, consented CRM lead intake and follow-up scheduling",
+    "missing": "Provider adapters, mailbox authorization, approval policy, audit trail and delivery acceptance are pending",
+    "dependencies": "Official Gmail API and Microsoft Graph, separate personal and tenant-scoped mailboxes, least-privilege access, human approval before sending or scheduling outbound mail",
+    "priority": 1
+  },
+  {
+    "id": "hila-guide",
+    "name": "Hila automation checklist and follow-up",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Lead path, first response, meeting follow-up and reviews",
+    "missing": "Advice informs the commercial queue; no imported automation or execution verified",
+    "dependencies": "Business process and channel consent",
+    "priority": 1,
+    "source": ""
+  },
+  {
+    "id": "viral-radar",
+    "name": "Viral Radar",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Public embed references, secondary attention and authorized snapshot analysis",
+    "missing": "Real owner analytics, native export ingestion and unattended scheduling are unverified",
+    "dependencies": "Allowed platform references or authorized local snapshots",
+    "evidence": "20261128-212115-391d601f",
+    "workflow": "viral-radar",
+    "priority": 2,
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/viral_trends.py"
+  },
+  {
+    "id": "video-style-analyzer",
+    "name": "Video Style Analyzer",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Local cuts, pacing, optical flow, beat sync and optional spoken hook",
+    "missing": "Specific effects and arbitrary actions still need a reviewer",
+    "dependencies": "FFmpeg, OpenCV, PySceneDetect, Librosa, optional Whisper",
+    "evidence": "20261128-213115-530ae4c2",
+    "workflow": "video-style",
+    "priority": 2,
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/video_style.py"
+  },
+  {
+    "id": "video-factory",
+    "name": "Video Factory",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Original locally narrated animated drafts",
+    "missing": "Human creative review and release approval remain required",
+    "dependencies": "Local Qwen, Piper, FFmpeg",
+    "evidence": "20261128-210316-64f5e573",
+    "workflow": "video-factory",
+    "priority": 2,
+    "source": "https://github.com/AustinUri/my_own_Jarvis/tree/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/youtube_autopilot"
+  },
+  {
+    "id": "reel-factory",
+    "name": "Production Reel Factory",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Rights-checked footage, 1080 × 1920, timed captions, motion and cut checks",
+    "missing": "Reviewed action cues, Hebrew caption production, and latency remain open",
+    "dependencies": "Authorized motion, Piper or Kokoro, Whisper, Remotion",
+    "evidence": "20261128-221040-3104c54a",
+    "workflow": "reel",
+    "priority": 2,
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/reel_factory.py"
+  },
+  {
+    "id": "rejected-raindrops",
+    "name": "Raindrop Reel candidate",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "runtime-tested",
+      "rejected"
+    ],
+    "capability": "Rendered illustrated preview",
+    "missing": "Failed creative review and the later production motion gate",
+    "dependencies": "Archived local output",
+    "evidence": "20261128-215010-b800e4df",
+    "priority": 3
+  },
+  {
+    "id": "anime-edit",
+    "name": "Original / Anime Edit",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Beat-cut montage and style-profile handoff",
+    "missing": "Licensed franchise footage still needs an acceptance run",
+    "dependencies": "Authorized assets or local Image Factory; FFmpeg",
+    "evidence": "20261128-213830-035fd9ba",
+    "workflow": "anime-edit",
+    "priority": 2,
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/anime_edit.py"
+  },
+  {
+    "id": "music-factory",
+    "name": "Music Factory",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Local original ACE-Step track and preview",
+    "missing": "Tempo accuracy, licensed remix acceptance and distribution are pending",
+    "dependencies": "ACE-Step, optional Demucs and Librosa, FFmpeg",
+    "evidence": "20261128-163543-481bb360",
+    "workflow": "music",
+    "priority": 2,
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/music_factory.py"
+  },
+  {
+    "id": "social-export",
+    "name": "Social Media Manager / local exports",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Local review ZIP, metadata, credits and dashboard queue",
+    "missing": "Platform publishing and owner analytics feedback remain pending",
+    "dependencies": "Passed media, export rights, FFmpeg",
+    "evidence": "20261128-210815-1609e06a",
+    "workflow": "social-export",
+    "priority": 2,
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/social_media.py"
+  },
+  {
+    "id": "image-factory",
+    "name": "Image Factory",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Illustrations, licensed retrieval and local SDXL outputs with provenance",
+    "missing": "FLUX and video diffusion remain separate candidates",
+    "dependencies": "Pillow, optional Wikimedia or local ComfyUI and SDXL",
+    "evidence": "20261128-102240-351caa54",
+    "priority": 2,
+    "adapter": "images",
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/image_factory.py"
+  },
+  {
+    "id": "code-review",
+    "name": "Code review workflow",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Local review output and checked proposed changes",
+    "missing": "Broad autonomous coding engine deferred",
+    "dependencies": "Local tooling and configured model",
+    "priority": 3,
+    "evidence": "20261128-093651-870eb9b4",
+    "workflow": "code-review",
+    "source": "https://github.com/AustinUri/my_own_Jarvis/blob/0e934c34b5d0e778f6cec4d137021a49474e89d0/core/capabilities/orchestration.py"
+  },
+  {
+    "id": "agent-browser",
+    "name": "Agent Browser read adapter",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Local browser reads and verification through factory workflows",
+    "missing": "Only the reviewed read path is available in JARVIS",
+    "dependencies": "Agent Browser CLI and Chromium",
+    "priority": 1,
+    "source": "https://github.com/vercel-labs/agent-browser",
+    "evidence": "20261128-093603-3a42e8be",
+    "adapter": "research"
+  },
+  {
+    "id": "agent-browser-dogfood",
+    "name": "Agent Browser Dogfood guide",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Pinned guided browser QA",
+    "missing": "Hosted instruction steps do not execute through the registry",
+    "dependencies": "Agent Browser pack",
+    "priority": 1,
+    "source": "https://github.com/vercel-labs/agent-browser",
+    "trace_id": "agent-browser/dogfood"
+  },
+  {
+    "id": "remotion-renderer",
+    "name": "Remotion renderer",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Local Remotion composition and video encoding",
+    "missing": "Must remain within Free License eligibility",
+    "dependencies": "Node, Remotion, Chromium",
+    "evidence": "20261128-221040-3104c54a",
+    "priority": 2,
+    "source": "https://github.com/remotion-dev/remotion",
+    "adapter": "reel-render"
+  },
+  {
+    "id": "remotion",
+    "name": "Remotion skill definitions",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Stage-scoped captions and rendering guidance",
+    "missing": "The separate renderer is the executable component",
+    "dependencies": "Pinned instruction files",
+    "evidence": "20261128-221040-3104c54a",
+    "priority": 2
+  },
+  {
+    "id": "ltx-video",
+    "name": "LTX-Video 2B distilled",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Potential local portrait video generation",
+    "missing": "Local RTX 3070 benchmark and license acceptance pending",
+    "dependencies": "Pinned weights, CUDA, VRAM/RAM headroom",
+    "priority": 2,
+    "source": "https://github.com/Lightricks/LTX-Video"
+  },
+  {
+    "id": "wangp",
+    "name": "WanGP / Wan2GP",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Low-memory video inference candidate",
+    "missing": "Local Windows quantized/offloaded benchmark pending",
+    "dependencies": "CUDA, local weights, hardware headroom",
+    "priority": 2,
+    "source": "https://github.com/deepbeepmeep/WanGP"
+  },
+  {
+    "id": "animatediff",
+    "name": "AnimateDiff",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Short motion-window candidate",
+    "missing": "No local model benchmark; SDXL route exceeds measured headroom",
+    "dependencies": "Motion module, compatible base checkpoint, CUDA",
+    "priority": 2,
+    "source": "https://github.com/guoyww/AnimateDiff"
+  },
+  {
+    "id": "viral-scout",
+    "name": "Viral Scout",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Pinned profiles and repeated snapshots informed Radar",
+    "missing": "Upstream collectors and paid mode are disabled",
+    "dependencies": "Pinned instruction only",
+    "evidence": "20261128-210229-6717d3d5",
+    "priority": 2
+  },
+  {
+    "id": "last30days",
+    "name": "Last30Days",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Recent source evidence approach adapted for Radar",
+    "missing": "Upstream credentialed runner was not exercised",
+    "dependencies": "Pinned instruction only",
+    "evidence": "20261128-210229-6717d3d5",
+    "priority": 2
+  },
+  {
+    "id": "video-lens",
+    "name": "Video Lens",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Timestamped review method used by local analyzer",
+    "missing": "Upstream transcript workflow is outside the adapter",
+    "dependencies": "Pinned instruction reference",
+    "evidence": "20261128-213115-530ae4c2",
+    "priority": 2
+  },
+  {
+    "id": "content-skills",
+    "name": "Vyral Content Skills",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Hook and payoff structure informed media briefs",
+    "missing": "No upstream execution or installation",
+    "dependencies": "Local guidance only",
+    "priority": 2,
+    "source": "https://github.com/vyralcontent/content-skills"
+  },
+  {
+    "id": "attract-signal",
+    "name": "Attract Signal",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Normalized creator evidence and audience briefs",
+    "missing": "No browser cookie access or upstream exporter",
+    "dependencies": "Local guidance only",
+    "priority": 2,
+    "source": "https://github.com/1GMedia/attract-signal-skill"
+  },
+  {
+    "id": "trendpulse",
+    "name": "TrendPulse",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Snapshot velocity and source boundaries",
+    "missing": "Upstream providers are inactive",
+    "dependencies": "Local guidance only",
+    "priority": 2,
+    "source": "https://github.com/HddMedia/trendpulse-community"
+  },
+  {
+    "id": "virlo",
+    "name": "Virlo",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Sound, creator and platform taxonomy",
+    "missing": "Hosted MCP remains inactive",
+    "dependencies": "Local guidance only",
+    "priority": 2,
+    "source": "https://github.com/Virlo-AI/Virlo-Agent-Plugin"
+  },
+  {
+    "id": "supoclip",
+    "name": "SupoClip",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Reference design for Whisper/Ollama clipping",
+    "missing": "JARVIS repurposes footage using its own pipeline",
+    "dependencies": "Local Whisper and Ollama for upstream use",
+    "priority": 2,
+    "source": "https://github.com/FujiwaraChoki/supoclip"
+  },
+  {
+    "id": "open-generative-ai",
+    "name": "Open Generative AI",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Reviewed local still-image and GPU video options",
+    "missing": "No upstream application or adaptation is required by JARVIS",
+    "dependencies": "sd.cpp or separate GPU runtime upstream",
+    "priority": 2,
+    "source": "https://github.com/Anil-matcha/Open-Generative-AI"
+  },
+  {
+    "id": "orbit-call-me",
+    "name": "Orbit Call Me",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Host-installed calling skill identified",
+    "missing": "No callable JARVIS phone integration",
+    "dependencies": "External host skill; separately authorized provider access",
+    "priority": 3,
+    "source": "https://orbit.builders"
+  },
+  {
+    "id": "radres-call-me",
+    "name": "radres/call-me",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Phone call reference",
+    "missing": "Not part of the PC-independent Oracle phone runtime",
+    "dependencies": "Separately permitted telephony",
+    "priority": 3,
+    "source": "https://github.com/radres/call-me"
+  },
+  {
+    "id": "instagram-saves",
+    "name": "Instagram saves import",
+    "kind": "planned",
+    "stages": [
+      "received"
+    ],
+    "capability": "Import saved references into the local workflow",
+    "missing": "No connector or runtime proof recorded",
+    "dependencies": "Authorized export and import permissions",
+    "priority": 2
+  },
+  {
+    "id": "manus-video-prototype",
+    "name": "Manus animation prototype",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed",
+      "rejected"
+    ],
+    "capability": "Separate prototype assessed for renderer ideas",
+    "missing": "Different content contract; direct replacement rejected",
+    "dependencies": "Prototype ZIP and local review",
+    "priority": 3
+  },
+  {
+    "id": "flux-schnell",
+    "name": "FLUX.1 schnell",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed"
+    ],
+    "capability": "Local commercial image model candidate",
+    "missing": "No compatible checkpoint or verified adapter",
+    "dependencies": "Local weights and hardware",
+    "priority": 2,
+    "source": "https://huggingface.co/black-forest-labs/FLUX.1-schnell"
+  },
+  {
+    "id": "flux-dev",
+    "name": "FLUX.1 dev for commercial pipeline",
+    "kind": "candidate",
+    "stages": [
+      "received",
+      "reviewed",
+      "rejected"
+    ],
+    "capability": "Candidate excluded under current weight-use terms",
+    "missing": "No commercial runtime integration approved",
+    "dependencies": "Separate license review",
+    "priority": 2,
+    "source": "https://huggingface.co/black-forest-labs/FLUX.1-dev"
+  },
+  {
+    "id": "jarvis-nano",
+    "name": "JARVIS Nano",
+    "kind": "planned",
+    "stages": [
+      "received"
+    ],
+    "capability": "Final R&D phase for low-latency standalone Rust implementation",
+    "missing": "Separate branch and clean-slate implementation deferred",
+    "dependencies": "Rust and measurable latency targets",
+    "priority": 4
+  },
+  {
+    "id": "ui-ux-pro-max",
+    "name": "UI/UX Pro Max",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Selected bounded design, QA or copy instructions in JARVIS workflows",
+    "missing": "Instruction use is tracked separately from runtime adapters",
+    "dependencies": "Pinned skill definitions",
+    "evidence": "20261128-102240-351caa54",
+    "priority": 1
+  },
+  {
+    "id": "impeccable",
+    "name": "Impeccable",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Selected bounded design, QA or copy instructions in JARVIS workflows",
+    "missing": "Instruction use is tracked separately from runtime adapters",
+    "dependencies": "Pinned skill definitions",
+    "priority": 1
+  },
+  {
+    "id": "marketing-skills",
+    "name": "Marketing Skills",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Selected bounded design, QA or copy instructions in JARVIS workflows",
+    "missing": "Instruction use is tracked separately from runtime adapters",
+    "dependencies": "Pinned skill definitions",
+    "evidence": "20261128-102240-351caa54",
+    "priority": 1
+  },
+  {
+    "id": "humanizer",
+    "name": "Humanizer",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Selected bounded design, QA or copy instructions in JARVIS workflows",
+    "missing": "Instruction use is tracked separately from runtime adapters",
+    "dependencies": "Pinned skill definitions",
+    "priority": 1
+  },
+  {
+    "id": "anti-slop",
+    "name": "Anti-Slop",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "registered"
+    ],
+    "capability": "Selected bounded design, QA or copy instructions in JARVIS workflows",
+    "missing": "Instruction use is tracked separately from runtime adapters",
+    "dependencies": "Pinned skill definitions",
+    "evidence": "20261128-093634-8724c10b",
+    "priority": 1
+  },
+  {
+    "id": "seo-audit",
+    "name": "SEO Audit",
+    "kind": "concept",
+    "stages": [
+      "received",
+      "reviewed",
+      "registered"
+    ],
+    "capability": "Principles used in local website QA",
+    "missing": "Standalone CLI has no live JARVIS execution evidence",
+    "dependencies": "Pinned instruction files",
+    "priority": 1
+  },
+  {
+    "id": "caveman-skills",
+    "name": "Caveman",
+    "kind": "instruction",
+    "stages": [
+      "received",
+      "reviewed",
+      "rejected"
+    ],
+    "capability": "Disabled package",
+    "missing": "No workflow execution allowed",
+    "dependencies": "Pinned instruction files",
+    "priority": 3
+  },
+  {
+    "id": "skills-il",
+    "name": "Skills IL",
+    "kind": "candidate",
+    "stages": [
+      "received"
+    ],
+    "capability": "Recorded in the integration backlog",
+    "missing": "No reviewed JARVIS adapter or runtime evidence recorded",
+    "dependencies": "Evaluation and approved scope pending",
+    "priority": 4
+  },
+  {
+    "id": "codebase-untangler",
+    "name": "Codebase Untangler",
+    "kind": "candidate",
+    "stages": [
+      "received"
+    ],
+    "capability": "Recorded in the integration backlog",
+    "missing": "No reviewed JARVIS adapter or runtime evidence recorded",
+    "dependencies": "Evaluation and approved scope pending",
+    "priority": 4
+  },
+  {
+    "id": "rea",
+    "name": "REA",
+    "kind": "candidate",
+    "stages": [
+      "received"
+    ],
+    "capability": "Recorded in the integration backlog",
+    "missing": "No reviewed JARVIS adapter or runtime evidence recorded",
+    "dependencies": "Evaluation and approved scope pending",
+    "priority": 4
+  },
+  {
+    "id": "google-stitch",
+    "name": "Google Stitch",
+    "kind": "candidate",
+    "stages": [
+      "received"
+    ],
+    "capability": "Recorded in the integration backlog",
+    "missing": "No reviewed JARVIS adapter or runtime evidence recorded",
+    "dependencies": "Evaluation and approved scope pending",
+    "priority": 4
+  },
+  {
+    "id": "freellmapi",
+    "name": "FreeLLMAPI",
+    "kind": "candidate",
+    "stages": [
+      "received"
+    ],
+    "capability": "Recorded in the integration backlog",
+    "missing": "No reviewed JARVIS adapter or runtime evidence recorded",
+    "dependencies": "Evaluation and approved scope pending",
+    "priority": 4
+  },
+  {
+    "id": "launch-proof",
+    "name": "Static website launch proof",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Expected and observed browser checks, screenshots, preview asset digest and limited security checklist",
+    "missing": "Production authorization, data and application security remain separate",
+    "dependencies": "Local Website Factory build, facts and Agent Browser",
+    "evidence": "20261202-151738-6a926ffc",
+    "workflow": "launch-proof",
+    "priority": 1
+  },
+  {
+    "id": "whatsapp-simulation",
+    "name": "WhatsApp lead simulation",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "capability": "Synthetic signature, idempotency, consent and human handoff decisions. Business Center reuses its intake gate.",
+    "missing": "Live Meta transport and customer messaging remain pending",
+    "dependencies": "Synthetic fixture and local JARVIS only",
+    "evidence": "20261202-151947-fb42ffa2",
+    "workflow": "whatsapp-simulation",
+    "priority": 0
+  },
+  {
+    "id": "business-center",
+    "name": "Business Center with EspoCRM",
+    "kind": "executable",
+    "stages": [
+      "received",
+      "reviewed",
+      "approved",
+      "integrated",
+      "registered",
+      "runtime-tested",
+      "verified"
+    ],
+    "source": "https://github.com/espocrm/espocrm",
+    "capability": "Local Shared dashboard imports a synthetic lead linked to a passed Website Factory run, tracks it, and persists local meetings and follow-ups with team-scoped REST roles",
+    "missing": "Production dashboard tenancy, real lead channel, delivery, availability checking and reminders remain separate",
+    "dependencies": "Docker, pinned EspoCRM and MariaDB, two local scoped API profiles, passed Website Factory run",
+    "evidence": "20261202-154038-577ef38e",
+    "workflow": "business-center",
+    "priority": 0
+  }
+]

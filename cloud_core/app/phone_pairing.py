@@ -82,6 +82,8 @@ def save_devices(devices: dict):
 def validate_device_token(
     device_id: str,
     authorization: str | None,
+    *,
+    allow_bootstrap: bool = True,
 ) -> bool:
 
     supplied = _extract_bearer(authorization)
@@ -92,7 +94,7 @@ def validate_device_token(
     # During V30-alpha the Windows client may still use the bootstrap token.
     bootstrap = _bootstrap_token()
 
-    if bootstrap and secrets.compare_digest(supplied, bootstrap):
+    if allow_bootstrap and bootstrap and secrets.compare_digest(supplied, bootstrap):
         return True
 
     devices = load_devices()

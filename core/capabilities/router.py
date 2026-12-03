@@ -41,6 +41,12 @@ def workstation_workflow(request: str) -> str | None:
         return 'viral-radar'
     if re.match(r'^(?:analyze|analyse) video style\b', text):
         return 'video-style'
+    if re.match(r'^verify launch readiness for website run\b', text):
+        return 'launch-proof'
+    if re.fullmatch(r'(?:run|start) (?:the )?local whatsapp lead simulation[.!]?', text):
+        return 'whatsapp-simulation'
+    if re.match(r'^(?:open business center|create synthetic business lead|track business lead|book business lead|plan business follow-up for lead)\b', text):
+        return 'business-center'
     if re.match(r'^repurpose\b', text) and re.search(r'\breel\b', text):
         return 'reel'
     text = re.sub(r'\btrend (?:profile|platform) [a-z0-9-]+\b', '', text)

@@ -15,6 +15,9 @@ from .planner import new_story
 from .youtube_api import upload
 
 
+SERIES_CREATIVE_STATUS = 'TECHNICAL_PROTOTYPE — CREATIVE_QUALITY_REJECTED'
+
+
 def root_dir():return Path.cwd()/'var'/'youtube_autopilot'
 
 def dump(path:Path, data):
@@ -118,6 +121,8 @@ def run_one(root:Path, *, preview=False):
     if preview or job['state']=='needs_voice':
         return {'state':job['state'],'video_path':str(video),'note':'Local-only preview, no upload'}
     # Hard publication gates. No web request before these checks.
+    if SERIES_CREATIVE_STATUS != 'APPROVED':
+        return {'state':'ready','video_path':str(video),'note':SERIES_CREATIVE_STATUS}
     if not c['autopublish_enabled'] or not c['series_approved']:
         return {'state':'ready','video_path':str(video),'note':'Auto publication disabled; video ready for review'}
     qa=inspect_render(video,min_seconds=20)
@@ -165,9 +170,11 @@ def readiness(root:Path):
                 render_checks.append({'id':j['id'],'qa_passed':False,'issue':str(ex)})
             else: render_checks.append({'id':j['id'],'qa_passed':True})
     checks['at_least_one_qa_passed_video']=any(r['qa_passed'] for r in render_checks)
+    checks['creative_review_approved']=SERIES_CREATIVE_STATUS == 'APPROVED'
     return {
         'ready_to_enable':all(checks.values()),
-        'autopublish_enabled':bool(c.get('autopublish_enabled',False)),
+        'autopublish_enabled':checks['creative_review_approved'] and bool(c.get('autopublish_enabled',False)),
+        'creative_status':SERIES_CREATIVE_STATUS,
         'series_approved':bool(c.get('series_approved',False)),
         'checks':checks,
         'render_checks':render_checks,
@@ -181,6 +188,8 @@ def switch(root,enable:bool,phrase:str=''):
     if enable:
         if phrase!='I APPROVE NORI AND BLINK AUTOPUBLISH':
             raise ValueError('Explicit one-time approval phrase is required.')
+        if SERIES_CREATIVE_STATUS != 'APPROVED':
+            raise RuntimeError('Autopublish blocked: ' + SERIES_CREATIVE_STATUS)
         report=readiness(root)
         if not report['ready_to_enable']:
             failed=[k for k,v in report['checks'].items() if not v]

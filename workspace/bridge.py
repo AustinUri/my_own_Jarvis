@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import asdict
+import math
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal, Slot
 
 from core.autostart import set_autostart
+from workspace.public_config import EDITABLE, public_config
 
 
 class WorkspaceBridge(QObject):
@@ -41,13 +42,21 @@ class WorkspaceBridge(QObject):
     def apply_config_patch(self, patch: dict[str, Any]) -> None:
         changed = False
         for key, value in patch.items():
-            if key in self.config.__dataclass_fields__:
-                setattr(self.config, key, value)
-                changed = True
+            if key not in EDITABLE:
+                continue
+            current = getattr(self.config, key)
+            if type(current) is float:
+                if type(value) not in (int, float) or not math.isfinite(value):
+                    continue
+                value = float(value)
+            if type(value) is not type(current):
+                continue
+            setattr(self.config, key, value)
+            changed = True
         if changed:
             self.config.save(self.config_path)
             if "start_with_windows" in patch:
                 ok, message = set_autostart(bool(self.config.start_with_windows), self.app_dir)
                 self.publish("log", message)
             self.orchestrator.reload_runtime_config()
-            self.publish("config", asdict(self.config))
+            self.publish("config", public_config(self.config))

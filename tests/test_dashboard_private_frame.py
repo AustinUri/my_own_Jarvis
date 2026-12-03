@@ -82,7 +82,10 @@ class DashboardFrameTests(unittest.TestCase):
                 until(lambda: bool(values))
                 return values[0]
 
-            until(lambda: js("!!document.querySelector('.composer input') && !!window.testWS"))
+            until(lambda: js("!!document.querySelector('.u-sidebar [data-route=conversation]') && !!window.testWS"))
+            js("document.querySelector('.u-sidebar [data-route=conversation]').click()")
+            until(lambda: js("!!document.querySelector('.composer input')"))
+            self.assertTrue(page.at_dashboard())
             result = js("""(()=>{const input=document.querySelector('.composer input');input.value='draft';
                 let replacements=0; const t=performance.now();
                 for(let i=0;i<30;i++){testWS.onmessage({data:JSON.stringify({type:'response',payload:{text:'Update'}})});

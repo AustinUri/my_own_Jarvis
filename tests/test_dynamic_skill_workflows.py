@@ -110,8 +110,91 @@ class LiveWorkstationTests(unittest.TestCase):
             self.fail('The workstation did not return the expected event.')
 
         until(lambda: web.started)
-        browser('open', server.origin)
+        if os.environ.get('JARVIS_TEST_UNIFIED_UI') == '1':
+            self.verify_unified_workspace(browser, until, responses, server.origin)
+            return
+        browser('open', server.origin + '/?mode=command')
         browser('wait', '.composer input')
+        if source := os.environ.get('JARVIS_TEST_BUSINESS_CENTER'):
+            from datetime import datetime, timedelta, timezone
+            from core.capabilities.business_center import CRMError, _profile, request
+
+            browser('wait', '--text', 'CORE LINKED')
+            browser('wait', '400')
+            browser('click', '[data-add=business]')
+            traces = []
+
+            def click(selector):
+                count = len(responses)
+                browser('click', selector)
+                until(lambda: len(responses) > count, timeout=90)
+                self.assertIn('Trace: ', responses[-1])
+                trace = json.loads((ROOT / responses[-1].split('Trace: ', 1)[1]).read_text(encoding='utf-8'))
+                self.assertEqual(trace['workflow'], 'business-center')
+                self.assertEqual(trace['status'], 'passed', trace.get('error'))
+                traces.append(trace['id'])
+                receipt = json.loads((ROOT / trace['output']).read_text(encoding='utf-8'))
+                self.assertEqual(receipt['transport'], 'none')
+                self.assertFalse(receipt['delivery_verified'])
+                browser('wait', f'a[href="/skill-artifacts/{trace["id"]}/trace/"]')
+                return receipt
+
+            browser('fill', '[data-biz-run]', source)
+            self.assertEqual(browser('get', 'value', '[data-biz-run]'), source)
+            intake = click('[data-biz-intake] button')
+            lead = intake['record_id']
+            replay = click('[data-biz-intake] button')
+            self.assertEqual(replay['record_id'], lead)
+            self.assertTrue(replay['duplicate_suppressed'])
+            browser('select', '[data-biz-lead]', lead)
+            tracked = click('[data-biz=track]')
+            self.assertTrue(any(row['id'] == lead and row['website_run'] == source and row['status'] == 'In Process'
+                                for row in tracked['leads']))
+            stamp = (datetime.now(timezone.utc) + timedelta(days=2)).strftime('%Y-%m-%dT12:00:00Z')
+            browser('fill', '[data-biz-time]', stamp)
+            booking = click('[data-biz-activity] button[value=book]')['record_id']
+            follow = click('[data-biz-activity] button[value=follow]')['record_id']
+            folder = ROOT / 'var/skill-runs' / traces[-1]
+            browser('screenshot', str(folder / 'business-dashboard.png'))
+            browser('select', '[data-biz-tenant]', 'beta')
+            beta = click('[data-biz-intake] button')
+            self.assertEqual(beta['tenant'], 'beta')
+            self.assertNotIn(lead, {row['id'] for row in beta['leads']})
+            self.assertFalse({booking, follow} & {row['id'] for row in beta['events']})
+            alpha_key, beta_key = (_profile(ROOT, tenant)['api_key'] for tenant in ('alpha', 'beta'))
+            denials = {}
+            for path, key in ((f'Lead/{lead}', beta_key), (f'Meeting/{booking}', beta_key),
+                              (f'Task/{follow}', beta_key), (f'Lead/{beta["record_id"]}', alpha_key),
+                              ('Role', alpha_key), ('Lead', 'invalid-local-test-key')):
+                with self.assertRaises(CRMError) as error:
+                    request('GET', path, key)
+                self.assertIn(error.exception.status, (401, 403, 404))
+                denials[path] = error.exception.status
+            self.assertEqual(denials['Lead'], 401)
+            compose = ['docker', 'compose', '-p', 'jarvis-espocrm-local', '--env-file',
+                       'var/business-crm/compose.env', '-f', 'ops/business-crm/compose.yaml']
+            self.assertEqual(subprocess.check_output(
+                ['docker', 'port', 'jarvis-espocrm-local-app-1'], text=True, timeout=10).strip(), '')
+            self.assertEqual(subprocess.check_output(
+                ['docker', 'network', 'inspect', '--format', '{{.Internal}}', 'jarvis-espocrm-local_crm'],
+                text=True, timeout=10).strip(), 'true')
+            subprocess.run([*compose, 'restart', 'db'], cwd=ROOT, capture_output=True, check=True, timeout=90)
+            until(lambda: subprocess.check_output(
+                ['docker', 'inspect', '--format', '{{.State.Health.Status}}', 'jarvis-espocrm-local-db-1'],
+                text=True, timeout=10).strip() == 'healthy', timeout=60)
+            subprocess.run([*compose, 'restart', 'app'], cwd=ROOT, capture_output=True, check=True, timeout=90)
+            browser('select', '[data-biz-tenant]', 'alpha')
+            restored = click('[data-biz=refresh]')
+            self.assertTrue(any(row['id'] == lead and row['website_run'] == source and row['status'] == 'In Process'
+                                for row in restored['leads']))
+            self.assertTrue({booking, follow} <= {row['id'] for row in restored['events']})
+            (folder / 'business-acceptance.json').write_text(json.dumps({
+                'website_run': source, 'traces': traces, 'denials': denials, 'persistence_after_restart': True,
+                'outbound_messages': False, 'internal_network': True, 'published_ports': [],
+                'screenshot': 'business-dashboard.png',
+            }, indent=2), encoding='utf-8')
+            print(f'Business Center acceptance evidence: {folder}')
+            return
         browser('click', '[data-add=skills]')
         cases = [
             ('Research and verify Elias Motors business facts', 'business-research', '.json'),
@@ -143,6 +226,10 @@ class LiveWorkstationTests(unittest.TestCase):
                       'reel', '.mp4')]
         if os.environ.get('JARVIS_TEST_PRODUCTION_REEL') == '1':
             cases = [('Repurpose reference run 20261128-210316-64f5e573 as a reel with Kokoro', 'reel', '.mp4')]
+        if launch_run := os.environ.get('JARVIS_TEST_LAUNCH_PROOF'):
+            cases = [(f'Verify launch readiness for website run {launch_run}', 'launch-proof', '.json')]
+        if os.environ.get('JARVIS_TEST_LEAD_SIMULATION') == '1':
+            cases = [('Run the local WhatsApp lead simulation', 'whatsapp-simulation', '.json')]
         if os.environ.get('JARVIS_TEST_REEL_SERIES') == '1':
             cases = [('Create a reel series about illustrated draft balcony tomato seedlings with Kokoro | illustrated draft mint cuttings in a glass',
                       'reel-series', '.json')]
@@ -206,6 +293,24 @@ class LiveWorkstationTests(unittest.TestCase):
                 self.assertEqual(trace['steps'][0]['status'], 'reused')
             deliverable = ROOT / trace['output']
             self.assertEqual(deliverable.suffix, extension)
+            if workflow == 'whatsapp-simulation':
+                receipt = json.loads(deliverable.read_text(encoding='utf-8'))
+                self.assertTrue(receipt['synthetic'])
+                self.assertFalse(receipt['external_transport'])
+                self.assertFalse(receipt['delivery_verified'])
+                self.assertEqual(len(receipt['checks']), 7)
+                self.assertTrue(all(row['status'] == 'pass' for row in receipt['checks']))
+                browser('wait', '--text', '115 source records')
+                browser('fill', '[data-source-filter]', 'blocked')
+                browser('wait', '--text', 'Private link withheld · blocked')
+            if workflow == 'launch-proof':
+                proof = json.loads(deliverable.read_text(encoding='utf-8'))
+                self.assertEqual(proof['source_run'], launch_run)
+                self.assertEqual(proof['status'], 'pass')
+                self.assertFalse(proof['production_authorized'])
+                self.assertEqual(len(proof['security_checks']), 20)
+                self.assertGreaterEqual(len(proof['browser_checks']), 3)
+                self.assertTrue(all(row['screenshot'] for row in proof['browser_checks']))
             if workflow == 'viral-radar':
                 evidence = json.loads(deliverable.read_text(encoding='utf-8'))
                 self.assertEqual({item['id'] for item in evidence['method_references']}, {'viral-scout', 'last30days'})
@@ -278,7 +383,7 @@ class LiveWorkstationTests(unittest.TestCase):
                                          origin['derivatives'][1]['sha256'])
                     browser('open', f'{server.origin}/skill-artifacts/{trace["id"]}/site/index.html')
                     self.assertTrue(json.loads(browser('eval', "document.querySelector('.study img').naturalWidth > 0")))
-                    browser('open', server.origin)
+                    browser('open', server.origin + '/?mode=command')
                     browser('wait', '.composer input')
                     print(f'{workflow}: {trace["output"]} | {relative}', flush=True)
                     continue
@@ -287,7 +392,7 @@ class LiveWorkstationTests(unittest.TestCase):
                 browser('open', f'{server.origin}/skill-artifacts/{trace["id"]}/site/index.html')
                 browser('click', '.language-link')
                 self.assertEqual(json.loads(browser('eval', 'document.documentElement.lang')), 'en')
-                browser('open', server.origin)
+                browser('open', server.origin + '/?mode=command')
                 browser('wait', '.composer input')
             if workflow == 'code-review':
                 subprocess.run(['git', 'apply', '--check', '--', str(deliverable)], cwd=ROOT, check=True)
@@ -311,3 +416,139 @@ class LiveWorkstationTests(unittest.TestCase):
         self.assertIn('157 harvested instructions', visible)
         browser('eval', "document.querySelector('[data-id=skills]').scrollIntoView()")
         browser('screenshot', str(ROOT / 'var' / 'skill-runs' / 'dashboard-skills.png'))
+
+    def verify_unified_workspace(self, browser, until, responses, origin):
+        from datetime import datetime, timedelta, timezone
+        from urllib.request import urlopen
+
+        evidence = ROOT / 'var' / 'ui-redesign' / ('acceptance-' + uuid.uuid4().hex[:8])
+        evidence.mkdir(parents=True)
+
+        def capture(name):
+            browser('screenshot', str(evidence / (name + '.png')))
+
+        def run(click):
+            previous = len(responses)
+            click()
+            until(lambda: len(responses) > previous, timeout=60)
+            self.assertIn('Trace: ', responses[-1])
+            relative = responses[-1].split('Trace: ', 1)[1]
+            trace = json.loads((ROOT / relative).read_text(encoding='utf-8'))
+            self.assertEqual((trace['workflow'], trace['status']), ('business-center', 'passed'), trace.get('error'))
+            return trace, json.loads((ROOT / trace['output']).read_text(encoding='utf-8'))
+
+        def no_overflow():
+            self.assertEqual(browser('eval', 'document.documentElement.scrollWidth <= innerWidth'), 'true')
+            self.assertEqual(browser('eval', 'document.body.scrollWidth <= innerWidth'), 'true')
+
+        browser('open', origin)
+        browser('set', 'viewport', '1440', '960')
+        browser('wait', '[data-connection][data-online=true]')
+        browser('wait', '#page-title')
+        self.assertEqual(browser('get', 'text', '#page-title'), 'JARVIS')
+        browser('wait', '.u-run-list li')
+        self.assertEqual(browser('get', 'attr', 'html', 'data-appearance'), 'light')
+        no_overflow()
+        capture('desktop-overview')
+
+        browser('click', '.u-sidebar [data-route=conversation]')
+        fixture = '20261128-102240-351caa54'
+        browser('fill', '.composer input', f'Create synthetic business lead for website run {fixture} in alpha')
+        browser('click', '.u-sidebar [data-route=calendar]')
+        browser('wait', '[data-workspace-panel=calendar]')
+        browser('back')
+        browser('wait', '.composer input')
+        self.assertIn(fixture, browser('get', 'value', '.composer input'))
+        browser('press', 'Control+k')
+        browser('wait', '.palette')
+        browser('press', 'Escape')
+        start, initial = run(lambda: browser('click', '.composer .primary'))
+        lead = initial['record_id']
+        browser('click', '.u-sidebar [data-route=business]')
+        browser('wait', '.crm-table')
+        capture('desktop-crm-table')
+        browser('click', '[data-biz-display=kanban]')
+        selector = f'[data-move-lead="{lead}"]'
+        stage = browser('get', 'attr', selector, 'data-stage')
+        moved, updated = run(lambda: browser('click', selector))
+        self.assertEqual(next(item['status'] for item in updated['leads'] if item['id'] == lead),
+                         'In Process' if stage == 'contacted' else 'New')
+        browser('wait', f'[data-move-lead="{lead}"][data-stage={"new" if stage == "contacted" else "contacted"}]')
+        restored, _ = run(lambda: browser('click', selector))
+        browser('wait', f'[data-move-lead="{lead}"][data-stage={stage}]')
+        browser('click', f'[data-select-lead="{lead}"]')
+        self.assertEqual(browser('get', 'value', '[data-biz-lead]'), lead)
+        self.assertEqual(browser('get', 'attr', '[data-biz-time]', 'type'), 'datetime-local')
+        stamp = (datetime.now(timezone.utc) + timedelta(days=7)).strftime('%Y-%m-%dT12:30')
+        browser('fill', '[data-biz-time]', stamp)
+        native_fill = browser('get', 'value', '[data-biz-time]') == stamp
+        if not native_fill:
+            browser('eval', "(() => {const input=document.querySelector('[data-biz-time]');"
+                    f"input.value={json.dumps(stamp)};input.dispatchEvent(new Event('input',{{bubbles:true}}));}})()")
+        self.assertEqual(browser('get', 'value', '[data-biz-time]'), stamp)
+        self.assertEqual(browser('eval', "document.querySelector('[data-biz-activity]').checkValidity()"), 'true')
+        scheduled, board = run(lambda: browser('click', '[data-biz-activity] button[value=follow]'))
+        self.assertIn(scheduled['id'], browser('get', 'attr', '.crm-pipeline a', 'href'))
+        self.assertTrue(any(item['lead'] == lead and item['kind'] == 'follow-up' and
+                            item['utc'] == stamp.replace('T', ' ') + ':00' for item in board['events']))
+        browser('click', '[data-theme-switch]')
+        self.assertEqual(browser('get', 'attr', 'html', 'data-appearance'), 'dark')
+        capture('desktop-crm-kanban-dark')
+
+        browser('click', '.u-sidebar [data-route=factories]')
+        browser('wait', f'[data-run="{scheduled["id"]}"]')
+        browser('click', '[data-factory-tab=catalog]')
+        browser('wait', '[data-integration-filter]')
+        browser('fill', '[data-integration-filter]', 'EspoCRM')
+        browser('wait', '[data-integration=business-center]')
+        browser('click', '[data-factory-tab=radar]')
+        browser('wait', '[data-trend-refresh=music]')
+        browser('click', '[data-factory-tab=exports]')
+        browser('wait', '[data-factory-view=exports]')
+        browser('click', '[data-factory-tab=runs]')
+        browser('click', f'[data-run="{scheduled["id"]}"] summary')
+        trace_link = browser('get', 'attr', f'[data-run="{scheduled["id"]}"] [data-kind=trace]', 'href')
+        with urlopen(origin + trace_link, timeout=10) as response:
+            self.assertEqual(json.load(response)['id'], scheduled['id'])
+        browser('click', '.u-sidebar [data-route=system]')
+        browser('wait', '[data-workspace-panel=services]')
+        browser('click', '.u-tabs [data-tab=system]')
+        browser('wait', '[data-workspace-panel=system]')
+        browser('click', '.u-sidebar [data-route=settings]')
+        browser('wait', '[data-workspace-panel=settings] select')
+        for width in ('980', '730', '390'):
+            browser('set', 'viewport', width, '844')
+            no_overflow()
+        browser('click', '[data-language]')
+        self.assertEqual(browser('get', 'attr', 'html', 'dir'), 'rtl')
+        self.assertEqual(browser('get', 'attr', 'html', 'lang'), 'he')
+        browser('click', '.u-menu')
+        browser('click', '.u-sidebar [data-route=business]')
+        browser('wait', '--text', 'מרכז עסקי')
+        no_overflow()
+        capture('mobile-crm-rtl')
+        browser('click', '.u-menu')
+        browser('click', '.u-sidebar [data-route=overview]')
+        no_overflow()
+        capture('mobile-overview-rtl')
+        browser('reload')
+        browser('wait', '[data-connection][data-online=true]')
+        self.assertEqual(browser('get', 'attr', 'html', 'dir'), 'rtl')
+        self.assertEqual(browser('get', 'attr', 'html', 'data-appearance'), 'dark')
+        browser('click', '.u-menu')
+        browser('click', '.u-sidebar [data-route=command-center]')
+        browser('wait', '#workspace')
+        self.assertEqual(browser('get', 'attr', 'html', 'dir'), 'ltr')
+        browser('click', '[data-home-legacy]')
+        browser('wait', '#workspace-main')
+        self.assertIn(browser('errors'), ('', 'No page errors', 'No errors'))
+        (evidence / 'acceptance.json').write_text(json.dumps({
+            'traces': [row['id'] for row in (start, moved, restored, scheduled)],
+            'date_entered_by_browser_fill': native_fill,
+            'checks': ['live conversation', 'back navigation with preserved draft', 'keyboard command palette',
+                       'CRM table and Kanban', 'persisted stage changes', 'UTC follow-up date picker',
+                       'artifact link', 'navigation', 'Hebrew RTL', 'theme persistence', 'mobile menu',
+                       'legacy widget mode', 'no horizontal overflow at 390, 730, 980 and 1440'],
+            'screenshots': sorted(path.name for path in evidence.glob('*.png'))
+        }, indent=2), encoding='utf-8')
+        print(f'Unified UI acceptance: {evidence}')

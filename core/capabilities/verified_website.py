@@ -9,7 +9,6 @@ import json
 import re
 import sys
 import hashlib
-from tempfile import TemporaryDirectory
 from pathlib import Path
 
 from core.capabilities.verified_facts import BusinessFacts, strict_json, exact_keys
@@ -220,10 +219,16 @@ def commercial_source(project, facts, raw, scaffold, *, emphasis='services', alt
                 raise ValueError('Image Factory derivative differs from its recorded digest.')
             image_files['public/assets/' + name] = image_bytes
     files = {k: v.encode() for k, v in scaffold.items() if k not in ('src/main.tsx', 'index.html')}
+    manifest = json.loads(files['package.json'])
+    manifest['devDependencies']['vite'] = '6.4.6'
+    manifest['scripts'].pop('dev', None)
+    files['package.json'] = (json.dumps(manifest, indent=2) + '\n').encode()
     ts = json.loads(files['tsconfig.json'])
     ts['compilerOptions']['resolveJsonModule'] = True
     files['tsconfig.json'] = json.dumps(ts, indent=2).encode()
     files['src/business.json'] = (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode()
+    if data.get('fictional'):
+        files['public/robots.txt'] = b'User-agent: *\nDisallow: /\n'
     files['index.html'] = ('<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" '
                            'content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">'
                            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
@@ -255,14 +260,13 @@ def commercial_source(project, facts, raw, scaffold, *, emphasis='services', alt
             if not path.is_file() or path.read_bytes() != content:
                 raise ValueError('Existing commercial source differs. Choose a fresh slug: ' + name)
         return report
-    # Publish the complete source tree in one rename; concurrent generators cannot interleave files.
-    with TemporaryDirectory(dir=project) as staging:
-        tree = Path(staging) / 'source'
-        for name, content in files.items():
-            path = tree / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
-        tree.rename(target)
+    # Reserve the target once. The build receipt is written last and an incomplete tree fails reuse.
+    target.mkdir(exist_ok=False)
+    for name, content in files.items():
+        path = checked_path(target / name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open('xb') as stream:
+            stream.write(content)
     return report
 
 

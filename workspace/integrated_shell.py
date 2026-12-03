@@ -41,7 +41,7 @@ class JarvisIntegratedShell(QMainWindow):
         self._surface_recovery_count = 0
         self._manual_split = False
 
-        self.setWindowTitle(f'JARVIS v{build} · HOLO CORE')
+        self.setWindowTitle('JARVIS')
         self.resize(1660, 980)
         self.setMinimumSize(1120, 720)
         self.menuBar().addAction('Private AI settings', lambda: self.open_private_ai())

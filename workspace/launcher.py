@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import sys
 import threading
-from dataclasses import asdict
 from pathlib import Path
 
 import uvicorn
@@ -15,6 +14,7 @@ from core.orchestrator import Orchestrator
 from core.service_manager import ServiceManager
 from workspace.bridge import WorkspaceBridge
 from workspace.profiles import WorkspaceProfileStore
+from workspace.public_config import public_config
 from workspace.server import WorkspaceServer
 from workspace.tray import WorkspaceTray
 from workspace.activity import ActivityTimeline
@@ -295,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         return {
             'version': 30, 'build': '30.0-cloud',
             'runtime': dict(state),
-            'config': asdict(config),
+            'config': public_config(config),
             'aiStatus': state.get('aiStatus', 'Checking AI provider…'),
             'capabilities': [d['function']['name'] for d in orchestrator.tools.definitions()],
             'dailyBriefing': state.get('dailyBriefing') or {},

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+from io import BytesIO
 import json
 import os
+import re
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -254,7 +257,29 @@ async def process_job(
             claude_result["job_id"] = job_id
             return claude_result
 
-        if job_type == "reasoning":
+        if job_type == "management_website_qa":
+            from core.capabilities.orchestration import run
+            ident = str(payload.get("website_run") or "")
+            if not re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}", ident):
+                raise ValueError("An approved Website Factory run is required.")
+            trace = await asyncio.to_thread(run, Path(__file__).resolve().parents[1], 'launch-proof',
+                                            f'Verify launch readiness for website run {ident}')
+            result.update(ok=trace.get('status') == 'passed', receipt=trace.get('id'))
+            if result['ok'] and re.fullmatch(r"\d{8}-\d{6}-[a-f0-9]{8}", str(result['receipt'])):
+                from PIL import Image
+                folder = Path(__file__).resolve().parents[1] / 'var/skill-runs' / result['receipt']
+                screenshot = folder / 'website-qa/mobile.png'
+                proof = folder / 'launch-proof.json'
+                if screenshot.is_file() and proof.is_file():
+                    with Image.open(screenshot) as image:
+                        image.thumbnail((256, 384))
+                        output = BytesIO()
+                        image.convert('P', palette=Image.Palette.ADAPTIVE, colors=96).save(output, format='PNG', optimize=True)
+                    if len(output.getvalue()) <= 48_000:
+                        result['preview'] = base64.b64encode(output.getvalue()).decode('ascii')
+                        data = json.loads(proof.read_text(encoding='utf-8'))
+                        result['report'] = {key: data.get(key) for key in ('source_run', 'status')}
+        elif job_type == "reasoning":
             worker_result = await asyncio.to_thread(
                 run_local_reasoning,
                 payload,
@@ -268,7 +293,7 @@ async def process_job(
             )
 
     except Exception as exc:
-        result["error"] = str(exc)
+        result["error"] = "Local website check failed." if job_type == "management_website_qa" else str(exc)
 
     await websocket.send(
         json.dumps(

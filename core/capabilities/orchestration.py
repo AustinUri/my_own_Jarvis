@@ -49,6 +49,7 @@ def _status(trace):
 
 def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
     from .viral_trends import dashboard_summary
+    from .integration_lifecycle import activity as integration_activity, source_intake
 
     root = root.resolve()
     records = []
@@ -61,11 +62,11 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
             records.append({
                 'id': trace['id'], 'workflow': trace['workflow'], 'status': status,
                 'total_steps': len(trace.get('plan') or trace['steps']),
-                'steps': [{k: step[k] for k in ('name', 'status', 'duration_ms', 'skills', 'usage', 'output', 'error', 'notice')
+                'steps': [{k: step[k] for k in ('name', 'adapter', 'status', 'duration_ms', 'skills', 'usage', 'output', 'error', 'notice')
                            if k in step} for step in trace['steps']],
                 'output': trace.get('output'),
                 'retryable': status in {'failed', 'interrupted'} and (path.parent / 'request.json').is_file(),
-                'links': [kind for kind in ('site', 'output', 'image', 'provenance', 'mobile', 'desktop', 'zip', 'trend', 'trace', 'folder')
+                'links': [kind for kind in ('site', 'output', 'image', 'provenance', 'mobile', 'desktop', 'zip', 'source', 'trend', 'trace', 'folder')
                           if _artifact_exists(root, trace['id'], kind)],
                 'trace': path.relative_to(root).as_posix(),
             })
@@ -86,14 +87,33 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
     snapshot = {'harvested': len(rows), 'workflows': sorted(ADAPTER_FAMILIES), 'export_queue': queue,
                 'viral_radar': dashboard_summary(root),
                 'future': ['whatsapp-business'], 'runs': records}
+    for item in records:
+        if item['workflow'] == 'business-center' and item['status'] == 'passed':
+            try:
+                path = artifact(root, item['id'], 'output')
+                if path.name == 'business-center.json':
+                    snapshot['business_center'] = {**json.loads(path.read_text(encoding='utf-8')), 'run': item['id']}
+                    break
+            except (OSError, ValueError):
+                continue
+    if (root / 'skills/integration-lifecycle.json').is_file():
+        try:
+            snapshot['integrations'] = integration_activity(root, records)
+        except (OSError, ValueError, KeyError, TypeError):
+            snapshot['integrations'] = {'unavailable': True}
     if include_catalog:
         snapshot['catalog'] = [{key: row[key] for key in ('id', 'tasks', 'mode', 'dependency_status')} for row in rows]
+        try:
+            snapshot['integration_sources'] = source_intake(root)
+        except (OSError, ValueError, KeyError, TypeError):
+            snapshot['integration_sources'] = {'unavailable': True}
     return snapshot
 
 
 ADAPTER_FAMILIES = {'website-factory', 'website-audit', 'business-research',
                     'video-factory', 'code-review', 'marketing', 'reel', 'reel-series',
-                    'anime-edit', 'music', 'social-export', 'viral-radar', 'video-style'}
+                    'anime-edit', 'music', 'social-export', 'viral-radar', 'video-style', 'launch-proof',
+                    'whatsapp-simulation', 'business-center'}
 RUN_ID = re.compile(r'\d{8}-\d{6}-[a-f0-9]{8}')
 
 
@@ -113,6 +133,7 @@ def artifact(root, ident, kind, member=""):
         return job
     limits = {'trace': job / 'trace.json', 'trend': job / 'trend-evidence.json',
               'zip': job / ('export.zip' if trace['workflow'] == 'social-export' else 'website.zip'),
+              'source': job / 'website-source.zip',
               'image': job / 'images/image-960.webp', 'provenance': job / 'images/provenance.json',
               'desktop': job / 'website-qa/desktop.png', 'mobile': job / 'website-qa/mobile.png'}
     site_root = (root / '.jarvis' / 'website-demos').resolve()
@@ -137,6 +158,9 @@ def _artifact_exists(root, ident, kind):
     except (ValueError, OSError, TypeError):
         return False
 RUNTIME_SKILLS = {
+    'launch-proof': (('launch-proof', 'Website Factory review, local Chromium and bounded preview scan'),),
+    'whatsapp-simulation': (('whatsapp-simulation', 'synthetic local events and no external transport'),),
+    'business-center': (('business-center', 'isolated EspoCRM scoped REST API'),),
     'reel-footage': (('reel-factory', 'rights manifest and source timeline'),),
     'reel-auto-style': (('video-style-analyzer', 'PySceneDetect, OpenCV and Librosa'),),
     'reel-production-script': (('reel-factory', 'source-grounded edit planning'),),
@@ -219,7 +243,8 @@ def _audit(root: Path, job: Path, dist: Path, facts: Path) -> Path:
         raise RuntimeError('Browser QA found failures. See website-qa/report.json.')
     alternate = facts.parent / 'alternate-facts.json'
     if alternate.is_file() and (dist / 'alternate' / 'index.html').is_file():
-        if not review(dist / 'alternate', alternate, job / 'alternate-qa', chrome if chrome.is_file() else None):
+        if not review(dist, alternate, job / 'alternate-qa', chrome if chrome.is_file() else None,
+                      entry='alternate/index.html'):
             raise RuntimeError('The second language failed browser QA. See alternate-qa/report.json.')
     return out / 'report.json'
 
@@ -411,6 +436,9 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                     package = prior / 'website.zip'
                     if package.is_file():
                         shutil.copyfile(package, job / 'website.zip')
+                    source_package = prior / 'website-source.zip'
+                    if source_package.is_file():
+                        shutil.copyfile(source_package, job / source_package.name)
                 elif step.adapter == 'story':
                     context['story'] = (path.parent.parent, json.loads(path.read_text(encoding='utf-8')))
                 elif step.adapter == 'render':
@@ -534,10 +562,15 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                 alternate = {'href': './alternate/index.html', 'language': 'en' if data['language'] == 'he' else 'he'}
                 result = _build(root, job, run_id, evidence, context['emphasis'],
                                 alternate if other.is_file() else None, context.get('images'))
+                alternate_source = None
                 if other.is_file():
                     dist = _build(root, job, run_id + '-alternate', other, context['emphasis'],
                                   {'href': '../index.html', 'language': data['language']}, context.get('images'))
                     shutil.copytree(dist, result / 'alternate')
+                    alternate_source = dist.parent
+                if data.get('fictional'):
+                    from .website_handoff import package as package_source
+                    package_source(job, result.parent, alternate_source)
                 with ZipFile(job / 'website.zip', 'x', ZIP_DEFLATED) as package:
                     for file in sorted(result.rglob('*')):
                         if file.is_file():
@@ -564,6 +597,15 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                 evidence = context['facts'][0]
                 dist = context.get('build') or _latest_build(root, evidence)
                 result = _audit(root, job, dist, evidence)
+            elif step.adapter == 'launch-proof':
+                from .launch_proof import verify
+                result = verify(root, job, request, _audit)
+            elif step.adapter == 'whatsapp-simulation':
+                from .lead_simulation import demo
+                result = demo(job)
+            elif step.adapter == 'business-center':
+                from .business_center import run as run_business
+                result = run_business(root, job, request)
             elif step.adapter == 'research':
                 result = _research(root, request, job)
             elif step.adapter == 'code-review':

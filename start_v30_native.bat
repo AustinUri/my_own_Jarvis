@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-title JARVIS V30
+title JARVIS
 
 set "PYTHON=%~dp0.venv\Scripts\python.exe"
 
@@ -12,7 +12,7 @@ if not exist "%PYTHON%" (
     exit /b 1
 )
 
-echo [JARVIS V30] Starting current JARVIS interface...
+echo [JARVIS] Starting...
 "%PYTHON%" "%~dp0main.py"
 
 if errorlevel 1 (

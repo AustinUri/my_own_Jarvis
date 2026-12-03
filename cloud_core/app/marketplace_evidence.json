@@ -1,0 +1,414 @@
+{
+  "checked_on": "2026-12-04",
+  "mode": "PRE_LAUNCH",
+  "ranking": "Research priority, not demand forecast. Evidence × 10 minus risk × 6 plus capped cash contribution and startup adjustments. Fee and quantity examples are editable planning assumptions.",
+  "sources": {
+    "kdp": {
+      "url": "https://kdp.amazon.com/en_US/help/topic/GJD7DFFX6X88AK46",
+      "note": "KDP lists Israel in its bank-country payment table. Verify chosen marketplace, account identity and payout method."
+    },
+    "kdpPrint": {
+      "url": "https://kdp.amazon.com/en_US/help/topic/G201834330",
+      "note": "Paperback royalties depend on marketplace price tier and printing cost."
+    },
+    "kdpRank": {
+      "url": "https://kdp.amazon.com/en_US/help/topic/G201648140",
+      "note": "KDP rank is relative activity, not a unit sales counter."
+    },
+    "kdpRights": {
+      "url": "https://kdp.amazon.com/en_US/help/topic/G200672390",
+      "note": "KDP content guidelines and publisher responsibilities. Verify rights and AI disclosure for the exact submission."
+    },
+    "seller": {
+      "url": "https://sell.amazon.com/global-selling/israel",
+      "note": "Amazon Global Selling documents selling from Israel and fulfillment choices."
+    },
+    "sellerFees": {
+      "url": "https://sell.amazon.com/pricing/",
+      "note": "Published US plan fees and category referral fees. Professional is USD 39.99/month before selling fees."
+    },
+    "fba": {
+      "url": "https://sell.amazon.com/blog/fba-fees-guide",
+      "note": "FBA fees vary with size, weight, storage and services. Use actual packaged dimensions and landed-cost estimates."
+    },
+    "amazonDrop": {
+      "url": "https://sellercentral.amazon.com/gp/help/external/help.html?itemID=201808410&language=en_US",
+      "note": "Amazon dropshipping policy. Verify seller-of-record obligations, supplier packaging and returns before listing."
+    },
+    "merch": {
+      "url": "https://developer.amazon.com/apps-and-games/merch",
+      "note": "Merch royalty uses offer price less tax and Amazon costs. Country/account acceptance and actual SKU payout remain unverified."
+    },
+    "ebay": {
+      "url": "https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=5224",
+      "note": "eBay includes Israel in global seller fee schedules. Listing-site, cross-border and conversion charges differ."
+    },
+    "ebayFees": {
+      "url": "https://www.ebay.com/help/selling/fees-credits-invoices/fee-tables?id=4822",
+      "note": "Check listing site, category, fees and applicable per-order charge."
+    },
+    "ebayDrop": {
+      "url": "https://www.ebay.com/help/selling/posting-items/listing-tips/drop-shipping?id=4176",
+      "note": "Bulk-owned stock or a prior wholesale supplier agreement can qualify. Retailer-to-buyer sourcing after an order is prohibited."
+    },
+    "ebayResearch": {
+      "url": "https://www.ebay.com/help/selling/selling-tools/research?id=4853",
+      "note": "Product Research supplies actual marketplace observations with Seller Hub access. No account data was collected."
+    },
+    "labelCatalog": {
+      "url": "https://www.hellermanntyton.com/products/wire-and-cable-markers",
+      "note": "Manufacturer catalog confirms a real cable-marking product family. Landed quotes, availability, marketplace authorization and fulfillment agreements remain unverified."
+    },
+    "etsy": {
+      "url": "https://help.etsy.com/hc/en-gb/articles/115015710408-Countries-Eligible-for-Etsy-Payments",
+      "note": "Israel is listed for Etsy Payments. Bank/identity/onboarding checks remain individual."
+    },
+    "etsyFees": {
+      "url": "https://www.etsy.com/legal/fees/",
+      "note": "Check listing, transaction, advertising and other applicable Etsy charges."
+    },
+    "etsyProcessing": {
+      "url": "https://help.etsy.com/hc/en-gb/articles/115015628847-What-are-Payment-Processing-Fees-for-Selling-on-Etsy",
+      "note": "Etsy lists Israel payment processing at 4.5% plus ILS 2 per order."
+    },
+    "etsyRights": {
+      "url": "https://www.etsy.com/legal/creativity/",
+      "note": "Original digital designs and qualifying disclosed production partners fit Etsy rules. Ordinary mass-resale does not qualify as made/designed by the seller."
+    },
+    "etsySignal": {
+      "url": "https://www.etsy.com/market/home_maintenance_printable",
+      "note": "Public page showed comparable downloads at sampled listed prices of USD 1.99, 4.15 and 15. These are asking prices from the available snapshot. Sales and conversion were not measured."
+    },
+    "etsyResearch": {
+      "url": "https://help.etsy.com/hc/en-in/articles/35122361353239-How-Do-I-Use-Etsy-s-Marketplace-Insights-Tool",
+      "note": "Etsy Marketplace Insights reports search and listing data where the seller has access."
+    },
+    "gumroad": {
+      "url": "https://gumroad.com/help/article/13-getting-paid",
+      "note": "Gumroad lists payouts to Israel in ILS. Individual banking and payout review remain."
+    },
+    "gumroadFees": {
+      "url": "https://gumroad.com/pricing",
+      "note": "Published direct sale fee 10% + USD 0.50 and Discover fee 30%. Pricing page describes merchant-of-record treatment for sales taxes."
+    },
+    "printful": {
+      "url": "https://www.printful.com/pricing",
+      "note": "Printful documents on-demand fulfillment and charges. Verify exact SKU price, destinations, duties and replacement/return terms."
+    },
+    "printify": {
+      "url": "https://help.printify.com/hc/en-us/articles/4483608897041-How-much-does-shipping-cost",
+      "note": "Printify conversion depends on selected print provider and destination shipping."
+    },
+    "printifyReturns": {
+      "url": "https://help.printify.com/hc/en-us/articles/4483630299025-How-does-Printify-handle-refunds-and-returns",
+      "note": "Provider refund rules are separate from the store’s obligations to buyers."
+    },
+    "vat": {
+      "url": "https://www.gov.il/en/service/vat-821",
+      "note": "Form 821 is the authorized-dealer registration service. Confirm appropriate timing and classification with an adviser."
+    },
+    "vatLaw": {
+      "url": "https://www.btl.gov.il/Laws1/03_0022_000228.pdf",
+      "note": "Published Israel VAT order. Consult an adviser for current application, export treatment and reporting."
+    },
+    "income": {
+      "url": "https://www.gov.il/en/pages/income-tax-guide-open-business",
+      "note": "Tax Authority starting-business income-tax and bookkeeping guidance."
+    },
+    "nii": {
+      "url": "https://www.btl.gov.il/English%20Homepage/Insurance/National%20Insurance/Detailsoftypes/SelfEmployedPerson/Pages/Howtoregister.aspx",
+      "note": "Confirm self-employed registration and contributions with National Insurance."
+    },
+    "withholding": {
+      "url": "https://www.irs.gov/instructions/iw8ben",
+      "note": "Review the platform tax interview, payer documents and applicable withholding or treaty position."
+    }
+  },
+  "opportunities": [
+    {
+      "id": "etsy-digital",
+      "name": "Original home-maintenance printable pack",
+      "platform": "Etsy digital",
+      "evidence_points": 3,
+      "risk": 1,
+      "eligibility": "Israel listed; onboarding unverified",
+      "signal": "Public Etsy category shows competing printables. Product-level demand and paid conversion are unknown.",
+      "next_check": "Use authorized Marketplace Insights for dated search/listing observations and review original art, fonts and accessibility.",
+      "sources": [
+        "etsySignal",
+        "etsy",
+        "etsyFees",
+        "etsyProcessing",
+        "etsyRights",
+        "etsyResearch"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.04",
+        "price": "9",
+        "platform_rate": "0.11",
+        "platform_fixed": "0.7556",
+        "upfront": "5"
+      }
+    },
+    {
+      "id": "gumroad-direct",
+      "name": "Original household upkeep planner and guide",
+      "platform": "Gumroad direct",
+      "evidence_points": 2,
+      "risk": 1,
+      "eligibility": "Israel ILS payout listed; onboarding unverified",
+      "signal": "Related Etsy assortment is a cross-channel competition proxy. No Gumroad demand or audience size was measured.",
+      "next_check": "Validate owned audience and price after authorization; model Discover separately at 30% rather than assuming direct fees.",
+      "sources": [
+        "gumroad",
+        "gumroadFees",
+        "etsySignal"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.04",
+        "price": "12",
+        "platform_rate": "0.10",
+        "platform_fixed": "0.50",
+        "upfront": "5"
+      }
+    },
+    {
+      "id": "kdp-print",
+      "name": "Original homeowner maintenance logbook",
+      "platform": "Amazon KDP",
+      "evidence_points": 2,
+      "risk": 2,
+      "eligibility": "Israel payout table listed; verify bank and account",
+      "signal": "Related printables show neighbouring competition. No Amazon rank or sales were measured for this book niche.",
+      "next_check": "Verify domestic marketplace price tier, print page count, rights, cover, and observed comparable book ranks.",
+      "sources": [
+        "kdp",
+        "kdpPrint",
+        "kdpRank",
+        "kdpRights",
+        "etsySignal"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.04",
+        "price": "12.99",
+        "royalty_rate": "0.60",
+        "royalty_cost": "3.10",
+        "upfront": "15"
+      }
+    },
+    {
+      "id": "etsy-pod",
+      "name": "Original bilingual workshop reference poster",
+      "platform": "Etsy + Printful or Printify POD",
+      "evidence_points": 2,
+      "risk": 3,
+      "eligibility": "Etsy payments listed for Israel; provider terms to confirm",
+      "signal": "Original-design supply route is documented. Product-specific search demand and competitor pricing remain unmeasured.",
+      "next_check": "Compare delivered cost and shipping SLA from both suppliers, disclose production partner, review print proof and rights. No sample ordered.",
+      "sources": [
+        "etsyRights",
+        "etsy",
+        "etsyFees",
+        "etsyProcessing",
+        "printful",
+        "printify",
+        "printifyReturns"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.08",
+        "price": "24",
+        "platform_rate": "0.11",
+        "platform_fixed": "0.7556",
+        "product_cost": "10.50",
+        "fulfillment": "5",
+        "upfront": "25"
+      }
+    },
+    {
+      "id": "ebay-wholesale",
+      "name": "Wholesale reusable cable-identification kit",
+      "platform": "eBay wholesale resale",
+      "evidence_points": 1,
+      "risk": 3,
+      "eligibility": "Israel documented in global seller fees; onboarding unverified",
+      "signal": "eBay research method documented. No sold comps, sell-through or supplier quotes were verified.",
+      "next_check": "Compare sold quantities, landed costs and brand provenance; get an authorized wholesale agreement before buying.",
+      "sources": [
+        "ebay",
+        "ebayFees",
+        "ebayResearch",
+        "ebayDrop",
+        "labelCatalog"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.04",
+        "price": "19",
+        "platform_rate": "0.17",
+        "platform_fixed": "0.40",
+        "product_cost": "8",
+        "fulfillment": "4.50",
+        "initial_inventory": 30,
+        "upfront": "30"
+      }
+    },
+    {
+      "id": "ebay-drop",
+      "name": "Contracted wholesale fulfillment for cable labels",
+      "platform": "eBay permitted dropshipping",
+      "evidence_points": 1,
+      "risk": 4,
+      "eligibility": "Israel global-fee region; no supplier agreement",
+      "signal": "Policy route verified. No SKU-level sales, competition, delivery or supplier agreement was verified.",
+      "next_check": "Require a prior wholesale agreement, seller accountability, realistic shipping, returns and tracking; never source via retailer after sale.",
+      "sources": [
+        "ebayDrop",
+        "ebay",
+        "ebayResearch"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.04",
+        "price": "19",
+        "platform_rate": "0.17",
+        "platform_fixed": "0.40",
+        "product_cost": "9",
+        "fulfillment": "6.50",
+        "upfront": "40"
+      }
+    },
+    {
+      "id": "amazon-fba",
+      "name": "Wholesale reusable cable-identification multipack",
+      "platform": "Amazon Seller Central / FBA",
+      "evidence_points": 1,
+      "risk": 4,
+      "eligibility": "Amazon documents selling from Israel; verify identity and category",
+      "signal": "Fulfillment route documented. No authenticated marketplace demand, business quote or ranked competition was measured.",
+      "next_check": "Confirm invoice/channel authorization, category referral fee, dimensions, inbound shipping, storage and seller acceptance.",
+      "sources": [
+        "seller",
+        "sellerFees",
+        "fba",
+        "labelCatalog"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.04",
+        "price": "22",
+        "platform_rate": "0.15",
+        "product_cost": "7",
+        "fulfillment": "5.30",
+        "listing_and_other": "1.60",
+        "monthly_fixed": "39.99",
+        "initial_inventory": 80,
+        "upfront": "75"
+      }
+    },
+    {
+      "id": "amazon-merchant",
+      "name": "Wholesale-fulfilled cable-label multipack",
+      "platform": "Amazon Seller Central merchant fulfilled",
+      "evidence_points": 1,
+      "risk": 5,
+      "eligibility": "Israel route documented; no wholesale agreement",
+      "signal": "Policy and delivery options found. No unit sales or fulfillment supplier were verified.",
+      "next_check": "Verify seller-of-record branding and packaging, returns responsibility and written fulfillment agreement before consideration.",
+      "sources": [
+        "seller",
+        "amazonDrop",
+        "sellerFees"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.04",
+        "price": "22",
+        "platform_rate": "0.15",
+        "platform_fixed": "0.99",
+        "product_cost": "9",
+        "fulfillment": "7",
+        "upfront": "60"
+      }
+    },
+    {
+      "id": "merch-original",
+      "name": "Original typographic workshop shirt",
+      "platform": "Amazon Merch on Demand",
+      "evidence_points": 1,
+      "risk": 4,
+      "eligibility": "Israel acceptance not confirmed",
+      "signal": "Official program and royalty model found. Product sales and comparable competition unavailable.",
+      "next_check": "Verify access, payout route, SKU-level official royalty and trademark/graphics clearance. Scenario royalty is illustrative.",
+      "sources": [
+        "merch"
+      ],
+      "scenario": {
+        "currency": "USD",
+        "fx_to_ils": "3.60",
+        "monthly_units": 20,
+        "income_tax_reserve": "0.25",
+        "returns_reserve": "0.04",
+        "price": "21",
+        "royalty_rate": "0.20",
+        "upfront": "15"
+      }
+    }
+  ],
+  "legal": {
+    "structure": "Osek Murshe (provisional authorized VAT dealer). Obtain accountant and legal review before activation; do not assume every payout is VAT-exempt.",
+    "tasks": [
+      {
+        "item": "Confirm structure, qualifying registrations and Form 821 with the Israel Tax Authority.",
+        "source": "vat"
+      },
+      {
+        "item": "Confirm VAT rate, invoicing, export/place-of-supply, merchant-of-record and input VAT treatment.",
+        "source": "vatLaw"
+      },
+      {
+        "item": "Open required income-tax files when authorized. Confirm approved bookkeeping, invoices, reconciliations, expenses and periodic returns.",
+        "source": "income"
+      },
+      {
+        "item": "Confirm self-employed registration, advances and National Insurance treatment.",
+        "source": "nii"
+      },
+      {
+        "item": "Verify foreign rate conversion, withholding, credits, tax interviews and payout statements with your accountant.",
+        "source": "withholding"
+      },
+      {
+        "item": "Document rights, license scope, royalties, supplier agreement, invoice provenance, returns and platform-specific consumer obligations.",
+        "source": "etsyRights"
+      }
+    ]
+  }
+}
