@@ -20,6 +20,10 @@
             android:text="@string/phone_call_jarvis" />
         <Button android:id="@+id/phoneDialer" style="@style/PhoneButton"
             android:text="@string/phone_dialer" />
+        <Button android:id="@+id/phoneManagement" style="@style/PhoneButton"
+            android:text="@string/phone_factory_center" />
+        <Button android:id="@+id/phoneBusiness" style="@style/PhoneButton"
+            android:text="@string/phone_business_center" />
         <TextView style="@style/PhoneSection" android:text="@string/phone_chat" />
         <EditText android:id="@+id/askText" style="@style/PhoneInput"
             android:hint="@string/phone_message" android:inputType="textMultiLine" />

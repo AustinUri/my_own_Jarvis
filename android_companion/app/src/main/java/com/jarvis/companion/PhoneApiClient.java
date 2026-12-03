@@ -160,6 +160,29 @@ public final class PhoneApiClient {
         );
     }
 
+    JSONObject management(String route, JSONObject body) throws Exception {
+        if (!isPaired()) throw new IllegalStateException("Connect this phone to JARVIS first.");
+        Request.Builder request = new Request.Builder()
+                .url(CLOUD + "/api/v1/management/" + DEVICE_ID + "/businesses" + route)
+                .header("Authorization", "Bearer " + deviceToken())
+                .header("Accept", "application/json");
+        if (body == null) request.get();
+        else request.post(RequestBody.create(body.toString(), JSON));
+        try (Response response = client.newBuilder().callTimeout(15, TimeUnit.SECONDS)
+                .followRedirects(false).followSslRedirects(false).build().newCall(request.build()).execute()) {
+            if (response.code() == 404 || response.code() == 503) {
+                throw new IllegalStateException("Management is unavailable on Oracle.");
+            }
+            if (response.code() == 401 || response.code() == 403) {
+                throw new IllegalStateException("This phone does not have permission.");
+            }
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IllegalStateException("Oracle could not complete the request. Refresh and retry.");
+            }
+            return new JSONObject(response.body().string());
+        }
+    }
+
     private JSONObject post(
             String path,
             JSONObject body,

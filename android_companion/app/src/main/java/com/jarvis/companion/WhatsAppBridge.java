@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -14,6 +15,23 @@ import org.json.JSONObject;
 
 public final class WhatsAppBridge {
     private WhatsAppBridge() {}
+
+    public static void openChat(Context context, String number) {
+        String canonical = PhoneNumbers.canonical(number);
+        if (!canonical.matches("\\+[1-9][0-9]{6,14}")) {
+            throw new IllegalArgumentException("Use an international number with its country code.");
+        }
+        Uri uri = Uri.parse("https://wa.me/" + canonical.substring(1));
+        for (String pkg : new String[]{"com.whatsapp", "com.whatsapp.w4b"}) {
+            try {
+                context.startActivity(new Intent(Intent.ACTION_VIEW, uri).setPackage(pkg));
+                return;
+            } catch (ActivityNotFoundException unavailable) {
+                // Try the other installed WhatsApp client.
+            }
+        }
+        throw new ActivityNotFoundException("WhatsApp is unavailable.");
+    }
 
     public static JSONObject compose(Context context, String rawNumber, String name, String message) throws Exception {
         String text = message == null ? "" : message.trim();

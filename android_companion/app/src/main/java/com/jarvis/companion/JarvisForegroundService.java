@@ -107,7 +107,7 @@ public final class JarvisForegroundService extends Service {
                         CHANNEL
                 )
                         .setContentTitle(
-                                "JARVIS V30"
+                                "JARVIS"
                         )
                         .setContentText(
                                 "Connected to Oracle Device Bus"
@@ -1413,7 +1413,7 @@ super.onDestroy();
                     );
 
             channel.setDescription(
-                    "Keeps Samsung securely connected to JARVIS V30 Cloud."
+                    "Keeps Samsung securely connected to JARVIS over Oracle."
             );
 
             getSystemService(

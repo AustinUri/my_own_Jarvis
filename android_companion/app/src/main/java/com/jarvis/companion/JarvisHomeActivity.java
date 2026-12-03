@@ -12,6 +12,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class JarvisHomeActivity extends Activity {
@@ -92,6 +93,13 @@ public final class JarvisHomeActivity extends Activity {
                 margins(0, 0, 0, dp(12))
         );
 
+        root.addView(card("Factory Center", "Website checks, queued jobs and approvals",
+                v -> startActivity(new Intent(this, JarvisManagementActivity.class))),
+                margins(0, 0, 0, dp(12)));
+        root.addView(card("Business Center", "Businesses, leads, clients, meetings, services and quotes",
+                v -> startActivity(new Intent(this, JarvisManagementActivity.class).putExtra("crm", true))),
+                margins(0, 0, 0, dp(12)));
+
         root.addView(
                 card(
                         "Advanced diagnostics",
@@ -114,7 +122,11 @@ public final class JarvisHomeActivity extends Activity {
         note.setTextSize(12f);
         root.addView(note, margins(0, dp(8), 0, 0));
 
-        return root;
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        PhoneUi.fitSystemBars(scroll);
+        return scroll;
     }
 
     private View card(

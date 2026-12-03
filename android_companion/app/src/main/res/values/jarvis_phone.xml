@@ -19,11 +19,13 @@
     <string name="phone_settings">Settings</string>
     <string name="phone_dialer">Dialer and Recents</string>
     <string name="phone_chat">Chat</string>
+    <string name="phone_factory_center">Factory Center</string>
+    <string name="phone_business_center">Business Center</string>
     <string name="phone_message">Message JARVIS</string>
     <string name="phone_send">Send</string>
     <string name="phone_paired">Phone paired</string>
     <string name="phone_test_connection">Test connection</string>
-    <string name="phone_oracle_online">Oracle online · %1$s</string>
+    <string name="phone_oracle_online">Oracle online</string>
     <string name="phone_voice_replies">Read chat replies aloud</string>
     <string name="phone_call_jarvis">Call JARVIS</string>
     <string name="phone_hangup">Hang up</string>

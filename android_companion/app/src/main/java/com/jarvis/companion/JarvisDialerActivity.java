@@ -3,6 +3,10 @@ package com.jarvis.companion;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -14,8 +18,10 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.CallLog;
+import android.provider.BlockedNumberContract;
 import android.provider.ContactsContract;
 import android.telephony.PhoneNumberUtils;
+import android.telecom.TelecomManager;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -52,6 +58,7 @@ public final class JarvisDialerActivity extends Activity {
     private static final int REQUEST_CONTACTS = 2304;
     private static final int REQUEST_CALL_LOG = 2305;
     private static final int REQUEST_RECENT_CONTACT = 2306;
+    private static final int REQUEST_REMOVE_RECENT = 2307;
 
     private static final int BG = Color.rgb(4, 9, 16);
     private static final int CARD = Color.rgb(15, 23, 34);
@@ -72,6 +79,7 @@ public final class JarvisDialerActivity extends Activity {
     private boolean contactsRefreshOnResume = false;
     private boolean recentsRefreshOnResume = false;
     private boolean favoritesOnly = false;
+    private RecentRow pendingRemoval;
     private final Set<Long> selectedGroupIds =
             new LinkedHashSet<>();
 
@@ -233,7 +241,7 @@ public final class JarvisDialerActivity extends Activity {
 
         header(
                 "Recent calls",
-                "Tap CALL to call back"
+                "Tap a recent call for number actions"
         );
 
         if (checkSelfPermission(
@@ -832,6 +840,12 @@ public final class JarvisDialerActivity extends Activity {
                 call,
                 fullWidthWrap(dp(8), dp(12))
         );
+        if (!addCallMode) {
+            TextView actions = chip("Number actions", CARD_2, TEXT);
+            actions.setGravity(Gravity.CENTER);
+            actions.setOnClickListener(v -> showNumberActions(number.getText().toString(), null));
+            content.addView(actions, fullWidthWrap(0, dp(8)));
+        }
 
         renderDialMatches(
                 suggestions,
@@ -1386,6 +1400,8 @@ public final class JarvisDialerActivity extends Activity {
                                 : row.name,
                         subtitle
                 );
+        text.setFocusable(true);
+        text.setOnClickListener(v -> chooseContactNumber(row, false));
 
         card.addView(
                 text,
@@ -1449,14 +1465,18 @@ public final class JarvisDialerActivity extends Activity {
     private void chooseNumberAndCall(
             ContactRow row
     ) {
+        chooseContactNumber(row, true);
+    }
+
+    private void chooseContactNumber(ContactRow row, boolean call) {
         if (row.numbers.isEmpty()) {
             return;
         }
 
         if (row.numbers.size() == 1) {
-            placeCall(
-                    row.numbers.get(0).raw
-            );
+            String number = row.numbers.get(0).raw;
+            if (call) placeCall(number);
+            else showNumberActions(number, null);
             return;
         }
 
@@ -1476,12 +1496,11 @@ public final class JarvisDialerActivity extends Activity {
                 .setTitle(row.name)
                 .setItems(
                         labels,
-                        (dialog, which) ->
-                                placeCall(
-                                        row.numbers
-                                                .get(which)
-                                                .raw
-                                )
+                        (dialog, which) -> {
+                            String number = row.numbers.get(which).raw;
+                            if (call) placeCall(number);
+                            else showNumberActions(number, null);
+                        }
                 )
                 .setNegativeButton(
                         "Cancel",
@@ -1566,6 +1585,10 @@ public final class JarvisDialerActivity extends Activity {
     private List<RecentRow> loadRecents(
             int limit
     ) {
+        return loadRecents(CallLog.Calls.CONTENT_URI, limit);
+    }
+
+    private List<RecentRow> loadRecents(Uri uri, int limit) {
         List<RecentRow> out =
                 new ArrayList<>();
 
@@ -1574,13 +1597,14 @@ public final class JarvisDialerActivity extends Activity {
                         CallLog.Calls.NUMBER,
                         CallLog.Calls.CACHED_NAME,
                         CallLog.Calls.TYPE,
-                        CallLog.Calls.DATE
+                        CallLog.Calls.DATE,
+                        CallLog.Calls._ID
                 };
 
         try (
                 Cursor cursor =
                         getContentResolver().query(
-                                CallLog.Calls.CONTENT_URI,
+                                uri,
                                 projection,
                                 null,
                                 null,
@@ -1656,10 +1680,12 @@ public final class JarvisDialerActivity extends Activity {
 
                 out.add(
                         new RecentRow(
+                                cursor.getLong(4),
                                 identity.displayName,
                                 number,
                                 type,
-                                date
+                                date,
+                                identity.photo
                         )
                 );
             }
@@ -1675,20 +1701,25 @@ public final class JarvisDialerActivity extends Activity {
     ) {
         LinearLayout card = rowContainer();
 
-        TextView avatar =
-                avatarInitial(row.name);
+        View avatar = avatarInitial(row.name);
+        if (row.photo != null) {
+            ImageView photo = new ImageView(this);
+            photo.setLayoutParams(avatar.getLayoutParams());
+            photo.setImageBitmap(row.photo);
+            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            avatar = photo;
+        }
 
         LinearLayout text =
                 rowTextBlock(
                         row.name,
                         recentSubtitle(row)
                 );
-        if (!row.number.trim().isEmpty()) {
-            text.setOnClickListener(v -> openRecentContact(row.number));
-            text.setContentDescription(getString(R.string.jarvis_recent_contact, row.name));
-            text.setFocusable(true);
-            avatar.setOnClickListener(v -> openRecentContact(row.number));
-        }
+        View.OnClickListener actions = v -> showNumberActions(row.number, row);
+        card.setOnClickListener(actions);
+        text.setOnClickListener(actions);
+        text.setFocusable(true);
+        avatar.setOnClickListener(actions);
 
         TextView call =
                 chip(
@@ -1710,7 +1741,7 @@ public final class JarvisDialerActivity extends Activity {
                         1f
                 )
         );
-        card.addView(call);
+        if (usableNumber(row.number)) card.addView(call);
 
         return card;
     }
@@ -1792,16 +1823,153 @@ public final class JarvisDialerActivity extends Activity {
         }
         Uri lookup = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number));
         try (Cursor cursor = getContentResolver().query(lookup,
-                new String[]{ContactsContract.PhoneLookup._ID}, null, null, null)) {
-            if (cursor != null && cursor.getCount() == 1 && cursor.moveToFirst()) {
-                recentsRefreshOnResume = true;
-                launchContactEditor(cursor.getLong(0));
+                new String[]{ContactsContract.PhoneLookup._ID, ContactsContract.PhoneLookup.LOOKUP_KEY}, null, null, null)) {
+            if (cursor == null) {
+                notice("Contacts are unavailable.");
                 return;
             }
+            if (cursor.getCount() > 1) {
+                notice("Several contacts already use this number. Choose one in Contacts.");
+                showContacts();
+                return;
+            }
+            Intent editor = cursor.moveToFirst()
+                    ? new Intent(Intent.ACTION_EDIT, ContactsContract.Contacts.getLookupUri(cursor.getLong(0), cursor.getString(1)))
+                    : new Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
+                            .putExtra(ContactsContract.Intents.Insert.PHONE, number);
+            recentsRefreshOnResume = tabRecents.isSelected();
+            contactsRefreshOnResume = tabContacts.isSelected();
+            openExternal(editor, "No Android contact editor is available.");
+            return;
         } catch (SecurityException ignored) {
-            // Permission can be revoked between the check and the query.
+            notice("Contacts permission is required.");
         }
-        Toast.makeText(this, R.string.jarvis_recent_contact_unavailable, Toast.LENGTH_SHORT).show();
+    }
+
+    private static boolean usableNumber(String number) {
+        return number.trim().matches("\\+?[0-9][0-9 .()\\-]{1,31}");
+    }
+
+    private void showNumberActions(String number, RecentRow row) {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (usableNumber(number)) {
+            labels.add("Call"); actions.add(() -> placeCall(number));
+            if (!addCallMode) {
+                labels.add("Add or edit contact"); actions.add(() -> openRecentContact(number));
+                labels.add("SMS"); actions.add(() -> openExternal(
+                        new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)), "No SMS app is available."));
+                labels.add("WhatsApp"); actions.add(() -> {
+                    try { WhatsAppBridge.openChat(this, number); }
+                    catch (IllegalArgumentException | ActivityNotFoundException error) { notice(error.getMessage()); }
+                });
+                labels.add("Copy number"); actions.add(() -> {
+                    ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+                    if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Phone number", number));
+                });
+                labels.add("Call history"); actions.add(() -> showNumberHistory(number));
+                if (defaultDialer() && BlockedNumberContract.canCurrentUserBlockNumbers(this)) {
+                    labels.add("Block or unblock"); actions.add(() -> chooseBlockAction(number));
+                }
+            }
+        }
+        if (!addCallMode && row != null && defaultDialer()) {
+            labels.add("Delete this recent entry"); actions.add(() -> confirmRemove(row));
+        }
+        if (actions.isEmpty()) { notice("No actions are available for this caller."); return; }
+        new AlertDialog.Builder(this).setTitle(usableNumber(number) ? number : "Recent call")
+                .setItems(labels.toArray(new String[0]), (dialog, position) -> actions.get(position).run())
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void showNumberHistory(String number) {
+        if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            notice("Allow call history access from Recents first.");
+            return;
+        }
+        Uri uri = Uri.withAppendedPath(CallLog.Calls.CONTENT_FILTER_URI, Uri.encode(number));
+        StringBuilder details = new StringBuilder();
+        for (RecentRow entry : loadRecents(uri, 20)) {
+            if (details.length() > 0) details.append('\n');
+            details.append(recentSubtitle(entry));
+        }
+        new AlertDialog.Builder(this).setTitle("Call history")
+                .setMessage(details.length() == 0 ? "No calls for this number." : details)
+                .setPositiveButton(android.R.string.ok, null).show();
+    }
+
+    private boolean defaultDialer() {
+        TelecomManager telecom = getSystemService(TelecomManager.class);
+        return telecom != null && getPackageName().equals(telecom.getDefaultDialerPackage());
+    }
+
+    private void chooseBlockAction(String number) {
+        new Thread(() -> {
+            try {
+                boolean blocked = BlockedNumberContract.isBlocked(this, number);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    String action = blocked ? "Unblock" : "Block";
+                    new AlertDialog.Builder(this).setTitle(action + " " + number + "?")
+                            .setPositiveButton(action, (dialog, which) -> setBlocked(number, !blocked))
+                            .setNegativeButton(android.R.string.cancel, null).show();
+                });
+            } catch (SecurityException error) {
+                runOnUiThread(() -> notice("Android denied access to blocked numbers."));
+            }
+        }, "jarvis-block-status").start();
+    }
+
+    private void setBlocked(String number, boolean block) {
+        new Thread(() -> {
+            try {
+                if (!block) {
+                    BlockedNumberContract.unblock(this, number);
+                } else {
+                    ContentValues values = new ContentValues();
+                    values.put(BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER, number);
+                    getContentResolver().insert(BlockedNumberContract.BlockedNumbers.CONTENT_URI, values);
+                }
+                boolean updated = BlockedNumberContract.isBlocked(this, number) == block;
+                runOnUiThread(() -> notice(updated ? (block ? "Number blocked." : "Number unblocked.") : "Could not update blocked numbers."));
+            } catch (SecurityException | IllegalArgumentException error) {
+                runOnUiThread(() -> notice("Android denied access to blocked numbers."));
+            }
+        }, "jarvis-block-number").start();
+    }
+
+    private void confirmRemove(RecentRow row) {
+        new AlertDialog.Builder(this).setTitle("Delete this recent entry?")
+                .setMessage("This removes one entry from the Android call log.")
+                .setPositiveButton("Delete", (dialog, which) -> removeRecent(row))
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void removeRecent(RecentRow row) {
+        if (!defaultDialer()) { notice("Only the default phone app can delete call history."); return; }
+        if (checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            pendingRemoval = row;
+            requestPermissions(new String[]{Manifest.permission.WRITE_CALL_LOG}, REQUEST_REMOVE_RECENT);
+            return;
+        }
+        try {
+            int count = getContentResolver().delete(CallLog.Calls.CONTENT_URI,
+                    CallLog.Calls._ID + "=? AND " + CallLog.Calls.DATE + "=?",
+                    new String[]{Long.toString(row.id), Long.toString(row.date)});
+            if (count != 1) notice("That call log entry is no longer available.");
+            showRecents();
+        } catch (SecurityException | IllegalArgumentException | UnsupportedOperationException error) {
+            notice("Android denied changes to the call log.");
+        }
+    }
+
+    private void openExternal(Intent intent, String error) {
+        try { startActivity(intent); }
+        catch (ActivityNotFoundException | SecurityException unavailable) { notice(error); }
+    }
+
+    private void notice(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     private void launchContactEditor(long contactId) {
@@ -1863,6 +2031,13 @@ public final class JarvisDialerActivity extends Activity {
             if (granted && !number.isEmpty()) {
                 openRecentContact(number);
             }
+            return;
+        }
+        if (requestCode == REQUEST_REMOVE_RECENT) {
+            RecentRow row = pendingRemoval;
+            pendingRemoval = null;
+            if (granted && row != null) removeRecent(row);
+            else notice("Call log write access was denied.");
             return;
         }
 
@@ -2060,6 +2235,7 @@ public final class JarvisDialerActivity extends Activity {
 
             boolean active =
                     tab == selected;
+            tab.setSelected(active);
 
             tab.setTextColor(
                     active
@@ -2462,21 +2638,27 @@ public final class JarvisDialerActivity extends Activity {
     }
 
     private static final class RecentRow {
+        final long id;
         final String name;
         final String number;
         final int type;
         final long date;
+        final Bitmap photo;
 
         RecentRow(
+                long id,
                 String name,
                 String number,
                 int type,
-                long date
+                long date,
+                Bitmap photo
         ) {
+            this.id = id;
             this.name = name;
             this.number = number;
             this.type = type;
             this.date = date;
+            this.photo = photo;
         }
     }
 }

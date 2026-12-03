@@ -51,6 +51,10 @@ public final class MainActivity extends Activity {
                 startActivity(new Intent(this, JarvisVoiceActivity.class)));
         findViewById(R.id.phoneDialer).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisDialerActivity.class)));
+        findViewById(R.id.phoneManagement).setOnClickListener(v ->
+                startActivity(new Intent(this, JarvisManagementActivity.class)));
+        findViewById(R.id.phoneBusiness).setOnClickListener(v ->
+                startActivity(new Intent(this, JarvisManagementActivity.class).putExtra("crm", true)));
 
         tts = new TextToSpeech(this, statusCode -> {
             if (statusCode == TextToSpeech.SUCCESS) {
@@ -98,8 +102,8 @@ public final class MainActivity extends Activity {
                     new Thread(() -> {
                         String result;
                         try {
-                            JSONObject health = api.health();
-                            result = getString(R.string.phone_oracle_online, health.optString("version"));
+                            api.health();
+                            result = getString(R.string.phone_oracle_online);
                         } catch (Exception ex) {
                             result = getString(R.string.jarvis_voice_oracle_failed);
                         }

@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
         <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -25,7 +26,7 @@
 
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
-<application android:allowBackup="false" android:label="JARVIS Companion" android:networkSecurityConfig="@xml/network_security_config" android:supportsRtl="true" android:theme="@style/Theme.JarvisCompanion" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
+<application android:allowBackup="false" android:label="JARVIS" android:networkSecurityConfig="@xml/network_security_config" android:supportsRtl="true" android:theme="@style/Theme.JarvisCompanion" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -86,6 +87,7 @@
             android:exported="false" />
 
         <activity android:name=".JarvisContactEditorActivity" android:exported="false" />
+        <activity android:name=".JarvisManagementActivity" android:exported="false" />
         <activity android:name=".JarvisVoiceActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
