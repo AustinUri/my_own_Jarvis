@@ -1,6 +1,88 @@
 # JARVIS tool and skill registry
 
-Verified on 28 November 2026. Paths are relative to the JARVIS checkout unless marked otherwise. `~` denotes the user's home directory.
+Lifecycle reconciled on 2 December 2026. Paths are relative to the JARVIS checkout unless marked otherwise. `~` denotes the user's home directory.
+
+## Integration lifecycle
+
+[The lifecycle manifest](skills/integration-lifecycle.json) records reviewed integration decisions. **Skills & Activity → Integration lifecycle** displays those decisions, the pinned source where known, dependencies, gaps, and linked local evidence. [The harvest lock](skills/harvest-lock.json) supplies received-only records for any source with no reviewed lifecycle entry. The historical count of 157 is an instruction catalog count.
+
+| Stage | Meaning |
+| --- | --- |
+| Received | A repository, guide, request, or local capability is recorded. |
+| Reviewed | Its purpose, fit, and limits were assessed for the stated use. |
+| Approved | The stated use is within a reviewed JARVIS scope. |
+| Integrated | An executable implementation is present and connected for that scope. |
+| Registered | A route, adapter, or instruction reference can resolve in JARVIS. |
+| Runtime-tested | A real JARVIS execution is recorded for the stated scope. |
+| Verified | An executable scope has a reviewed passing trace. The dashboard requires the trace and deliverable locally to count it. |
+| Rejected | The proposed use or specific output failed acceptance or was excluded. |
+
+Stages are recorded independently. An instruction can be registered and used as guidance. Adapted concepts such as source attribution or hook structure describe what JARVIS reused. Executable rows describe adapters that actually ran. A rejected creative output can have a mechanically passing trace. Usage counts each matching workflow or passed stage mode once per run within the dashboard's recent trace window. Reused steps and missing traces do not add observed executions. A prior verification record remains visible on a fresh clone while its ignored local trace is unavailable.
+
+### Commercial gaps first
+
+**Creative Quality and Provider Benchmarking** is a proposed shared capability. Claude Code with LM Studio is a local-model client path. Higgsfield website, image and motion capabilities are documented externally. No Higgsfield JARVIS runtime result was verified. Nori & Blink is a rejected creative prototype with preserved technical traces. [Creative production plan](docs/business/CREATIVE_QUALITY_AND_PROVIDER_BENCHMARK.md)
+
+**Business Website Package v0.1** verified two local runtime generations, locked bilingual source handoffs, and scoped synthetic browser-to-EspoCRM intake. The confirmation event is persisted only after successful record read-back. Public hosting, commercial authorization and independent creative approval remain outside the verified scope. [Sprint 02 evidence](docs/business/BUSINESS_SPRINT_02_REPORT.md)
+
+**Marketplace Research** is a local Business Operations tool. It reads a dated evidence catalog, calculates configurable ILS scenarios and saves research/compliance drafts through the existing business records API. Browser verification includes recalculation and both draft types. No marketplace login, private demand metrics or account-level eligibility check ran. [Source catalog](cloud_core/app/marketplace_evidence.json) · [Local receipt](var/business-crm/marketplace-browser-proof/receipt.json)
+
+**Factory Center pilot** uses the existing Oracle and Device Bus. An operator requests a website launch check, an authorized approver decides, and Oracle stores approved jobs until the Windows worker connects. Both clients use the same endpoint. It requires a server-owned `JARVIS_MANAGEMENT_CONFIG` JSON file with business and paired-device role grants. The desktop uses a separate enrolled management credential. Bootstrap authentication is rejected for management. The queue persists in SQLite, and passed jobs can expose scoped previews and redacted reports. The two demo workspaces and a live Oracle-to-Windows Factory job were verified on 3 December 2026. The powered-off Samsung acceptance is pending. [Receipt](var/skill-runs/20261203-132057-fbef9a3a/launch-proof.json) · [Oracle readiness](ops/business-crm/ORACLE_READINESS.md)
+
+**Business Foundation Sprint 01** audited the active instruction inventory, integration lifecycles and runtime scope. The commercial activation and provider proposals remain designs. Higgsfield and production WhatsApp have no newly verified JARVIS runtime integration. [Capability audit](docs/business/CURRENT_CAPABILITY_AUDIT.md) · [Provider matrix](docs/business/PROVIDER_INTEGRATION_MATRIX.md)
+
+**Email Automation** is a planned capability for personal and commercial Gmail and Outlook. Scope includes triage, threaded reply drafts, deduplicated EspoCRM lead intake and follow-up drafts or reminders. Personal mail and each business tenant need separate authorization and data scopes. Outbound mail requires explicit approval of the account, recipients and message. Provider connections, delivery and background scheduling are pending. [Lifecycle manifest](skills/integration-lifecycle.json)
+
+1. **Lead automation** — Hila's follow-up identifies lead-source clarity, first WhatsApp response, meeting follow-up and review requests as the first gaps to assess. Business Center now has synthetic CRM workflow evidence. Live WhatsApp Business and delivery remain pending. The supplied Drive URL is indexed as a source. This reconciliation used the pasted follow-up text.
+2. **Website delivery and marketing** — Website creation, business research, browser QA and structured marketing each have runtime evidence. Client launch, real lead capture and conversion measurement still need acceptance. The design and marketing packs remain instruction inputs.
+3. **Social and media** — Local exports and motion Reels have passing traces. Instagram saves import, native owner-analytics intake, publishing feedback, video-diffusion benchmarking and response latency remain open.
+
+JARVIS Nano is deferred to the final R&D phase. Its implementation will start from scratch in Rust on a separate branch, with measured response latency as the acceptance criterion. [Roadmap](ROADMAP.md)
+
+### December 2 source intake and proof
+
+[Source inventory](skills/integration-sources.json) uses stable source IDs and links them to existing capability IDs. It preserves access notes, the 19 pasted growth requirements and the carousel-image reference. The 115 source records include 72 inaccessible Instagram posts. The checkpoint withholds those URLs and private sharing URLs. Six additional names had no source URL. Access and review status remain separate from runtime evidence. Existing lifecycle rows and historical pins remain in place.
+
+`Verify launch readiness for website run <run-id>` reuses Website Factory's loopback browser audit and adds an asset digest and scoped secret scan. The receipt lists expected and observed results, screenshot paths and 20 security controls with explicit outcomes. The verified scope is the static local preview. Account authorization, live payment processing, data deletion and outbound integration behavior require their own acceptance. [Live proof](var/skill-runs/20261202-151738-6a926ffc/launch-proof.json)
+
+`Run the local WhatsApp lead simulation` verifies synthetic signing, duplicate suppression, consent, follow-up, booking proposals and human handoff. The seven cases passed through the Shared dashboard. There is no transport or persistent lead write. The production WhatsApp Business record stays planned. [Simulation receipt](var/skill-runs/20261202-151947-fb42ffa2/lead-simulation.json)
+
+Business Center uses one local EspoCRM instance on an internal Docker network. Its two API accounts are scoped to their own teams. The Shared dashboard is operated by one local operator who can switch profiles. Twenty and DeskcommCRM remain alternatives in the backlog. [EspoCRM core](https://github.com/espocrm/espocrm) · [EspoCRM API](https://docs.espocrm.com/development/api/) · [Twenty API](https://docs.twenty.com/developers/extend/api) · [DeskcommCRM](https://github.com/melgarafael/DeskcommCRM)
+
+For a fresh local setup, run the following in the repository. The initialization step creates credentials once under the ignored `var/business-crm/` directory. Allow EspoCRM to finish its first installation before provisioning.
+
+```powershell
+.\.venv\Scripts\python.exe ops/business-crm/bootstrap.py --init
+docker compose -p jarvis-espocrm-local --env-file var/business-crm/compose.env -f ops/business-crm/compose.yaml up -d
+.\.venv\Scripts\python.exe ops/business-crm/bootstrap.py
+```
+
+Open **Shared → + Business Center**. Select a profile and paste a passed local Website Factory run ID into **Website Factory run**. Use **Import synthetic lead**, then select the lead to update its status, book a local meeting or plan a follow-up. Enter times in UTC. Meetings and follow-ups are CRM records. Live WhatsApp, reminders, calendar availability and customer-facing dashboard accounts remain separate acceptance items.
+
+The actual dashboard acceptance ran seven traced operations, proof of CRM persistence after restarting both lab services, and six permission checks. The saved screenshot shows a local booking and follow-up. Major production controls such as dashboard account separation, real customer data handling and external integrations still require their own security review. [Acceptance](var/skill-runs/20261202-154038-577ef38e/business-acceptance.json) · [Screenshot](var/skill-runs/20261202-154038-577ef38e/business-dashboard.png)
+
+### Local Website Factory contact intake
+
+After provisioning the existing CRM profiles, create `var/business-crm/websites.json` with the reviewed site bindings and catalog. The example fees below are illustrative major currency units. Each site selects the modules it offers and owns a server-side team binding.
+
+```json
+{
+  "currency": "ILS",
+  "catalog": {
+    "site-care": {"en": "Website care", "he": "תחזוקת אתר", "one_time": 200, "monthly": 30},
+    "lead-intake": {"en": "Lead intake", "he": "קליטת פניות", "one_time": 100, "monthly": 15}
+  },
+  "sites": {
+    "20261128-162547-7ad49108": {"tenant": "alpha", "modules": ["site-care", "lead-intake"]}
+  }
+}
+```
+
+Replace the example key with the passed Website Factory run you want to enable, then open its preview from **Skills & Activity**. JARVIS adds the native Hebrew or English form when it serves that preview. The form supports multiple catalog modules, a manual **CUSTOM** quote request, and client-owned or provider-managed accounts. EspoCRM holds the consent timestamp, selected options and server-calculated one-time and monthly amounts. Business Center lists website inquiries by run and status. Visitor details stay in EspoCRM.
+
+The local endpoint accepts same-origin bounded form submissions at five attempts per site and twelve across the process per minute. Static export ZIPs have no active form. Quote approval, billing, provisioning, live deployment and multi-user dashboard authorization require separate acceptance.
+
+The new browser and CRM acceptance suite passed both cases with synthetic contacts and no external messages. It verified a Hebrew form render, English browser submission, the second site's independent catalog and CRM team, persisted quote fields, input validation and the submission rate limit. [Acceptance receipt](var/business-crm/website-acceptance-ed0c102f.json)
 
 ## Workstation orchestration
 
@@ -79,7 +161,7 @@ The Shared conversation uses `core/capabilities/router.py::workstation_workflow`
 - The existing dashboard exposes **+ Skills & Activity**. Its catalog shows the instruction IDs and task tags. It shows real workflow traces with step status, duration, artifact paths, failures and token counts when provided. Full traces are under `var/skill-runs/<id>/trace.json`. Workstation workflow turns and artifact paths are excluded from Oracle conversation mirroring.
 - Site builds use reviewed facts, local npm installation in offline mode, the existing commercial renderer and real Chromium QA. Business research checks explicitly selected public sources and flags claims without a text match. Marketing assembles two experiments from an allowlist of zero-cost options ranked by local Qwen. The coding adapter checks syntax and patch applicability before returning a proposed improvement in a review directory.
 - Open-ended animation defaults to local Qwen and surfaces failed generation. Only an explicit offline-library request selects curated content in the workstation workflow. The native LM Studio request disables reasoning, caps generated output and records model token usage. Existing CLI auto mode retains its documented offline fallback and records the reason.
-- Reel, Anime Edit, Music and WhatsApp Business IDs are reserved for future adapters. They return unavailable traces. No uploader, paid endpoint, shell tool or third-party installer was added.
+- Reel, Anime Edit and Music now have executable callbacks and passing local evidence. WhatsApp Business remains a reserved workflow without an adapter. No uploader or paid endpoint was added.
 
 Try these requests in Shared conversation.
 
@@ -110,7 +192,7 @@ The historical index is `.jarvis/skill-fabric/packs/_skill-index.json`. Its prov
 | Entry | Integration and evidence |
 | --- | --- |
 | `youtube-video-factory` | **Callable desktop agent action.** `agent/jarvis_agent.py::process` recognized an explicit request, rendered an MP4 using Piper/FFmpeg in an isolated library, and returned the real path. The skill audit subsequently passed. See `var/tool-registry-verification/var/youtube_autopilot/creative_drafts/renders/nori-5d80db32a5ac.mp4`. The offline writer has 14 curated plots. A separate attempt to write a new story with the installed local Qwen model failed during the model request. |
-| `website-factory` | **Callable local CLI.** `core.capabilities.website_factory` generated the commercial build, and `core.capabilities.website_review` passed 51 real Chrome checks across three layouts. The Desktop capability router can select the factory. The conversational dispatcher for arbitrary website creation is still open. |
+| `website-factory` | **Callable local CLI and Shared workflow.** `core.capabilities.website_factory` generated the commercial build, and `core.capabilities.website_review` passed 51 real Chrome checks across three layouts. The Shared workflow accepts new fictional or researched businesses. Client launch validation remains open. |
 | `israel-site-scout` | **Registered manual skill and callable local CLI.** `core.capabilities.lead_discovery` audited the public Elias Motors homepage with the Agent Browser adapter and returned `review_required`. It reported a page read. No lead absence, outreach, or publication was recorded. |
 | `code-review`, `code-tutor`, `project-memory`, `claude-code-local` | **Registered manual instructions.** Catalog and isolated activation verified. The existing Cloud Claude router, desktop coding tools and memory features have their own entry points. This registration adds no new tool execution or memory write. |
 | `agent-browser` | **Callable read adapter.** `core.capabilities.browser_runtime.read_page` was exercised by Site Scout, and the browser CLI was exercised by Website Factory. The capability retains its existing setup-required policy for external activation. `agent-browser/dogfood` resolves to the restored workflow instructions. The scripted local reviewer is the independently verified browser execution path. |
@@ -120,7 +202,7 @@ The historical index is `.jarvis/skill-fabric/packs/_skill-index.json`. Its prov
 | Caveman, T3 Code, OpenMausBot, Astryx, Sure | **Disabled or quarantined** in the capability registry. Some have copies or references on disk. |
 | Orbit Call Me | **External host installation.** Located under both `~/.agents/skills/orbit-call-me-phone/` and `~/.claude/skills/orbit-call-me-phone/`. Outside the 20-source harvest and not a callable JARVIS phone integration. |
 
-`core/capabilities/registry.py` records known capabilities, `status.py` applies setup/disable policy, `router.py` selects capability names, and `activator.py` catalogs or copies instruction files. `tools/registry.py::ToolRegistry` defines actual LLM-exposed desktop operations. `core/capabilities/workflows.py` lists approved sequences in plan-only mode. Cloud and Android retain separate execution paths.
+`core/capabilities/registry.py` records known capabilities, `status.py` applies setup/disable policy, `router.py` selects capability names, and `activator.py` catalogs or copies instruction files. `tools/registry.py::ToolRegistry` defines actual LLM-exposed desktop operations. `core/capabilities/workflows.py` contains planning sequences and runtime plans executed by `orchestration.py`. Cloud and Android retain separate execution paths.
 
 ## Backlog reconciliation
 

@@ -1,5 +1,36 @@
 # JARVIS roadmap
 
+## Commercial integration order
+
+**Creative Quality and Provider Benchmarking** will serve Website Factory, Creative Factory, Book Factory, Marketplace Commerce and YouTube Autopilot. Preserve the rejected Nori & Blink prototype for historical evidence and exclude its visuals from production use. Add independent review and approved-asset receipts after the Website Factory milestone, then compare local prototypes before requesting any paid provider test. [Creative production plan](docs/business/CREATIVE_QUALITY_AND_PROVIDER_BENCHMARK.md)
+
+The [Business Master Plan](docs/business/BUSINESS_MASTER_PLAN.md) governs PRE_LAUNCH planning. The [launch roadmap](docs/business/LAUNCH_ROADMAP.md) keeps external activities disabled until the founder's explicitly approved T0 and applicable reviews. [Sprint 02](docs/business/BUSINESS_SPRINT_02_REPORT.md) verified both synthetic website handoffs and local CRM intake. Next, independently review the rendered work and complete artifact/export authorization, retention and commercial enforcement before any external pilot.
+
+1. **Completed** — Merge the December 2 handoff into source and capability records, preserving access limits and prior evidence.
+2. **Completed for a static local preview** — Add an expected/actual launch-proof receipt and verify it through Shared chat. Application security controls stay open until a matching local or sandbox surface exists.
+3. **Local CRM path verified** — Shared dashboard created a synthetic lead from a verified Website Factory run, then tracked it and scheduled a meeting and follow-up in isolated EspoCRM. Both scoped teams and restart persistence were tested. Next, define production dashboard account-to-team authorization, lead capture and consent retention before any live Meta or calendar integration.
+4. **Local contact intake verified** — Website Factory contact forms persist consented leads and modular quote requests in EspoCRM. Before client launch, verify account-to-team authorization, deployment rate limits, privacy and retention, and conversion measurement. Quote approval and recurring billing remain separate.
+5. Validate authorized Instagram saves and creator analytics intake, then connect owner performance feedback to existing media planning. Keep all publication behind explicit approval.
+
+See [TOOL_REGISTRY.md](TOOL_REGISTRY.md#integration-lifecycle) for the evidence and scope of each integration.
+
+## Later integration milestones
+
+- **Infrastructure & Cost Monitoring** is backlog only. Track actual Oracle tenancy type, compute shape and allocation, CPU/RAM and storage usage, free quota headroom, and projected and incurred costs. Require a verified zero-incremental-cost budget and explicit approval before any upgrade or paid resource.
+- **Neurofeedback startup** is backlog only. Require an independent data store, access policies, secrets, and infrastructure boundary. Keep its health-related and research data outside JARVIS Business Center, CRM, shared memory, analytics, and logs. Scope, consent, retention, review, and zero-cost infrastructure approval are prerequisites.
+
+- Require a desktop and Android acceptance path for each new business capability. Bind both clients to the same tenant grants, verify server-side authorization and redaction, and test that PC-independent reads and approvals work when the Windows worker is off. Keep PC-dependent jobs in Oracle and leave port 8765 on loopback.
+- Extend the Factory Center website-check pilot with an approved agency roster and logos, CRM and quote records available in Oracle, projects, services, finances, per-business analytics, authorized artifact downloads, and recoverable worker leases. Keep existing EspoCRM records as the source and define migration and ownership before enabling live management.
+- Add Email Automation for personal and commercial Gmail and Outlook. Begin with read-only triage and drafts with independent mailbox consent. Then verify tenant-scoped EspoCRM intake, replay-safe follow-up and an auditable approval gate before any outbound send.
+
+- Review Apify and Composio terms and permissions before considering read-only, tenant-scoped adapters with a hard zero-paid-spend default. Keep external credentials and private exports local.
+- Apply the [19 pasted growth requirements](skills/integration-sources.json) to the existing Radar, marketing and media workflows. Begin with authorized owner metrics and a dashboard-native weekly brief with a rights-cleared draft. Verify attribution, denominators, time windows and missing metrics before considering official Insights integrations.
+- Evaluate HyperFrames against existing Remotion and review the remaining source candidates through the registry. LTX-Video benchmarking and response latency remain open. Claudex requires Claude Code access. Any Rust component needs a measured hot path and a compatibility benchmark before implementation.
+
+## Final R&D phase · JARVIS Nano
+
+Defer Nano until the commercial and existing JARVIS milestones are complete. Start a clean Rust implementation on `research/jarvis-nano` for that phase. Benchmark cold start and warm response latency against measurable targets before reintegration decisions. No branch, pretrained weights or implementation in the current phase.
+
 ## Active milestone · Viral Trend Intelligence
 
 Make a fresh evidence brief a prerequisite for trend-driven media production and social planning. Reuse Skill Fabric, Agent Browser, Marketing Skills and Video Lens. Keep publishing behind the existing separate approval. Trend evidence never grants rights to footage, music, characters, captions or other assets.

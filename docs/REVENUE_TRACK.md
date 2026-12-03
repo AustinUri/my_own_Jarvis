@@ -1,5 +1,7 @@
 # Revenue Track
 
+The [Business Master Plan](business/BUSINESS_MASTER_PLAN.md) covers portfolio sequencing and the PRE_LAUNCH gate. This document owns the standalone Conversation Story plan.
+
 ## Product 1 — Conversation Story
 
 A privacy-first relationship/chat analysis product built around a reusable pattern engine and pluggable AI interpretation layer.

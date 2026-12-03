@@ -1,0 +1,23 @@
+# Legal Requirements Register
+
+Israel is the proposed primary jurisdiction. Sources below were checked or identified on 3 December 2026. Statuses describe the planning disposition for JARVIS. Counsel and an accountant must assess the founder's circumstances and current law before activation.
+
+| Item | Disposition | Review and authority |
+| --- | --- | --- |
+| IDF service-related activity | PROFESSIONAL_REVIEW_REQUIRED | Confirm scope with the appropriate authority, including preparation if it falls within covered work. Follow the founder's stricter discharge and approval gate. [IDF General Staff Order 33.0115](https://www.idf.il/media/pqifxcdg/330115.pdf) |
+| Structure and registrations | PROFESSIONAL_REVIEW_REQUIRED | Determine entity, filing timing and registrations. The exempt-dealer route has eligibility conditions. [Israel Tax Authority](https://www.gov.il/en/service/request-open-exempt-dealer-via-internet) |
+| Israeli tax, VAT and records | PROFESSIONAL_REVIEW_REQUIRED | Accountant to establish status, VAT, tax, bookkeeping and when valid invoices or receipts must be issued. [Tax Authority VAT guide](https://www.gov.il/en/pages/vat-to-the-new-dealer) |
+| IP ownership and brand clearance | PROFESSIONAL_REVIEW_REQUIRED | Establish rights in contractor work, client inputs, fonts and media. Check name and trademark before adoption. [Israel Trademarks Department](https://www.gov.il/en/departments/units/trademarks_department) |
+| Open-source and AI output rights | REQUIRED | Internal release gate. Verify each dependency, model, provider tier, asset and applicable attribution or source obligations. Review infringement, exclusivity and consent separately. [SPDX](https://spdx.org/licenses/) · [Higgsfield terms](https://higgsfield.ai/terms-of-use-agreement) |
+| Service terms, client agreement, hosting and maintenance | RECOMMENDED | Counsel to draft scope, acceptance, change requests, infrastructure owner, migration and termination. Verify whether specific public disclosures are required for each offer. |
+| Privacy notice and collection disclosure | CONDITIONALLY_REQUIRED | Determine collection, purposes, mandatory vs voluntary fields, recipients, rights and applicable notices before accepting data. [PPA duty to notify](https://www.gov.il/he/pages/duty_to_notify) |
+| Data security, retention, deletion and database obligations | CONDITIONALLY_REQUIRED | Classify database, applicable security tier, registration/notification, transfers, retention/deletion and incident duties under current Israel law. [Privacy Protection Authority regulations](https://www.gov.il/en/pages/data_security_eng) · [Amendment 13](https://www.gov.il/he/pages/13_amendment) |
+| Data processing agreements and GDPR | CONDITIONALLY_REQUIRED | Determine role and territorial scope. Review GDPR Articles 3, 28 and 32 and transfer/rights obligations where applicable. [European Union regulation](https://eur-lex.europa.eu/eli/reg/2016/679/oj) |
+| Website accessibility | CONDITIONALLY_REQUIRED | Check the specific business, public service, accessible content, declarations and documented exemptions under Israeli rules. JARVIS internal QA gate applies regardless. [Commission guidance](https://www.gov.il/en/pages/internet_accessibility_regulations) |
+| Advertising accuracy and consumer protection | CONDITIONALLY_REQUIRED | Validate all commercial claims, disclosed recurring fees, remote-sale conditions and any mandatory refunds/cancellation rights. [Consumer Protection Authority](https://www.gov.il/he/pages/returns) |
+| Electronic marketing and anti-spam | PROFESSIONAL_REVIEW_REQUIRED | Obtain specific advice on consent, sender details, retention and unsubscribe before email, SMS or messaging campaigns. [Ministry of Communications FAQ](https://www.gov.il/en/pages/17052018_7) |
+| WhatsApp Business platform policies | REQUIRED | Apply platform terms when using that channel, including consent, opt-out, templates where applicable and abuse handling. [WhatsApp policy](https://business.whatsapp.com/policy) |
+| Liability, insurance and quality responsibilities | RECOMMENDED | Review liability caps, warranties, professional/cyber cover and incident allocation with counsel or broker. Use human review for AI claims, advice and client approvals. |
+| Third-party platforms and content terms | REQUIRED | Internal release gate. Verify provider, account, region, privacy, licensing, asset terms and distribution rules for each workflow. [Provider matrix](PROVIDER_INTEGRATION_MATRIX.md) |
+
+Record source date, jurisdiction, applicability, qualified owner and decision for each item before closing it. No registration or document submission was performed.
