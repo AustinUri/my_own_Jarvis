@@ -54,7 +54,7 @@ async def try_handle_claude_skill(text: str, source_device: str) -> dict | None:
             {
                 "text": text,
                 "mode": _mode(text),
-                "remote": source_device != WINDOWS_DEVICE_ID,
+                "remote": True,
                 "source_device": source_device,
                 "model": "dual" if any(x in text.lower() for x in ("עם שניהם", "both models", "dual")) else ("gemma" if any(x in text.lower() for x in ("gemma", "גמה")) else ("qwen" if any(x in text.lower() for x in ("qwen", "קוון", "קווין")) else "auto")),
             },

@@ -1,0 +1,18 @@
+:root { color-scheme: dark; background: #0b131c; color: #edf2f8; font: 16px system-ui, sans-serif; }
+body { margin: 0; }
+main { max-width: 62rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+header p { color: #8ad0f6; letter-spacing: .18em; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); margin-block: .25rem 1rem; }
+h2 { font-size: 1.15rem; margin-block: 0 .75rem; }
+article, form { background: #142231; padding: 1rem; border: 1px solid #38506a; border-radius: .65rem; }
+#login { max-width: 25rem; }
+#panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+label { display: block; margin-bottom: .75rem; }
+input { display: block; box-sizing: border-box; width: 100%; padding: .6rem; margin-top: .25rem; }
+button { min-height: 2.75rem; border: 1px solid #7f9bb8; border-radius: .4rem; background: #1a3650; color: inherit; padding: .35rem .75rem; cursor: pointer; }
+button:hover { background: #265071; }
+button:focus-visible, input:focus-visible { outline: 2px solid #8ad0f6; outline-offset: 2px; }
+.toolbar, .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.row { border-top: 1px solid #38506a; padding-block: .5rem; justify-content: space-between; overflow-wrap: anywhere; }
+dialog { border: 1px solid #7f9bb8; border-radius: .65rem; background: #142231; color: inherit; }
+dialog::backdrop { background: #090e15cc; }

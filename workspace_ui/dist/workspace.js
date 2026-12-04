@@ -254,6 +254,12 @@ function renderAgentMonitoring(body){
       agentMonitoring?'Monitoring sample unavailable.':'Refresh to read local usage.');
   }
   line('Remote instructions and approvals are disabled pending Owner/Admin authorization.');
+  const admin=document.createElement('a');
+  admin.href='http://localhost:18733/';
+  admin.target='_blank';
+  admin.rel='noopener noreferrer';
+  admin.textContent='Admin Center (private connection)';
+  panel.append(admin);
   body.append(panel);
 }
 function renderWidget(id){const key=CSS.escape(id);const el=document.querySelector(`.widget[data-id="${key}"], [data-workspace-panel="${key}"]`);if(el)renderWidgetInto(el,id)}

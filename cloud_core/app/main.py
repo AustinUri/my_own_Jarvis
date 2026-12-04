@@ -26,6 +26,7 @@ from .device_events import device_event_store
 from .caller_intelligence import CallerIntelligence
 from .management import lifespan as management_lifespan, router as management_router
 from .monitoring import router as monitoring_router
+from .admin_identity import stopped
 from .phone_pairing import (
     router as phone_pairing_router,
     validate_device_token,
@@ -482,6 +483,14 @@ async def run_device_job(
     ),
     _: bool = Depends(require_auth),
 ):
+    if body.job_type not in {
+        "reasoning", "phone.capabilities", "phone.calendar_upcoming", "phone.contacts_search",
+        "phone.call_history", "phone.call", "phone.jarvis_voice_invite", "phone.whatsapp_compose",
+        "phone.alarm_set",
+    }:
+        raise HTTPException(403, "This job is outside the legacy Device Bus allowlist.")
+    if stopped():
+        raise HTTPException(423, "Cloud automation is paused.")
     if not device_manager.is_connected(device_id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -559,6 +568,11 @@ async def device_socket(
 
         while True:
             message = await websocket.receive_text()
+
+            if not validate_device_token(device_id, authorization):
+                await websocket.close(code=1008)
+                device_manager.disconnect(device_id, websocket)
+                return
 
             if message.strip().lower() == "ping":
                 await websocket.send_json({

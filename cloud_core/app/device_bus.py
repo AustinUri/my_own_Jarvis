@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import WebSocket
+from .admin_identity import device_revoked, stopped
 
 
 class DeviceManager:
@@ -83,6 +84,8 @@ class DeviceManager:
         payload: dict,
         timeout: float = 240.0,
     ) -> dict:
+        if stopped() or device_revoked(device_id):
+            raise ConnectionError("Cloud automation is paused or this device was revoked.")
         ws = self.connections.get(device_id)
 
         if ws is None:

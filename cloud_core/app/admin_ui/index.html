@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Center · JARVIS</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><p>JARVIS</p><h1>Admin Center</h1></header>
+    <p id="status" role="status"></p>
+    <form id="login" hidden>
+      <label>Username <input id="name" autocomplete="username" required maxlength="40"></label>
+      <label>Passphrase <input id="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <label>Authenticator code <input id="otp" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}"></label>
+      <button>Sign in</button>
+    </form>
+    <section id="dashboard" hidden>
+      <div class="toolbar"><button id="refresh">Refresh</button><button id="logout">Sign out</button></div>
+      <div id="panels"></div>
+    </section>
+    <dialog id="confirm">
+      <form id="step">
+        <h2 id="intent"></h2>
+        <label>Fresh authenticator code
+          <input id="fresh" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}">
+        </label>
+        <div class="toolbar"><button>Confirm</button><button id="cancel" type="button">Cancel</button></div>
+        <p id="action-error" role="status"></p>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

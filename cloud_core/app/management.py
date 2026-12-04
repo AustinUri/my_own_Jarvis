@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .device_bus import device_manager
 from .phone_pairing import validate_device_token
+from .admin_identity import stopped
 from . import management_crm as crm
 from . import management_commerce as commerce
 from . import management_marketplace as marketplace
@@ -269,6 +270,8 @@ def decide(device: str, business: str, job: str, body: Decision, authorization: 
     scopes, database = scoped(device, authorization)
     if scopes.get(business, ({}, None))[1] != 'approver':
         raise HTTPException(403, 'Approval is forbidden.')
+    if os.getenv('JARVIS_ADMIN_DB'):
+        raise HTTPException(403, 'Open the private Admin Center for human approval and step-up authentication.')
     state = 'queued' if body.approved else 'declined'
     with closing(connection(database)) as db, db:
         updated = db.execute('UPDATE management_jobs SET status=? WHERE business=? AND id=? AND status=?',
@@ -291,6 +294,8 @@ async def dispatch():
 
 
 async def dispatch_one():
+    if stopped():
+        return
     businesses, _, database = settings()
     with closing(connection(database)) as db, db:
         row = db.execute('''UPDATE management_jobs SET status='running'
