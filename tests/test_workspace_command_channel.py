@@ -1,7 +1,7 @@
 import unittest
 from threading import Event
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -56,3 +56,17 @@ class WorkspaceCommandChannelTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/profiles/Test", json={}).status_code, 403)
         self.assertEqual(self.client.get("/api/health", headers={"Host": "localhost:18931"}).status_code, 403)
         self.profiles.save.assert_not_called()
+
+    def test_listing_download_preserves_binary_and_requires_local_same_origin(self):
+        with TestClient(self.server.app, base_url=self.origin, client=('127.0.0.1', 49152)) as local:
+            action = {'business': 'alpha', 'listing_export': 'a'*32}
+            with patch('workspace.management_client.request', return_value=(200, b'PK\x03\x04fixture')) as upstream:
+                rejected = local.post('/api/management', json=action, headers={'Origin': 'http://foreign.test'})
+                self.assertEqual(rejected.status_code, 403)
+                upstream.assert_not_called()
+                response = local.post('/api/management', json=action, headers={'Origin': self.origin})
+                upstream.assert_called_once_with(action)
+                self.assertEqual(response.content, b'PK\x03\x04fixture')
+                self.assertEqual(response.headers['Content-Type'], 'application/zip')
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                self.assertIn('attachment', response.headers['Content-Disposition'])

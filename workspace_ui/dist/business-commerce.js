@@ -1,4 +1,5 @@
 import { renderMarketplaceResearch } from './marketplace-research.js'
+import { renderListingFactory, showListingPackage } from './listing-factory.js'
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[ch])
@@ -11,6 +12,7 @@ export async function renderCommerce(target,business,api) {
   target.innerHTML = `<p>PRE_LAUNCH · Synthetic records only</p>
     <button type="button" data-marketplace-research>Marketplace research</button>
     <section data-marketplace-panel hidden></section>
+    ${writable?'<button type="button" data-listing-factory>Listing Factory</button><section data-listing-panel hidden></section>':''}
     <details><summary>Product profitability</summary><div data-profit></div></details>
     <form class="commerce-filters"><label>Collection <select name="kind" disabled></select></label>
     <label>Search by name <input name="q" type="search" maxlength="100"></label>
@@ -30,6 +32,13 @@ export async function renderCommerce(target,business,api) {
     panel.hidden=!panel.hidden
     event.target.setAttribute('aria-expanded',String(!panel.hidden))
     if(!panel.hidden && !panel.childNodes.length)await renderMarketplaceResearch(panel,send,writable)
+  }
+  const listingFactory=find('[data-listing-factory]')
+  if(listingFactory)listingFactory.onclick=async()=>{
+    const panel=find('[data-listing-panel]')
+    panel.hidden=!panel.hidden
+    listingFactory.setAttribute('aria-expanded',String(!panel.hidden))
+    if(!panel.hidden&&!panel.childNodes.length)await renderListingFactory(panel,send,business.id)
   }
 
   async function summary() {
@@ -74,10 +83,10 @@ export async function renderCommerce(target,business,api) {
     detail.innerHTML=`<h4>${esc(row.name)}</h4><p>${esc(row.notes)}</p>
       ${row.reference?`<p>Reference · ${esc(row.reference)}</p>`:''}${row.due?`<p>Due · ${esc(row.due)}</p>`:''}
       ${row.amount_minor!=null?`<p>${esc(number(row.amount_minor))}</p>`:''}
-      ${writable&&['draft','rejected'].includes(row.state)?'<button type="button" data-edit>Edit draft</button>':''}
+      ${writable&&!row.listing_factory&&['draft','rejected'].includes(row.state)?'<button type="button" data-edit>Edit draft</button>':''}
       ${actions.map(action=>`<button type="button" data-action="${action}">${action[0].toUpperCase()+action.slice(1)}</button>`).join('')}
       ${moves.map(stage=>`<button type="button" data-action="advance" data-stage="${esc(stage)}">Move to ${esc(stage)}</button>`).join('')}
-      <dl data-related></dl><h5>Audit history</h5><ol data-history></ol>`
+      <div data-listing-package></div><dl data-related></dl><h5>Audit history</h5><ol data-history></ol>`
     if(find('[data-edit]'))find('[data-edit]').onclick=()=>edit(kind,row)
     detail.querySelectorAll('[data-action]').forEach(button=>button.onclick=async()=>{
       const {action,stage}=button.dataset
@@ -88,6 +97,11 @@ export async function renderCommerce(target,business,api) {
       } catch(error) {status.textContent=error.message;button.disabled=false}
     })
     try {
+      if(row.listing_factory){
+        const snapshot=await send({listing_details:row.id})
+        if(active!==generation)return
+        showListingPackage(find('[data-listing-package]'),snapshot,business.id,writable)
+      }
       const {events}=await send({commerce_id:row.id})
       if(active!==generation)return
       find('[data-history]').innerHTML=events.map(event=>

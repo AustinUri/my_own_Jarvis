@@ -19,6 +19,7 @@ from . import management_crm as crm
 from . import management_commerce as commerce
 from . import management_marketplace as marketplace
 from . import marketplace_discovery
+from . import marketplace_listing
 
 
 def private_response(response: Response):
@@ -165,6 +166,36 @@ def marketplace_discover(request: Request, device: str, business: str, body: mar
                          authorization: str | None = Header(default=None)):
     commerce_scope(request, device, authorization, business)
     return marketplace_discovery.discover(body)
+
+
+@router.post('/{device}/businesses/{business}/commerce/listing-factory')
+def listing_prepare(request: Request, device: str, business: str, body: marketplace_listing.Brief,
+                    authorization: str | None = Header(default=None)):
+    database, _ = commerce_scope(request, device, authorization, business, write=True)
+    with commerce.transaction(connection, database) as db:
+        return marketplace_listing.prepare(db, business, device, body)
+
+
+@router.get('/{device}/businesses/{business}/commerce/listing-factory/{ident}')
+def listing_details(request: Request, device: str, business: str, ident: str = ApiPath(pattern=commerce.ID),
+                    authorization: str | None = Header(default=None)):
+    database, _ = commerce_scope(request, device, authorization, business)
+    with closing(connection(database)) as db:
+        commerce.schema(db)
+        return marketplace_listing.inspect(db, business, ident)
+
+
+@router.get('/{device}/businesses/{business}/commerce/listing-factory/{ident}/export')
+def listing_package(request: Request, device: str, business: str, ident: str = ApiPath(pattern=commerce.ID),
+                    authorization: str | None = Header(default=None)):
+    database, _ = commerce_scope(request, device, authorization, business, write=True)
+    with commerce.transaction(connection, database) as db:
+        package = marketplace_listing.export(db, business, ident)
+        commerce.audit(db, business, ident, device, 'listing-export', commerce.record(db, business, ident)['version'])
+    return Response(package, media_type='application/zip', headers={
+        'Cache-Control': 'no-store', 'Content-Disposition': f'attachment; filename="listing-{ident}.zip"',
+        'X-Content-Type-Options': 'nosniff',
+    })
 
 
 @router.get('/{device}/businesses/{business}/commerce/records/{kind}')

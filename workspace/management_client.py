@@ -36,6 +36,7 @@ def request(action=None):
         return 503, {'error': 'The Windows management device ID is invalid.'}
     path = '/api/v1/management/' + device + '/businesses'
     body = None
+    listing_export = False
     if action is not None:
         business = action.get('business', '')
         if not isinstance(business, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,39}', business):
@@ -51,6 +52,17 @@ def request(action=None):
         elif action.keys() == {'business', 'marketplace_discovery'} and isinstance(action['marketplace_discovery'], dict):
             path += '/commerce/marketplace/discover'
             body = action['marketplace_discovery']
+        elif action.keys() == {'business', 'listing_factory'} and isinstance(action['listing_factory'], dict):
+            path += '/commerce/listing-factory'
+            body = action['listing_factory']
+        elif action.keys() in ({'business', 'listing_details'}, {'business', 'listing_export'}):
+            listing_export = 'listing_export' in action
+            ident = action.get('listing_export' if listing_export else 'listing_details')
+            if not isinstance(ident, str) or not re.fullmatch(r'[a-f0-9]{32}', ident):
+                return 400, {'error': 'Select a listing draft.'}
+            if listing_export and local_port is None:
+                return 403, {'error': 'Listing packages are available only in the synthetic local lab.'}
+            path += '/commerce/listing-factory/' + ident + ('/export' if listing_export else '')
         elif ('commerce_kind' in action and isinstance(action['commerce_kind'], str)
               and re.fullmatch(r'[a-z]{2,20}', action['commerce_kind'])):
             path += '/commerce/records/' + action['commerce_kind']
@@ -89,6 +101,12 @@ def request(action=None):
                                    'Accept': 'application/json'})
         timeout = 18 if path.endswith('/marketplace/discover') else 12
         with build_opener(ProxyHandler({}), NoRedirect()).open(message, timeout=timeout) as response:
+            if listing_export:
+                limit = 17 * 1024 * 1024
+                payload = response.read(limit + 1)
+                if response.headers.get_content_type() != 'application/zip' or len(payload) > limit:
+                    return 502, {'error': 'The listing package has an unexpected format or size.'}
+                return response.status, payload
             return response.status, json.loads(response.read(512_000))
     except HTTPError as error:
         if '/commerce' in path and error.code in (403, 404, 409, 422):

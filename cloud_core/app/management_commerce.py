@@ -95,6 +95,8 @@ def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS management_commerce_requests (
         business TEXT NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
         record TEXT NOT NULL, PRIMARY KEY (business, request_id))''')
+    from .marketplace_listing import schema as listing_schema
+    listing_schema(db)
 
 
 @contextmanager
@@ -205,6 +207,10 @@ def save(db, business, device, kind, change):
     verified_links(db, business, kind, data, check_crm=True)
     if change.id:
         current = record(db, business, change.id)
+        if current['kind'] == 'listing':
+            from .marketplace_listing import saved
+            if saved(db, business, change.id):
+                raise HTTPException(409, 'Generate a revised Listing Factory draft instead of editing the approval snapshot.')
         if (current['kind'] != kind or current['state'] not in ('draft', 'rejected')
                 or current['version'] != change.version):
             raise HTTPException(409, 'This record changed or is locked for review. Reload it.')
@@ -255,6 +261,16 @@ def transition(db, business, device, role, ident, change):
         if change.action == 'approve':
             if any(item['state'] != 'approved' for item in links.values()):
                 raise HTTPException(409, 'Approve related records first.')
+            if row['kind'] == 'listing':
+                from .marketplace_listing import saved, verified
+                package = saved(db, business, ident)
+                if package:
+                    creator = db.execute('''SELECT device FROM management_commerce_audit
+                        WHERE business=? AND record=? AND action='created' ORDER BY seq LIMIT 1''',
+                                         (business, ident)).fetchone()
+                    if not creator or creator['device'] == device:
+                        raise HTTPException(403, 'A different reviewer must approve the listing draft.')
+                    verified(db, business, package)
             if row['kind'] in {'license', 'ip', 'research', 'contract', 'asset', 'compliance'} and not data.reference:
                 raise HTTPException(422, 'Add an evidence reference before approval.')
             if row['kind'] == 'compliance' and not data.due:
@@ -302,7 +318,12 @@ def listing(db, business, kind, query, state, stage, offset):
         AND (?='' OR state=?) AND (?='' OR json_extract(payload,'$.stage')=?)
         AND (?='' OR instr(lower(json_extract(payload,'$.name')), lower(?))>0)
         ORDER BY rowid DESC LIMIT 41 OFFSET ?''', (business, kind, state, state, stage, stage, query, query, offset)).fetchall()
-    return {'records': [output(row) for row in rows[:40]], 'next_offset': offset + 40 if len(rows) == 41 else None}
+    records = [output(row) for row in rows[:40]]
+    if kind == 'listing':
+        from .marketplace_listing import saved
+        for entry in records:
+            entry['listing_factory'] = saved(db, business, entry['id']) is not None
+    return {'records': records, 'next_offset': offset + 40 if len(rows) == 41 else None}
 
 
 def history(db, business, ident):

@@ -13,7 +13,7 @@ const rate = key => key.endsWith('_rate') || ['returns_reserve','vat_in_price','
 const major = new Intl.NumberFormat(undefined,{style:'currency',currency:'ILS'})
 const activeId = () => crypto.randomUUID().replaceAll('-','')
 
-function scenarioFields(values) {
+export function scenarioFields(values) {
   return `<label>Scenario currency <select name="currency">
     ${['USD','ILS','EUR'].map(code=>`<option ${code===values.currency?'selected':''}>${code}</option>`).join('')}</select></label>
     ${Object.entries(labels).map(([key,label])=>`<label>${esc(label)} <input type="number" name="${key}"
@@ -23,7 +23,7 @@ function scenarioFields(values) {
       value="${values[key]==null?'':rate(key)?Number((Number(values[key])*100).toFixed(2)):esc(values[key])}"></label>`).join('')}`
 }
 
-function scenarioValues(entries) {
+export function scenarioValues(entries) {
   return Object.fromEntries([...entries].filter(([key,value])=>value!=='' || key==='royalty_rate').map(([key,value])=>[key,
     key==='monthly_units'||key==='initial_inventory'?Number(value):
     rate(key)?value===''?null:(Number(value)/100).toFixed(4):value]))

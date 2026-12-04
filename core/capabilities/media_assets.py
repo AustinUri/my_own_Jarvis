@@ -11,7 +11,7 @@ VIDEO = {'.mp4', '.mov', '.mkv', '.webm', '.png', '.jpg', '.webp'}
 AUDIO = {'.wav', '.mp3', '.flac', '.m4a'}
 
 
-def authorized(root, name, *, scope='edit'):
+def authorized(root, name, *, scope='edit', extra_extensions=(), maximum=500 * 1024 * 1024):
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,48}', name):
         raise ValueError('Use a lowercase media project name containing letters, numbers or hyphens.')
     inbox = root / 'var' / 'media-inbox'
@@ -29,8 +29,8 @@ def authorized(root, name, *, scope='edit'):
         if not isinstance(file, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ._-]{1,95}', file):
             raise ValueError('Use a simple filename inside the selected media project.')
         path = project / file
-        if (path.resolve() != path or path.suffix.lower() not in VIDEO | AUDIO or not path.is_file()
-                or not 0 < path.stat().st_size <= 500 * 1024 * 1024):
+        if (path.resolve() != path or path.suffix.lower() not in VIDEO | AUDIO | set(extra_extensions)
+                or not path.is_file() or not 0 < path.stat().st_size <= maximum):
             raise ValueError(f'Unsupported, missing or oversized media file: {file}.')
         if (row.get('authorization') not in ('owned', 'licensed') or not isinstance(row.get('scope'), list)
                 or scope not in row['scope'] or not str(row.get('credit', '')).strip()

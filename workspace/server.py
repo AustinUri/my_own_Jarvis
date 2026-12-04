@@ -12,7 +12,7 @@ import psutil
 
 from core.resource_governor import ResourceGovernor
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -174,6 +174,10 @@ class WorkspaceServer:
                 except ValueError:
                     return inquiry_error("Invalid management request.", 400)
             code, data = await run_in_threadpool(oracle_management, action)
+            if isinstance(data, bytes):
+                return Response(data, status_code=code, media_type="application/zip",
+                                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                                         "Content-Disposition": 'attachment; filename="listing-package.zip"'})
             return JSONResponse(data, status_code=code, headers={"Cache-Control": "no-store"})
 
         @app.get("/skill-artifacts/{ident}/{kind}/{member:path}")
