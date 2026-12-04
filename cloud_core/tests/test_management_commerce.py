@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -8,11 +9,95 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from cloud_core.app import main, management, phone_pairing
+from cloud_core.app import main, management, marketplace_discovery as discovery, phone_pairing
 from cloud_core.app.management_marketplace import Scenario, calculate, ranked
 
 
 class CommerceTests(unittest.TestCase):
+    def test_marketplace_discovery_sources_rank_and_tenant_draft(self):
+        now = datetime.now(timezone.utc)
+        oldest = now.date() - timedelta(days=60)
+        recent = now.date() - timedelta(days=2)
+        scenario = {'price': '27.50', 'currency': 'USD', 'fx_to_ils': '3.60',
+                    'monthly_units': 15, 'product_cost': '8', 'fulfillment': '5', 'upfront': '80'}
+        payload = {
+            'query': 'Orienteering', 'pod_format': 'tote bag',
+            'offers': [{'model': 'pod', 'channel': 'etsy', 'scenario': scenario},
+                       {'model': 'digital', 'channel': 'gumroad', 'scenario': {**scenario, 'product_cost': '0'}}],
+            'observations': [{'channel': 'etsy', 'url': 'https://www.etsy.com/listing/10?private=fixture',
+                              'observed_on': oldest.isoformat(), 'metric': 'reported-sales-30d', 'count': 90}],
+            'suppliers': [{'name': 'Example supplier', 'catalog': 'https://supplier.example/catalog',
+                           'product': 'Example product', 'reviewed_on': recent.isoformat(), 'unit_quote': '6.00'}],
+        }
+        def public_source(url, maximum, headers=None):
+            if url.startswith(discovery.WIKI):
+                return {'items': [{'timestamp': f'{recent-timedelta(days=index):%Y%m%d}00', 'views': 101}
+                                  for index in range(30)]}
+            if url.startswith(discovery.BOOKS):
+                return {'numFound': 1, 'docs': [{'title': 'Fixture book', 'key': '/works/OL123W'}]}
+            if url.startswith(discovery.APPLE_BOOKS):
+                return {'results': [{'kind': 'ebook', 'trackName': 'Orienteering for Beginners',
+                                     'trackViewUrl': 'https://books.apple.com/us/book/id100',
+                                     'price': 2.99, 'currency': 'USD'}]}
+            if url == discovery.PRINTFUL:
+                return {'result': [{'id': 999, 'title': 'Canvas tote bag', 'type_name': 'Bags'}]}
+            if url == discovery.PRINTFUL + '/999':
+                return {'result': {'product': {'id': 999, 'title': 'Canvas tote bag', 'currency': 'USD'},
+                                   'variants': [{'in_stock': True, 'price': '12.00'}]}}
+            self.fail('Unexpected outbound request: ' + url)
+
+        self.addCleanup(discovery.printful_catalog.cache_clear)
+        self.addCleanup(discovery.book_response.cache_clear)
+        self.addCleanup(discovery.apple_catalog.cache_clear)
+        with (patch.object(discovery, 'read', side_effect=public_source),
+              patch.dict(os.environ, {'JARVIS_EBAY_PUBLIC_BROWSE_TOKEN': ''})):
+            result = self.request('/marketplace/discover', payload, device='viewer')
+            self.request('/marketplace/discover', payload, device='reviewer', expected=403)
+            self.request('/marketplace/discover', payload, business='ordinary', expected=404)
+            self.request('/marketplace/discover', {**payload, 'offers': payload['offers'][:1]*2}, expected=422)
+            forged = {**payload, 'observations': [{**payload['observations'][0], 'url': 'https://www.etsy.com.evil.example/'}]}
+            self.request('/marketplace/discover', forged, expected=422)
+        self.assertEqual(result['mode'], 'PRE_LAUNCH')
+        self.assertEqual(result['evidence']['topic']['views_30d'], 3030)
+        self.assertEqual(result['evidence']['pod']['base_price_min'], '12.00')
+        self.assertEqual(result['evidence']['apple_books']['sample_count'], 1)
+        self.assertEqual(result['evidence']['ebay']['status'], 'not-configured')
+        self.assertEqual(result['opportunities'][0]['channel'], 'gumroad')
+        pod = next(row for row in result['opportunities'] if row['channel'] == 'etsy' and row['model'] == 'pod')
+        self.assertIsNone(pod['reported_sales_30d'])
+        self.assertIn('below', pod['financial_warning'])
+        self.assertNotIn('private=fixture', json.dumps(result))
+        self.assertNotIn('verified-catalog', result['supplier_leads'][0]['confidence'])
+        saved = self.request('/records/research', pod['research_draft'])
+        self.assertEqual(saved['state'], 'draft')
+        self.request('/records/research', pod['research_draft'], device='viewer', expected=403)
+        self.assertEqual(self.request('/records/research', business='beta', device='reviewer')['records'], [])
+
+    def test_marketplace_discovery_never_invents_missing_metrics_or_costs(self):
+        with (patch.object(discovery, 'read', side_effect=TimeoutError()),
+              patch.dict(os.environ, {'JARVIS_EBAY_PUBLIC_BROWSE_TOKEN': ''})):
+            result = self.request('/marketplace/discover', {'query': 'Fermentation', 'pod_format': 'Notebook'})
+        self.assertEqual(result['evidence']['topic']['status'], 'unavailable')
+        self.assertEqual(result['evidence']['pod']['status'], 'unavailable')
+        self.assertTrue(all(item['score'] is None and item['competition'] is None
+                            and item['reported_sales_30d'] is None for item in result['opportunities']))
+
+    def test_ebay_asking_prices_are_never_reported_as_sales(self):
+        now = datetime.now(timezone.utc)
+        with patch.object(discovery, 'read', return_value={'total': 51, 'itemSummaries': [
+            {'itemWebUrl': 'https://www.ebay.com/itm/12?tracking=fixture',
+             'title': 'Fixture listing', 'price': {'value': '21.00', 'currency': 'USD'}},
+            {'itemWebUrl': 'https://example.org/path', 'title': 'Wrong host'},
+        ]}) as fetch:
+            listings = discovery.ebay('Gardening gloves', 'fixture-browse', now)
+        self.assertEqual(listings['count'], 51)
+        self.assertEqual(len(listings['listings']), 1)
+        self.assertEqual(listings['listings'][0]['url'], 'https://www.ebay.com/itm/12')
+        self.assertNotIn('fixture-browse', json.dumps(listings))
+        self.assertNotIn('sold_units', listings)
+        self.assertTrue(fetch.call_args.args[0].startswith(discovery.EBAY))
+        self.assertEqual(fetch.call_args.args[2]['Authorization'], 'Bearer fixture-browse')
+
     def test_marketplace_tax_currency_royalties_and_blocked_scope(self):
         case = Scenario(price='118', fx_to_ils=1, currency='ILS', monthly_units=10, platform_rate='.10',
                         platform_fixed=2, vat_in_price='.18', product_cost=30, fulfillment=5,

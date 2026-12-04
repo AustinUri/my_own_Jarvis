@@ -18,6 +18,7 @@ from .admin_identity import stopped
 from . import management_crm as crm
 from . import management_commerce as commerce
 from . import management_marketplace as marketplace
+from . import marketplace_discovery
 
 
 def private_response(response: Response):
@@ -149,7 +150,7 @@ def commerce_catalog(request: Request, device: str, business: str, authorization
 @router.get('/{device}/businesses/{business}/commerce/marketplace')
 def marketplace_catalog(request: Request, device: str, business: str, authorization: str | None = Header(default=None)):
     commerce_scope(request, device, authorization, business)
-    return marketplace.ranked()
+    return {**marketplace.ranked(), 'discovery_options': marketplace_discovery.options()}
 
 
 @router.post('/{device}/businesses/{business}/commerce/marketplace')
@@ -157,6 +158,13 @@ def marketplace_estimate(request: Request, device: str, business: str, body: mar
                          authorization: str | None = Header(default=None)):
     commerce_scope(request, device, authorization, business)
     return marketplace.estimate(body)
+
+
+@router.post('/{device}/businesses/{business}/commerce/marketplace/discover')
+def marketplace_discover(request: Request, device: str, business: str, body: marketplace_discovery.Discovery,
+                         authorization: str | None = Header(default=None)):
+    commerce_scope(request, device, authorization, business)
+    return marketplace_discovery.discover(body)
 
 
 @router.get('/{device}/businesses/{business}/commerce/records/{kind}')

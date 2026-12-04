@@ -48,6 +48,9 @@ def request(action=None):
                 action['marketplace'] is None or isinstance(action['marketplace'], dict)):
             path += '/commerce/marketplace'
             body = action['marketplace']
+        elif action.keys() == {'business', 'marketplace_discovery'} and isinstance(action['marketplace_discovery'], dict):
+            path += '/commerce/marketplace/discover'
+            body = action['marketplace_discovery']
         elif ('commerce_kind' in action and isinstance(action['commerce_kind'], str)
               and re.fullmatch(r'[a-z]{2,20}', action['commerce_kind'])):
             path += '/commerce/records/' + action['commerce_kind']
@@ -84,7 +87,8 @@ def request(action=None):
         message = Request(origin + path, data=None if body is None else json.dumps(body).encode(),
                           headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json',
                                    'Accept': 'application/json'})
-        with build_opener(ProxyHandler({}), NoRedirect()).open(message, timeout=12) as response:
+        timeout = 18 if path.endswith('/marketplace/discover') else 12
+        with build_opener(ProxyHandler({}), NoRedirect()).open(message, timeout=timeout) as response:
             return response.status, json.loads(response.read(512_000))
     except HTTPError as error:
         if '/commerce' in path and error.code in (403, 404, 409, 422):
