@@ -309,6 +309,14 @@ async def heartbeat(websocket):
         await websocket.send("ping")
 
 
+async def monitoring_loop():
+    from cloud_client.monitoring import publish
+
+    while True:
+        await asyncio.to_thread(publish)
+        await asyncio.sleep(60)
+
+
 _WINDOWS_DEVICE_INSTANCE_LOCK = None
 
 
@@ -377,6 +385,7 @@ async def run():
                 heartbeat_task = asyncio.create_task(
                     heartbeat(websocket)
                 )
+                monitor_task = asyncio.create_task(monitoring_loop()) if os.getenv('JARVIS_MONITOR_PUBLISH') == '1' else None
 
                 try:
                     while True:
@@ -399,11 +408,18 @@ async def run():
 
                 finally:
                     heartbeat_task.cancel()
+                    if monitor_task:
+                        monitor_task.cancel()
 
                     try:
                         await heartbeat_task
                     except asyncio.CancelledError:
                         pass
+                    if monitor_task:
+                        try:
+                            await monitor_task
+                        except asyncio.CancelledError:
+                            pass
 
         except KeyboardInterrupt:
             print(

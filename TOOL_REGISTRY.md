@@ -86,6 +86,10 @@ The new browser and CRM acceptance suite passed both cases with synthetic contac
 
 ## Workstation orchestration
 
+### PhoneBox-inspired agent monitoring
+
+[PhoneBox](https://github.com/ersinkoc/phonebox) was reviewed and its monitoring concepts were adapted into executable JARVIS Windows and Android views using the existing Oracle pairing. The local collector reads Codex quota events and task states, operator-recorded Claude quotas, Claude process presence and workstation resource measurements. Oracle applies paired-device grants to redacted snapshots. Remote instructions and approvals are disabled. [Activation and MIT attribution](docs/PHONEBOX_MONITORING.md) · [Runtime tests](cloud_core/tests/test_monitoring.py)
+
 ### Viral Trend Intelligence
 
 The local `viral-trend-intelligence` adapter runs in Shared chat via `Refresh Viral Radar for trend profile music`. Profiles are defined in `skills/viral-trend-intelligence/profiles.json`. Copy the entire file to `var/viral-trends/profiles.json` to customize it. Run `python -m core.capabilities.viral_trends --profile music --watch` for a six-hour foreground schedule. Snapshot history stays under `var/viral-trends/`.

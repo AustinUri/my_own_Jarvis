@@ -99,6 +99,9 @@ public final class JarvisHomeActivity extends Activity {
         root.addView(card("Business Center", "Businesses, leads, clients, meetings, services and quotes",
                 v -> startActivity(new Intent(this, JarvisManagementActivity.class).putExtra("crm", true))),
                 margins(0, 0, 0, dp(12)));
+        root.addView(card("Agent monitoring", "Agent status, usage, quota alerts and PC resources",
+                v -> startActivity(new Intent(this, JarvisMonitoringActivity.class))),
+                margins(0, 0, 0, dp(12)));
 
         root.addView(
                 card(

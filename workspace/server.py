@@ -134,6 +134,21 @@ class WorkspaceServer:
         async def snapshot() -> JSONResponse:
             return JSONResponse(self.snapshot_provider())
 
+        @app.get("/api/monitoring/local")
+        async def local_monitoring(request: Request) -> JSONResponse:
+            from cloud_client.monitoring import snapshot as collect_monitoring
+            from cloud_core.app.monitoring_status import present
+            from psutil import Error as ProcessError
+
+            if (not request.client or request.client.host != "127.0.0.1"
+                    or request.headers.get("sec-fetch-site") == "cross-site"):
+                return inquiry_error("Local dashboard access required.", 403)
+            try:
+                sample = await run_in_threadpool(collect_monitoring)
+            except (OSError, ProcessError):
+                sample = None
+            return JSONResponse(present(sample), headers={"Cache-Control": "no-store"})
+
         @app.get("/api/widgets")
         async def widgets() -> JSONResponse:
             manifest = self.base_dir / "workspace_ui" / "widget_manifest.json"

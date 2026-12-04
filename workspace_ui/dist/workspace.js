@@ -199,6 +199,63 @@ function smartInsert(id){const layout=activeLayout();if(layout.some(x=>x.id===id
 }
 function showWidget(id){if(!WIDGETS[id])return;if(!unified.isCommand()&&unified.showPanel(id))return;state.hidden[state.workspace]=activeHidden().filter(x=>x!==id);smartInsert(id);save();renderToolbar();renderWorkspace()}
 function hideWidget(id){if(id==='camera'&&state.cameraStream)stopCamera();if(!unified.isCommand()){if(unified.panel()===id)unified.go('overview');return}state.hidden[state.workspace]=[...new Set([...activeHidden(),id])];save();renderToolbar();renderWorkspace()}
+let agentMonitoring=null, agentMonitoringBusy=false, agentMonitoringError=false;
+function renderAgentMonitoring(body){
+  const panel=document.createElement('section');
+  panel.className='governor-card';
+  const title=document.createElement('b');
+  title.textContent='Agent monitoring';
+  panel.append(title);
+  const button=document.createElement('button');
+  button.textContent=agentMonitoringBusy?'Reading…':'Refresh monitoring';
+  button.disabled=agentMonitoringBusy;
+  button.addEventListener('click',async()=>{
+    agentMonitoringBusy=true;
+    renderWidget('system');
+    try{
+      const response=await fetch('/api/monitoring/local',{cache:'no-store'});
+      if(!response.ok)throw new Error();
+      agentMonitoring=await response.json();
+      agentMonitoringError=false;
+    }catch{
+      agentMonitoring=null;
+      agentMonitoringError=true;
+    }finally{
+      agentMonitoringBusy=false;
+      renderWidget('system');
+    }
+  });
+  panel.append(button);
+  function line(value){
+    const item=document.createElement('p');
+    item.textContent=value;
+    panel.append(item);
+  }
+  const sample=agentMonitoring?.sample;
+  const localTime=value=>value&&!Number.isNaN(Date.parse(value))?new Date(value).toLocaleString():'unavailable';
+  const number=(value,suffix='')=>Number.isFinite(value)?value+suffix:'unavailable';
+  if(sample){
+    const fresh=Date.now()-Date.parse(sample.sampled_at)<=150000&&agentMonitoring.status==='fresh';
+    line(`${fresh?'Sampled':'Stale · sampled'} ${localTime(sample.sampled_at)}`);
+    line(`CPU ${number(sample.cpu,'%')} · RAM ${number(sample.ram,'%')} · GPU ${number(sample.gpu,'%')} · VRAM ${number(sample.vram_used_mb,' MiB')} / ${number(sample.vram_total_mb,' MiB')}`);
+    for(const [name,quota] of [['Codex',sample.codex],['Claude',sample.claude]]){
+      if(!quota){line(`${name} quota unavailable`);continue}
+      line(`${name} · ${name==='Codex'?'local log':'operator-recorded usage'} · ${localTime(quota.observed_at)}`);
+      for(const window of quota.windows){
+        const stale=!fresh||window.status!=='fresh'||Date.now()-Date.parse(quota.observed_at)>900000||Date.parse(window.resets_at)<=Date.now();
+        line(`${window.window_minutes?window.window_minutes+' min':window.window}: ${number(Number((100-window.used_percent).toFixed(1)),'%')} remaining${stale?' (stale)':''} · reset ${localTime(window.resets_at)}`);
+      }
+    }
+    const tasks=sample.codex_tasks;
+    line(tasks?`Recent Codex tasks (15 min): ${tasks.running} running · ${tasks.completed} completed · ${tasks.interrupted} interrupted`:'Recent Codex tasks unavailable');
+    line(`Local Claude processes: ${number(sample.claude_processes)} · task status unavailable`);
+  }else{
+    line(agentMonitoringError?'Monitoring could not be loaded. Refresh to retry.':
+      agentMonitoring?'Monitoring sample unavailable.':'Refresh to read local usage.');
+  }
+  line('Remote instructions and approvals are disabled pending Owner/Admin authorization.');
+  body.append(panel);
+}
 function renderWidget(id){const key=CSS.escape(id);const el=document.querySelector(`.widget[data-id="${key}"], [data-workspace-panel="${key}"]`);if(el)renderWidgetInto(el,id)}
 function renderWidgetInto(el,id){const body=qs('.widget-body',el);if(!body)return
   if(id==='orb')renderOrb(body)
@@ -215,7 +272,7 @@ function renderWidgetInto(el,id){const body=qs('.widget-body',el);if(!body)retur
   else if(id==='activity')renderActivity(body)
   else if(id==='skills')renderSkills(body)
   else if(id==='sources')renderSources(body)
-  else if(id==='system')renderSystem(body)
+  else if(id==='system'){renderSystem(body);renderAgentMonitoring(body)}
   else if(id==='context')renderContext(body)
   else if(id==='camera')renderCamera(body)
   else if(id==='agentmesh')renderAgentMesh(body)
