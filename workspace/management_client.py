@@ -6,14 +6,9 @@ from pathlib import Path
 import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import ProxyHandler, Request, build_opener
 
-from cloud_client.api import DEFAULT_CLOUD_BASE_URL, load_cloud_token
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+from cloud_client.api import DEFAULT_CLOUD_BASE_URL, NoRedirect, load_cloud_token
 
 
 def request(action=None):

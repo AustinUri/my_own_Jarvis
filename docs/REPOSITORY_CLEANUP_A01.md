@@ -1,6 +1,6 @@
 # Repository cleanup A01
 
-Checkpoint `b8b5bff`. The local inventory under `var/cleanup-a01/` classifies each enumerated path as KEEP, MERGE, DELETE, ARCHIVE, or REVIEW. The inventories include the detached worktree and changed paths from all three stashes. The repository scan records static filename references. The cleanup decisions also checked the Windows launcher, server bundle paths, the Website Factory scaffold, Android build instructions, skill activation, and the restore manifests. A missing static reference by itself was insufficient grounds for removal.
+Checkpoint `b8b5bff`. The local inventory originally under `var/cleanup-a01/` classifies each enumerated path as KEEP, MERGE, DELETE, ARCHIVE, or REVIEW. A01.2 moved that folder to the sibling recovery archive. The inventories include the detached worktree and changed paths from all three stashes. The repository scan records static filename references. The cleanup decisions also checked the Windows launcher, server bundle paths, the Website Factory scaffold, Android build instructions, skill activation, and the restore manifests. A missing static reference by itself was insufficient grounds for removal. [Archive location](REPOSITORY_CLEANUP_A01_2.md)
 
 ## Tracked cleanup
 

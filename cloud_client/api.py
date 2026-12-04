@@ -4,12 +4,17 @@ import json
 import os
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, urlopen
 
 
 DEFAULT_CLOUD_BASE_URL = "https://uri-jarvis.duckdns.org"
 DEFAULT_WINDOWS_DEVICE_ID = "uri-windows"
 DEFAULT_PHONE_DEVICE_ID = "uri-s25"
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def default_token_file() -> Path:

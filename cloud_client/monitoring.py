@@ -5,11 +5,11 @@ import json
 import math
 import os
 from pathlib import Path
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import ProxyHandler, Request, build_opener
 
 import psutil
 
-from cloud_client.api import DEFAULT_CLOUD_BASE_URL, load_cloud_token
+from cloud_client.api import DEFAULT_CLOUD_BASE_URL, NoRedirect, load_cloud_token
 from core.resource_governor import ResourceGovernor
 
 PUBLISHER = 'uri-windows-management'
@@ -123,11 +123,6 @@ def snapshot():
             'gpu':hardware.gpu_util,'vram_used_mb':hardware.vram_used_mb,'vram_total_mb':hardware.vram_total_mb,
             'codex':codex,'codex_tasks':tasks,'claude':claude_quota(local/'claude-usage.json',now),
             'claude_processes':processes}
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
 
 
 def publish():
