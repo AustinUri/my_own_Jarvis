@@ -191,3 +191,9 @@ All 157 historical skill files matched the independent local checkout byte for b
 The proposed sequence under `var/sprint-review/` contains the factory runtime fix, Website Factory and worksheet, the desktop/video integration, and this status report. The JSON manifest lists the exact files and SHA-256 digest of each patch. Runtime files, local skill caches, unrelated installer scripts, local notes and the pre-existing Android script deletions are outside the proposed set. The actual repository index is empty.
 
 The scoped secret scan checks proposed files and the five outgoing commits for common credential formats and sensitive filenames. An earlier history scan checked 3,042 eligible text blobs. Generated data, ignored configuration, and unrelated untracked files sit outside the proposed commit set.
+
+## Repository hygiene — 4 December 2026
+
+- The 419 untracked files at audit include 414 mirrored skill files, the shared agent rules, a private integration handoff, a Hebrew README draft and two installer scripts. Across 207 matching skill paths, 200 pairs are byte-identical and seven differ. Preserve both copies for review and keep the private handoff and ignored CRM credentials local.
+- Five deleted legacy Android build scripts remain pending an explicit keep/remove decision. The detached checkout contains two skill definitions, local Skill Fabric metadata, its own agent rules and a test STL. Preserve the checkout and review each item before clean-up.
+- Three stashes remain intact. Two contain Revenue/Conversation Story work and supporting payload, backups or tooling. The third contains legacy Android checks. Treat stash content as local and review for generated or private data before selectively recovering anything.
