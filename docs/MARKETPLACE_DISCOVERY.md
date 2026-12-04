@@ -17,6 +17,10 @@ The eBay and Amazon dropshipping options remain research-only and require wholes
 
 ## Local acceptance on December 4, 2026
 
+### Profit optimization checkpoint
+
+Marketplace scenarios and Listing Factory share the existing calculator. At the supplied volume, it reports the first cent that breaks even and the first cent with positive monthly cash after income and withholding reserves. Startup costs stay separate. Sensitivity applies a one-percentage-point increase to fees and returns, or a one-currency-unit increase per sale to shipping and ad costs. Business Operations ranks synthetic ledger products by recorded net. These outputs are advisory. Future work can add editable stress increments and approval to import real cost evidence.
+
 Each scope ran through the actual JARVIS management API using a synthetic tenant, produced eleven research candidates and saved a draft. No seller accounts, quotes or orders were created. Wikipedia counts cover complete UTC days through December 2, 2026.
 
 | Niche | Wikipedia views over 30 days | Apple Books matches in sample | Verified Printful catalog match |

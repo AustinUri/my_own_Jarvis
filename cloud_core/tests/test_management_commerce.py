@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -17,6 +18,24 @@ from cloud_core.app.management_marketplace import Scenario, calculate, ranked
 
 
 class CommerceTests(unittest.TestCase):
+    def test_profit_optimization_uses_existing_reserves_and_cost_sensitivity(self):
+        scenario = Scenario(price=20, fx_to_ils=1, currency='ILS', monthly_units=10,
+                            product_cost=5, fulfillment=2, advertising_per_sale=1,
+                            platform_rate='.1', returns_reserve='.1', monthly_fixed=20)
+        result = calculate(scenario)['optimization']
+        self.assertEqual(result['break_even_price'], '12.50')
+        self.assertEqual(result['minimum_profitable_price'], '12.51')
+        self.assertEqual(result['sensitivity']['platform_rate']['monthly_cash_change'], '-2.00')
+        self.assertEqual(result['sensitivity']['returns_reserve']['monthly_cash_change'], '-2.00')
+        self.assertEqual(result['sensitivity']['fulfillment']['monthly_cash_change'], '-10.00')
+        self.assertEqual(result['sensitivity']['advertising_per_sale']['monthly_cash_change'], '-10.00')
+        price = calculate(scenario.model_copy(update={'income_tax_reserve': Decimal('.25'),
+                                                      'withholding': Decimal('.10')}))['optimization']
+        self.assertEqual(price['break_even_price'], '15.00')
+        self.assertEqual(price['minimum_profitable_price'], '15.01')
+        impossible = calculate(scenario.model_copy(update={'returns_reserve': Decimal(1)}))['optimization']
+        self.assertIsNone(impossible['break_even_price'])
+        self.assertIn('discontinuing', impossible['advisory'][-1])
     def test_listing_factory_three_synthetic_products_five_channels(self):
         from PIL import Image
 

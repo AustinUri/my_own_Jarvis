@@ -5,6 +5,7 @@ const labels = {
   platform_rate:'Platform fee (%)', platform_fixed:'Fixed platform fee per sale', royalty_rate:'Royalty share (%)',
   royalty_cost:'Printing or royalty deduction per sale', product_cost:'Product cost per sale',
   fulfillment:'Fulfillment per sale', listing_and_other:'Listing and other costs per sale',
+  advertising_per_sale:'Advertising per sale',
   returns_reserve:'Returns reserve (%)', vat_in_price:'VAT included in price (%)',
   income_tax_reserve:'Income tax and social contributions reserve (%)', withholding:'Foreign withholding reserve (%)',
   monthly_fixed:'Monthly overhead', upfront:'Setup cash', initial_inventory:'Initial inventory units',
@@ -182,7 +183,13 @@ export async function renderMarketplaceResearch(target,send,writable) {
             <dt>Monthly after reserves</dt><dd>${esc(major.format(result.ils.monthly_cash_after_reserves))}</dd>
             <dt>Starting cash</dt><dd>${esc(major.format(result.ils.startup_cash))}</dd>
             <dt>Half volume before reserves</dt><dd>${esc(major.format(result.ils.monthly_half_volume_after_fixed))}</dd>
-            <dt>Operating break-even units per month</dt><dd>${esc(result.break_even_units??'No positive unit contribution')}</dd></dl>
+            <dt>Operating break-even units per month</dt><dd>${esc(result.break_even_units??'No positive unit contribution')}</dd>
+            <dt>Break-even price after reserves</dt><dd>${esc(result.optimization?.break_even_price??'Unavailable')} ${esc(result.currency)}</dd>
+            <dt>Minimum profitable price after reserves</dt><dd>${esc(result.optimization?.minimum_profitable_price??'Unavailable')} ${esc(result.currency)}</dd></dl>
+            ${result.optimization?`<ul>${Object.entries(result.optimization.sensitivity).map(([key,value])=>
+              `<li>${esc(labels[key])} +${esc(rate(key)?Number(value.increase)*100+' pp':value.increase+' '+result.currency)}:
+              ${esc(value.monthly_cash_change)} ${esc(result.currency)} monthly change</li>`).join('')}</ul>`:''}
+            ${result.optimization?.advisory.map(note=>`<p>${esc(note)}</p>`).join('')??''}
             ${writable?'<button type="button" data-save-study>Save as research draft</button>':''}`
           status.textContent='Estimate uses the supplied assumptions.'
           const button=results.querySelector('[data-save-study]')

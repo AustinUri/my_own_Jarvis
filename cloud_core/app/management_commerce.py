@@ -304,10 +304,13 @@ def catalog(db, business):
     for item in products.values():
         item['name'] = output(record(db, business, item['id']))['name']
         item['net'] = item['revenue'] - sum(item[key] for key in ('expense', 'royalty', 'fee', 'refund'))
+        item['advisory'] = ('Review costs and refunds before deciding whether to discontinue.'
+                            if item['net'] < 0 else 'Review contribution after all attributable costs.')
+    profitability = sorted(products.values(), key=lambda item: (-item['net'], item['name'].casefold(), item['id']))
     return {'mode': 'PRE_LAUNCH', 'currency': 'ILS', 'marketplace_enabled': False,
             'collections': {kind: {'label': label, 'stages': stages, 'links': links}
                             for kind, (label, stages, links) in KINDS.items()},
-            'counts': [dict(row) for row in counts], 'profitability': list(products.values())}
+            'counts': [dict(row) for row in counts], 'profitability': profitability}
 
 
 def listing(db, business, kind, query, state, stage, offset):
