@@ -1,29 +1,26 @@
-# Start JARVIS v29.2
+# Start JARVIS
 
-## PC
+## Windows
+
+From the repository root, run the existing setup script on a new workstation. On an already configured workstation, start with the launch command.
+
 ```powershell
-cd "C:\Users\austi\Desktop\Jarvis_v29_2"
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\setup_windows.ps1
-.\.venv\Scripts\Activate.ps1
 .\scripts\run_jarvis.ps1
 ```
 
-Normal later start:
-```powershell
-cd "C:\Users\austi\Desktop\Jarvis_v29_2"
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-.\scripts\run_jarvis.ps1
-```
+JARVIS serves the tracked Windows interface from `workspace_ui/dist/`. Run `.\scripts\rebuild_workspace.ps1` to check that bundle. The historical React project is archived under `docs/archive/workspace-v25/`.
 
 ## Samsung companion
-Build the APK on the PC when you want a new phone install:
-```powershell
-.\scripts\build_android_v29_2.ps1
-```
-Install `JARVIS_Companion_v29_2-debug.apk` on the Samsung phone.
 
-### New V29.2 checks
-- Say **Hey Jarvis**. If the packaged OpenWakeWord model is corrupt, JARVIS should remove/redownload that model once instead of permanently killing the listener.
-- From PC voice, PC chat, or phone Tap-to-Talk: **“WhatsApp Mum and tell her I’ll be home at eight.”** JARVIS should open the single deduplicated contact in WhatsApp with the message prepared. Review and tap Send on the phone.
+Use the existing Android SDK setup. For a workstation that already has Gradle and the speech artifacts cached, build offline from the repository root.
+
+```powershell
+Push-Location android_companion
+try { .\gradlew.bat --offline :app:assembleDebug }
+finally { Pop-Location }
+```
+
+The APK is at `android_companion/app/build/outputs/apk/debug/app-debug.apk`. See the [Samsung voice guide](docs/JARVIS_PHONE_VOICE.md) for speech setup and handset verification.
+
+When checking WhatsApp compose, review the recipient and prepared text on the phone before sending.

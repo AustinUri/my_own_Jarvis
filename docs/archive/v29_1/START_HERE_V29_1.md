@@ -17,7 +17,7 @@ Later starts only need activation + `run_jarvis.ps1`.
 ```powershell
 cd "C:\Users\austi\Desktop\Jarvis_v29_1"
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\scripts\build_android_v29_1.ps1
+.\docs\archive\build_scripts\build_android_v29_1.ps1
 ```
 
 Install `JARVIS_Companion_v29_1-debug.apk` on the Samsung phone.

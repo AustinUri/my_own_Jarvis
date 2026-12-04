@@ -292,7 +292,7 @@ class WorkspaceServer:
         async def index() -> FileResponse:
             index_file = dist / "index.html"
             if not index_file.exists():
-                raise RuntimeError("Workspace UI has not been built. Run scripts/rebuild_workspace.ps1")
+                raise RuntimeError("The tracked workspace_ui/dist bundle is incomplete. Check the repository checkout.")
             return FileResponse(index_file, headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"})
 
         @app.get("/{full_path:path}")

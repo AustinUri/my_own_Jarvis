@@ -55,7 +55,7 @@ Enter both into the V28 Android companion. The fallback IP is optional when Magi
 Build the new Android APK with:
 
 ```powershell
-.\scripts\build_android_v28.ps1
+.\docs\archive\build_scripts\build_android_v28_1.ps1
 ```
 
 Then install `JARVIS_Companion_v28-debug.apk` on the Samsung.
