@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+import os
+import traceback
 
 
 def main() -> int:
@@ -21,8 +23,20 @@ def main() -> int:
         sys.argv = [arg for arg in sys.argv if arg != "--legacy"]
         from legacy_main import main as legacy_main
         return legacy_main()
-    from workspace.launcher import main as workspace_main
-    return workspace_main()
+    log = None
+    if os.name == "nt":
+        from core.windows_startup import startup_log
+        log = startup_log("desktop")
+        log.info("Desktop launch requested (pid %s).", os.getpid())
+    try:
+        from workspace.launcher import main as workspace_main
+        return workspace_main()
+    except Exception as error:
+        if log:
+            frame = traceback.extract_tb(error.__traceback__)[-1]
+            log.error("Desktop failed: %s in %s:%s", type(error).__name__,
+                      os.path.basename(frame.filename), frame.lineno)
+        raise
 
 
 if __name__ == "__main__":

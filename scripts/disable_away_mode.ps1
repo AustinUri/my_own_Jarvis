@@ -1,4 +1,4 @@
 $ErrorActionPreference = 'SilentlyContinue'
 $taskName = 'JarvisV28AwayMode'
 Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
-Write-Host "JARVIS v29.2 Away Mode task removed." -ForegroundColor Cyan
+Write-Host "JARVIS desktop automatic startup disabled. The Device Bus task is separate." -ForegroundColor Cyan

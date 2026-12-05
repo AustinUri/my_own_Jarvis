@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from contextlib import suppress
 from io import BytesIO
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -11,6 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import websockets
+from websockets.exceptions import WebSocketException
 
 # Support both module execution and the existing direct-script launcher.
 if not __package__:
@@ -18,6 +21,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core.gaming_mode import require_local_ai_available
+from core.windows_startup import startup_log
 
 
 DEVICE_ID = "uri-windows"
@@ -357,89 +361,64 @@ def acquire_single_instance() -> bool:
     return True
 
 
-async def run():
-    token = load_token()
-
+async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
+    log = log or logging.getLogger(__name__)
+    delay = retry_seconds
     while True:
         try:
-            print(
-                f"[V30] Connecting {DEVICE_ID} "
-                f"to JARVIS Cloud..."
-            )
-
+            token = load_token()
             async with websockets.connect(
-                CLOUD_URL,
+                url,
                 additional_headers={
                     "Authorization": f"Bearer {token}"
                 },
                 ping_interval=20,
                 ping_timeout=20,
+                open_timeout=10,
                 close_timeout=5,
             ) as websocket:
-
-                print("[V30] CONNECTED")
-
-                welcome = await websocket.recv()
-                print("[CLOUD]", welcome)
-
-                heartbeat_task = asyncio.create_task(
-                    heartbeat(websocket)
-                )
-                monitor_task = asyncio.create_task(monitoring_loop()) if os.getenv('JARVIS_MONITOR_PUBLISH') == '1' else None
-
+                welcome = json.loads(await asyncio.wait_for(websocket.recv(), timeout=10))
+                if not isinstance(welcome, dict) or welcome.get("type") != "welcome" or welcome.get("device_id") != DEVICE_ID:
+                    raise ValueError("Unexpected Device Bus handshake.")
+                log.info("Oracle Device Bus handshake passed.")
+                delay = retry_seconds
+                tasks = [asyncio.create_task(heartbeat(websocket))]
+                if os.getenv('JARVIS_MONITOR_PUBLISH') == '1':
+                    tasks.append(asyncio.create_task(monitoring_loop()))
                 try:
-                    while True:
-                        raw = await websocket.recv()
-                        print("[CLOUD]", raw)
-
+                    async for raw in websocket:
                         try:
                             message = json.loads(raw)
-                        except (
-                            json.JSONDecodeError,
-                            TypeError,
-                        ):
+                        except (ValueError, TypeError):
                             continue
-
-                        if message.get("type") == "job":
+                        if isinstance(message, dict) and message.get("type") == "job":
                             await process_job(
                                 websocket,
                                 message,
                             )
-
+                    log.warning("Oracle closed the connection. Reconnecting in %s seconds.", delay)
                 finally:
-                    heartbeat_task.cancel()
-                    if monitor_task:
-                        monitor_task.cancel()
-
-                    try:
-                        await heartbeat_task
-                    except asyncio.CancelledError:
-                        pass
-                    if monitor_task:
-                        try:
-                            await monitor_task
-                        except asyncio.CancelledError:
-                            pass
-
-        except KeyboardInterrupt:
-            print(
-                "`n[V30] Windows client stopped."
-            )
-            return
-
-        except Exception as exc:
-            print(
-                f"[V30] Connection lost: {exc}"
-            )
-            print(
-                "[V30] Reconnecting in 5 seconds..."
-            )
-            await asyncio.sleep(5)
+                    for task in tasks:
+                        task.cancel()
+                    for task in tasks:
+                        with suppress(asyncio.CancelledError, WebSocketException):
+                            await task
+        except (OSError, ValueError, RuntimeError, WebSocketException) as exc:
+            log.warning("Oracle unavailable (%s). Retrying in %s seconds.", type(exc).__name__, delay)
+        await asyncio.sleep(delay)
+        delay = min(delay*2, 60)
 
 
 if __name__ == "__main__":
+    log = startup_log("worker")
     if not acquire_single_instance():
-        print("[V30] Another uri-windows Device Bus client is already running. Exiting duplicate instance.")
+        log.info("Duplicate Device Bus worker suppressed.")
         raise SystemExit(0)
-    print("[V30] Single-instance lock acquired for uri-windows.")
-    asyncio.run(run())
+    log.info("Device Bus worker starting (pid %s).", os.getpid())
+    try:
+        asyncio.run(run(log=log))
+    except KeyboardInterrupt:
+        log.info("Device Bus worker stopped.")
+    except Exception as exc:
+        log.error("Device Bus worker failed: %s", type(exc).__name__)
+        raise

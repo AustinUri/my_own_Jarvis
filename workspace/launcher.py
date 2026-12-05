@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
 import threading
+import time
+import webbrowser
 from pathlib import Path
+from urllib.request import ProxyHandler, build_opener
 
 import uvicorn
-from PySide6.QtCore import QObject, Signal, Slot, QTimer
+from PySide6.QtCore import QObject, Signal, Slot, QLockFile, QTimer
 from PySide6.QtWidgets import QApplication
 
 from core.config import AppConfig
@@ -21,10 +26,41 @@ from workspace.activity import ActivityTimeline
 from vision.camera_state import CameraState
 from vision.hololab import run_visual_tests
 from phone.cloud_hub import CloudPhoneHub
-from cloud_client.api import CloudApiClient, DEFAULT_WINDOWS_DEVICE_ID
+from cloud_client.api import CloudApiClient, DEFAULT_WINDOWS_DEVICE_ID, NoRedirect
 from core.agent_mesh import AgentMesh
 from core.resource_governor import ResourceGovernor
 from workspace.native_surface import NativeSurfaceController
+from core.windows_startup import startup_log, state_directory
+
+
+def workspace_health(url):
+    try:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(url + '/api/health', timeout=2) as reply:
+            result = json.loads(reply.read(2048))
+        if result.get('service') == 'jarvis-workspace' and result.get('ok') is True:
+            return result.get('pid')
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def watch_workspace(url, server_thread, stop, log):
+    failures, ready = 0, False
+    while not stop.wait(3):
+        if not server_thread.is_alive():
+            break
+        if workspace_health(url) == os.getpid():
+            failures = 0
+            if not ready:
+                ready = True
+                log.info('Desktop health check passed.')
+        else:
+            failures += 1
+            if failures >= 10:
+                break
+    if not stop.is_set():
+        log.error('Desktop health failed. Exiting for scheduled recovery.')
+        os._exit(1)
 
 
 class CommandRouter(QObject):
@@ -267,6 +303,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--no-open', action='store_true')
     parser.add_argument('--port', type=int, default=8765)
     args = parser.parse_args(argv)
+
+    url = f'http://127.0.0.1:{args.port}'
+    if os.name == 'nt':
+        lock = QLockFile(str(state_directory() / f'workspace-{args.port}.lock'))
+        lock.setStaleLockTime(0)
+        log = startup_log('desktop')
+        if not lock.tryLock(0):
+            if lock.error() != QLockFile.LockError.LockFailedError:
+                log.error('Desktop instance lock unavailable: %s', lock.error().name)
+                return 1
+            log.info('Duplicate desktop launch suppressed.')
+            if not args.background and not args.no_open:
+                for _ in range(5):
+                    if workspace_health(url):
+                        webbrowser.open(url)
+                        break
+                    time.sleep(1)
+            return 0
 
     app = QApplication(sys.argv)
     app.setApplicationName('JARVIS')
@@ -527,7 +581,8 @@ def main(argv: list[str] | None = None) -> int:
 
     host = '127.0.0.1'
     url = f'http://{host}:{args.port}'
-    uvicorn_config = uvicorn.Config(server.app, host=host, port=args.port, log_level='warning')
+    uvicorn_config = uvicorn.Config(server.app, host=host, port=args.port, log_level='warning',
+                                    **({'log_config': None, 'access_log': False} if sys.stdout is None else {}))
     uvicorn_server = uvicorn.Server(uvicorn_config)
     server_thread = threading.Thread(target=uvicorn_server.run, name='jarvis-workspace-server', daemon=True)
     server_thread.start()
@@ -535,7 +590,10 @@ def main(argv: list[str] | None = None) -> int:
     service_manager = ServiceManager(config, log=add_log, status_callback=lambda data: publish('service_status', data))
     service_manager.start()
 
+    stop_watch = threading.Event()
+
     def quit_all() -> None:
+        stop_watch.set()
         phone_watch_stop.set()
         router.shutdown_surface()
         service_manager.stop()
@@ -556,7 +614,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.background and not args.no_open:
         QTimer.singleShot(900, tray.open_workspace)
 
+    if os.name == 'nt':
+        threading.Thread(target=watch_workspace, args=(url, server_thread, stop_watch, log),
+                         name='jarvis-startup-health', daemon=True).start()
     exit_code = app.exec()
+    stop_watch.set()
     phone_watch_stop.set()
     router.shutdown_surface()
     service_manager.stop()

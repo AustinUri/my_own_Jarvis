@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import threading
 from dataclasses import asdict
 from pathlib import Path
@@ -111,7 +112,7 @@ class WorkspaceServer:
 
         @app.get("/api/health")
         async def health() -> dict[str, Any]:
-            return {"ok": True, "version": 29, "build": "29.2"}
+            return {"ok": True, "version": 29, "build": "29.2", "service": "jarvis-workspace", "pid": os.getpid()}
 
         @app.get("/api/profiles")
         async def profiles() -> JSONResponse:
