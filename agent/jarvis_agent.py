@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from functools import cached_property
+from pathlib import Path
 from typing import Any, Callable
 
 from agent.conversation import ConversationMemory
@@ -16,6 +17,11 @@ from tools.registry import ToolRegistry
 from tools.web_tools import WebAnswer
 
 HEBREW_RE = re.compile(r"[\u0590-\u05FF]")
+_JSON_STRING_BODY = r'(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*'
+_GUI_PREVIEW = re.compile(
+    rf'^\s*(?:```(?:json)?\s*)?\{{\s*(?:"{_JSON_STRING_BODY}"\s*:\s*"{_JSON_STRING_BODY}"\s*,\s*?)*'
+    rf'"(?:gui_text|answer)"\s*:\s*"({_JSON_STRING_BODY})'
+)
 
 
 class JarvisAgent:
@@ -32,11 +38,12 @@ class JarvisAgent:
         config: AppConfig,
         tools: ToolRegistry,
         log: Callable[[str], None] | None = None,
+        conversation_path: Path | None = None,
     ):
         self.config = config
         self.tools = tools
         self.log = log or (lambda _message: None)
-        self.memory = ConversationMemory(config.conversation_history_turns)
+        self.memory = ConversationMemory(config.conversation_history_turns, conversation_path)
         self._fallback = LegacyFallbackBrain(config)
         self._provider = self._build_provider()
         self.skill_activity = lambda _activity: None
@@ -101,7 +108,16 @@ class JarvisAgent:
             raise ProviderError("The vision model returned an empty response.")
         return content
 
-    def process(self, user_text: str, *, workstation: bool = True) -> AssistantReply:
+    def process(self, user_text: str, *, workstation: bool = True, on_start=None, on_preview=None) -> AssistantReply:
+        turn = self.memory.start(user_text)
+        if on_start:
+            on_start()
+        preview = (lambda value: on_preview(turn, value)) if on_preview else None
+        reply = self._process(user_text, workstation=workstation, on_preview=preview)
+        self.memory.finish(turn, reply.gui_text)
+        return reply
+
+    def _process(self, user_text: str, *, workstation: bool, on_preview) -> AssistantReply:
         language = self.detect_language(user_text)
         workflow = workstation_workflow(user_text) if workstation and isinstance(self.tools, ToolRegistry) else None
         if workflow:
@@ -123,17 +139,15 @@ class JarvisAgent:
             return AssistantReply(user_language=language, intent=workflow, gui_text=text, spoken_text=spoken,
                                   raw_user_text=user_text, tool_trace=[step['adapter'] for step in result['steps']])
         if requests_local_episode(user_text):
-            reply = self._local_episode(user_text, language)
-            self.memory.add_turn(user_text, reply.gui_text)
-            return reply
+            return self._local_episode(user_text, language)
         policy = RequestPolicy.from_text(user_text)
         try:
-            reply = self._run_agent_loop(user_text, language, policy)
+            return self._run_agent_loop(user_text, language, policy, on_preview)
         except ProviderError as exc:
+            if on_preview:
+                on_preview('')
             self.log(f"AI provider unavailable; degraded local fallback used. {exc}")
-            reply = self._run_fallback(user_text, language)
-        self.memory.add_turn(user_text, reply.gui_text)
-        return reply
+            return self._run_fallback(user_text, language)
 
     def _local_episode(self, user_text: str, language: str) -> AssistantReply:
         from subprocess import SubprocessError
@@ -159,7 +173,7 @@ class JarvisAgent:
             timeout=float(self.config.ai_timeout_seconds),
         )
 
-    def _run_agent_loop(self, user_text: str, language: str, policy: RequestPolicy) -> AssistantReply:
+    def _run_agent_loop(self, user_text: str, language: str, policy: RequestPolicy, on_preview=None) -> AssistantReply:
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": self._system_prompt(language)},
             *self.memory.snapshot(),
@@ -176,9 +190,12 @@ class JarvisAgent:
                 messages=messages,
                 tools=tools,
                 temperature=float(self.config.ai_temperature),
+                **({"on_content": lambda raw: on_preview(self._preview_gui_text(raw))} if on_preview else {}),
             )
             calls = assistant_message.get("tool_calls") or []
             if calls:
+                if on_preview:
+                    on_preview('')
                 messages.append(self._assistant_message_for_history(assistant_message))
                 for call in calls:
                     tool_call_id, name, args = self._parse_tool_call(call)
@@ -328,6 +345,13 @@ class JarvisAgent:
         if not gui:
             gui = "I completed that." if language == "en" else "סיימתי את זה."
         return {"intent": intent, "gui_text": gui, "spoken_text": spoken}
+
+    @staticmethod
+    def _preview_gui_text(content: str) -> str:
+        match = _GUI_PREVIEW.match(content)
+        if not match:
+            return ""
+        return json.loads('"' + match[1] + '"').encode("utf-8", errors="ignore").decode("utf-8")
 
     @staticmethod
     def _spoken_from_gui(gui: str) -> str:

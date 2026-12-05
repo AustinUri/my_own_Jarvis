@@ -4,6 +4,7 @@ import json
 import re
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -35,13 +36,15 @@ class Orchestrator(QObject):
     log_ready = Signal(str)
     error_raised = Signal(str)
     skill_activity_ready = Signal(dict)
+    conversation_changed = Signal()
+    conversation_preview = Signal(int, str)
 
-    def __init__(self, base_dir: Path, config: AppConfig):
+    def __init__(self, base_dir: Path, config: AppConfig, *, conversation_path: Path | None = None):
         super().__init__()
         self.base_dir = base_dir
         self.config = config
         self.tools = ToolRegistry(base_dir, config)
-        self.agent = JarvisAgent(config, self.tools, log=self.log_ready.emit)
+        self.agent = JarvisAgent(config, self.tools, log=self.log_ready.emit, conversation_path=conversation_path)
         self.agent.skill_activity = self.skill_activity_ready.emit
         self.resource_governor = ResourceGovernor(config)
         self.speaker = Speaker(config)
@@ -67,10 +70,10 @@ class Orchestrator(QObject):
         self.whisper.command_preroll_seconds = config.command_preroll_seconds
         self._busy = False
         self._agent_lock = threading.RLock()
+        self._request_lock = threading.Lock()
+        self._requests = deque()
         self._enabled = config.assistant_enabled
         self._state = AssistantState.IDLE if config.assistant_enabled else AssistantState.DISABLED
-        self._queued_text_after_interrupt: str | None = None
-        self._queued_voice_capture_after_interrupt = False
         self._conversation_active = False
         self._conversation_deadline = 0.0
         self._conversation_turns_left = 0
@@ -174,52 +177,53 @@ class Orchestrator(QObject):
         if not self._enabled:
             self.log_ready.emit('Assistant is disabled.')
             return
-        if not text.strip():
-            return
-        if self._busy:
-            if self._state == AssistantState.SPEAKING:
-                self._queued_text_after_interrupt = text
-                self.log_ready.emit('Follow-up queued. JARVIS will finish the current spoken reply first.')
-                return
-            self.log_ready.emit('Jarvis is already busy.')
-            return
-        self._busy = True
-        self._stop_wake_word_listener()
-        threading.Thread(target=self._run_pipeline, args=(text, True, True), daemon=True).start()
+        if text.strip():
+            self._submit_request(self._run_pipeline, text.strip(), queue_if_busy=True)
 
     def process_push_to_talk(self) -> None:
         if not self._enabled:
             self.log_ready.emit('Assistant is disabled.')
             return
-        if self._busy:
-            if self._state == AssistantState.SPEAKING:
-                self._queued_voice_capture_after_interrupt = True
-                self.log_ready.emit('Push-to-talk queued. JARVIS will finish speaking, then listen.')
-                return
-            self.log_ready.emit('Jarvis is already busy.')
-            return
-        self._busy = True
-        self._stop_wake_word_listener()
-        threading.Thread(target=self._capture_then_process_voice, args=(False,), daemon=True).start()
+        self._submit_request(self._capture_then_process_voice, False,
+                             queue_if_busy=self._state == AssistantState.SPEAKING)
 
     def test_voice(self, text: str = 'Jarvis voice test. Audio output is working.') -> None:
-        if self._busy:
-            self.log_ready.emit('Jarvis is already busy.')
-            return
-        self._busy = True
-        self._stop_wake_word_listener()
-        threading.Thread(target=self._run_voice_test, args=(text,), daemon=True).start()
+        self._submit_request(self._run_voice_test, text)
 
     def test_microphone(self) -> None:
         if not self._enabled:
             self.log_ready.emit('Assistant is disabled.')
             return
-        if self._busy:
-            self.log_ready.emit('Jarvis is already busy.')
-            return
-        self._busy = True
+        self._submit_request(self._run_microphone_test)
+
+    def _submit_request(self, run, *args, queue_if_busy=False) -> None:
+        with self._request_lock:
+            if self._busy:
+                if queue_if_busy:
+                    request = (run, args)
+                    if run != self._capture_then_process_voice or request not in self._requests:
+                        self._requests.append(request)
+                    self.log_ready.emit('Follow-up queued.')
+                else:
+                    self.log_ready.emit('JARVIS is already busy.')
+                return
+            self._busy = True
+        threading.Thread(target=self._run_requests, args=(run, args), daemon=True).start()
+
+    def _run_requests(self, run, args) -> None:
         self._stop_wake_word_listener()
-        threading.Thread(target=self._run_microphone_test, daemon=True).start()
+        while True:
+            try:
+                run(*args)
+            except Exception as exc:
+                self._set_state(AssistantState.ERROR)
+                self.error_raised.emit(str(exc))
+            with self._request_lock:
+                if not self._requests:
+                    self._busy = False
+                    break
+                run, args = self._requests.popleft()
+        self._start_wake_word_listener()
 
 
     def interrupt_current_reply(self, reason: str = 'Explicit stop requested.') -> bool:
@@ -233,21 +237,6 @@ class Orchestrator(QObject):
         self.log_ready.emit(reason)
         self.log_ready.emit(backend_message)
         return True
-
-    def _handle_interrupt_queue(self, restart_listener: bool) -> bool:
-        queued_text = self._queued_text_after_interrupt
-        queued_voice = self._queued_voice_capture_after_interrupt
-        self._queued_text_after_interrupt = None
-        self._queued_voice_capture_after_interrupt = False
-        if queued_text:
-            self.log_ready.emit('Running queued follow-up command now.')
-            self._run_pipeline(queued_text, restart_listener=restart_listener, finalize=True)
-            return True
-        if queued_voice:
-            self.log_ready.emit('Listening for the queued follow-up now.')
-            self._capture_then_process_voice(False)
-            return True
-        return False
 
     def _start_wake_word_listener(self) -> None:
         if not self.config.wake_word_enabled or not self._enabled or self._busy:
@@ -326,12 +315,8 @@ class Orchestrator(QObject):
     def _on_wake_word_detected(self, event: WakeWordEvent) -> None:
         if not self._enabled or self._busy:
             return
-        self._busy = True
-        self._set_state(AssistantState.LISTENING)
         self.log_ready.emit(f'Wake word detected ({event.score:.2f}). Listening now.')
-        self._play_wake_beep()
-        self._stop_wake_word_listener()
-        threading.Thread(target=self._capture_then_process_voice, args=(True,), daemon=True).start()
+        self._submit_request(self._capture_then_process_voice, True)
 
     def _play_wake_beep(self) -> None:
         try:
@@ -366,6 +351,7 @@ class Orchestrator(QObject):
     def _capture_then_process_voice(self, from_wake_word: bool) -> None:
         try:
             if from_wake_word:
+                self._play_wake_beep()
                 self._begin_conversation_session('wake')
                 prompt = 'Listening for your command...'
             else:
@@ -382,17 +368,11 @@ class Orchestrator(QObject):
                 self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
                 return
             if self._is_stop_listening_phrase(transcript):
-                ack = self._idle_acknowledgement()
-                self.response_ready.emit(ack, 'en')
-                self.spoken_text_ready.emit(ack)
-                self._set_state(AssistantState.SPEAKING)
-                backend = self.speaker.speak(ack)
-                self.log_ready.emit(backend)
-                self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
+                self._standby(transcript)
                 return
             self.log_ready.emit(f'Voice captured from {wav_path}. STT backend: {self.whisper.active_backend_label()}')
             self._refresh_conversation_session()
-            self._run_pipeline(transcript, restart_listener=False, finalize=False)
+            self._run_pipeline(transcript)
             self._run_followup_loop()
         except Exception as exc:
             self._set_state(AssistantState.ERROR)
@@ -400,14 +380,22 @@ class Orchestrator(QObject):
             self.log_ready.emit(f'Voice input error: {exc}')
         finally:
             self._end_conversation_session()
-            if self._enabled and self.config.wake_word_enabled:
-                self._start_wake_word_listener()
-            self._busy = False
+
+    def _standby(self, transcript: str) -> None:
+        ack = self._idle_acknowledgement()
+        with self._agent_lock:
+            turn = self.agent.memory.start(transcript)
+            self.agent.memory.finish(turn, ack)
+        self.conversation_changed.emit()
+        self.transcript_ready.emit(transcript, self.agent.detect_language(transcript))
+        self.response_ready.emit(ack, 'en')
+        self._speak_reply(ack)
 
     def _run_followup_loop(self) -> None:
-        if not self._conversation_should_continue():
-            return
         while self._conversation_should_continue():
+            with self._request_lock:
+                if self._requests:
+                    break
             remaining = max(0, int(round(self._conversation_deadline - time.monotonic())))
             self.log_ready.emit(f'Conversation mode: listening for follow-up ({remaining}s left).')
             transcript, wav_path = self._capture_voice_text('Conversation mode is active. Listening for your follow-up...')
@@ -415,17 +403,12 @@ class Orchestrator(QObject):
                 self.log_ready.emit('Conversation follow-up timed out.')
                 break
             if self._is_stop_listening_phrase(transcript):
-                ack = self._idle_acknowledgement()
-                self.response_ready.emit(ack, 'en')
-                self.spoken_text_ready.emit(ack)
-                self._set_state(AssistantState.SPEAKING)
-                backend = self.speaker.speak(ack)
-                self.log_ready.emit(backend)
+                self._standby(transcript)
                 break
             self._conversation_turns_left -= 1
             self._refresh_conversation_session()
             self.log_ready.emit(f'Follow-up captured from {wav_path}. Turns left: {self._conversation_turns_left}')
-            self._run_pipeline(transcript, restart_listener=False, finalize=False)
+            self._run_pipeline(transcript)
 
     def _run_microphone_test(self) -> None:
         try:
@@ -459,9 +442,6 @@ class Orchestrator(QObject):
             self.log_ready.emit(f'Microphone test failed: {exc}')
         finally:
             self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
-            if self._enabled and self.config.wake_word_enabled:
-                self._start_wake_word_listener()
-            self._busy = False
 
     def _run_voice_test(self, text: str) -> None:
         try:
@@ -472,23 +452,22 @@ class Orchestrator(QObject):
             if backend.startswith('TTS failed'):
                 self.error_raised.emit(backend)
         finally:
-            time.sleep(0.05)
             self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
-            if self._enabled and self.config.wake_word_enabled:
-                self._start_wake_word_listener()
-            self._busy = False
 
-    def _run_pipeline(self, text: str, restart_listener: bool, finalize: bool = True) -> None:
+    def _speak_reply(self, text: str) -> None:
+        self.spoken_text_ready.emit(text)
+        self._set_state(AssistantState.SPEAKING)
+        backend = self.speaker.speak(text)
+        self.log_ready.emit(backend if self.config.voice_enabled else 'Voice reply skipped.')
+        if backend.startswith('TTS failed'):
+            self.error_raised.emit(backend)
+        self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
+
+    def _run_pipeline(self, text: str) -> None:
         try:
-            self._set_state(AssistantState.LISTENING)
-            self.log_ready.emit('Input received.')
-            time.sleep(0.05)
-
             language = self.agent.detect_language(text)
             self._set_state(AssistantState.TRANSCRIBING)
             self.transcript_ready.emit(text, language)
-            self.log_ready.emit('Transcript updated.')
-            time.sleep(0.05)
 
             self._set_state(AssistantState.THINKING)
             resource_state = self.resource_governor.snapshot()
@@ -497,7 +476,9 @@ class Orchestrator(QObject):
                 # rejects the user's foreground conversation merely because VRAM is high.
                 self.log_ready.emit(resource_state.reason)
             with self._agent_lock:
-                reply = self.agent.process(text)
+                reply = self.agent.process(text, on_start=self.conversation_changed.emit,
+                                           on_preview=self.conversation_preview.emit)
+            self.conversation_changed.emit()
             self.log_ready.emit(f'Intent: {reply.intent}')
             if reply.provider:
                 self.log_ready.emit(f'AI provider: {reply.provider}')
@@ -505,28 +486,11 @@ class Orchestrator(QObject):
                 self.log_ready.emit(f'Agent tool: {tool_name}')
 
             self.response_ready.emit(reply.gui_text, reply.user_language)
-            self.spoken_text_ready.emit(reply.spoken_text)
-
-            self._set_state(AssistantState.SPEAKING)
-            backend = self.speaker.speak(reply.spoken_text)
-            self.log_ready.emit(backend if self.config.voice_enabled else 'Voice reply skipped.')
-            if backend.startswith('TTS failed'):
-                self.error_raised.emit(backend)
-            if backend.startswith('Speech interrupted'):
-                self.log_ready.emit('Reply interruption completed at a sentence boundary.')
-            time.sleep(0.05)
-            self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
+            self._speak_reply(reply.spoken_text)
         except Exception as exc:
             self._set_state(AssistantState.ERROR)
             self.error_raised.emit(str(exc))
             self.log_ready.emit(f'Error: {exc}')
-        finally:
-            if finalize:
-                if self._handle_interrupt_queue(restart_listener=restart_listener):
-                    return
-                if restart_listener and self._enabled and self.config.wake_word_enabled:
-                    self._start_wake_word_listener()
-                self._busy = False
 
     def process_remote_text(self, text: str, source: str = "phone") -> dict:
         """Run a trusted remote turn and return the answer to the phone.
@@ -541,7 +505,8 @@ class Orchestrator(QObject):
             language = self.agent.detect_language(clean)
             self.log_ready.emit(f"Remote JARVIS request received from {source}.")
             with self._agent_lock:
-                reply = self.agent.process(clean, workstation=False)
+                reply = self.agent.process(clean, workstation=False, on_start=self.conversation_changed.emit)
+            self.conversation_changed.emit()
             self.transcript_ready.emit(f"[PHONE] {clean}", language)
             self.response_ready.emit(reply.gui_text, reply.user_language)
             return {"ok": True, "text": reply.gui_text, "spoken_text": reply.spoken_text,
@@ -553,6 +518,7 @@ class Orchestrator(QObject):
 
     def clear_conversation_memory(self) -> None:
         self.agent.clear_memory()
+        self.conversation_changed.emit()
 
     def ai_provider_status(self) -> str:
         return self.agent.provider_status()

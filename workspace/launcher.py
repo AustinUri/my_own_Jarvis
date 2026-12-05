@@ -167,6 +167,8 @@ class CommandRouter(QObject):
                 self.publish('log', 'The workflow output folder is unavailable.')
         elif action == 'push_to_talk':
             self.bridge.push_to_talk.emit()
+        elif action == 'stop_speaking':
+            self.orchestrator.interrupt_current_reply()
         elif action == 'test_microphone':
             self.bridge.test_microphone.emit()
         elif action == 'test_voice':
@@ -341,12 +343,15 @@ def main(argv: list[str] | None = None) -> int:
     config = AppConfig.load(config_path)
     if os.name == 'nt':
         config.start_with_windows = desktop_task_enabled(base_dir) is True
-    orchestrator = Orchestrator(base_dir=base_dir, config=config)
+    conversation_dir = state_directory() if os.name == 'nt' else base_dir / 'var'
+    orchestrator = Orchestrator(base_dir=base_dir, config=config,
+                                conversation_path=conversation_dir / 'shared-conversation.sqlite3')
     activity = ActivityTimeline(max_events=400)
 
     state = {
         'assistantState': 'Idle' if orchestrator.enabled else 'Disabled',
         'transcript': '', 'response': '', 'responseLanguage': 'en', 'spoken': '',
+        'history': orchestrator.agent.memory.history(), 'preview': None,
         'logs': [], 'activity': [], 'error': '', 'dailyBriefing': orchestrator.tools.daily_briefing_service.cached(),
         'weather': {}, 'calendarStatus': orchestrator.tools.calendar_status_data(), 'calendarEvents': [],
         'f1Lesson': {}, 'engineeringStatus': orchestrator.tools.engineering_learning_service.status(), 'codingStatus': orchestrator.tools.coding_service.status(), 'serviceStatus': {}, 'phoneStatus': {}, 'phonePairing': {}, 'phoneCallHistory': {'ok': False, 'calls': []}, 'agentMesh': {}, 'hololabResult': {}, 'surfaceStatus': {},
@@ -552,6 +557,17 @@ def main(argv: list[str] | None = None) -> int:
         publish('state', value)
         push_activity(activity.state(value))
 
+    def on_conversation_changed() -> None:
+        state['history'] = orchestrator.agent.memory.history()
+        state['preview'] = None
+        publish('conversation_history', state['history'])
+
+    def on_conversation_preview(turn: int, text: str) -> None:
+        preview = {'id': turn, 'text': text} if text else None
+        if preview != state['preview']:
+            state['preview'] = preview
+            publish('conversation_preview', preview)
+
     def on_transcript(text: str, lang: str) -> None:
         state['transcript'] = text
         publish('transcript', {'text': text, 'language': lang})
@@ -577,6 +593,7 @@ def main(argv: list[str] | None = None) -> int:
         push_activity(activity.output(text))
 
     def on_error(text: str) -> None:
+        on_conversation_preview(0, '')
         state['error'] = text
         publish('error', text)
         push_activity(activity.add('error', 'JARVIS error', text, status='error', source='runtime'))
@@ -584,6 +601,8 @@ def main(argv: list[str] | None = None) -> int:
     orchestrator.state_changed.connect(on_state)
     orchestrator.transcript_ready.connect(on_transcript)
     orchestrator.response_ready.connect(on_response)
+    orchestrator.conversation_changed.connect(on_conversation_changed)
+    orchestrator.conversation_preview.connect(on_conversation_preview)
     orchestrator.spoken_text_ready.connect(lambda text: (state.__setitem__('spoken', text), publish('spoken', text)))
     orchestrator.log_ready.connect(add_log)
     orchestrator.error_raised.connect(on_error)

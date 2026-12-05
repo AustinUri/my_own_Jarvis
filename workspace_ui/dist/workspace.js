@@ -70,7 +70,11 @@ async function persistCurrentProfile(){try{await fetch(`/api/profiles/${encodeUR
 async function deleteProfileServer(name){try{await fetch(`/api/profiles/${encodeURIComponent(name)}`,{method:'DELETE'})}catch{}}
 if(!hadV28Layouts){state.workspace='Command Center';if(!state.layouts[state.workspace])state.workspace='Normal';save()}
 setTimeout(loadProfiles,250)
-function send(action,payload={}){if(state.ws?.readyState===1)state.ws.send(JSON.stringify({action,payload}))}
+function send(action,payload={}){
+  if(state.ws?.readyState!==1)return false
+  state.ws.send(JSON.stringify({action,payload}))
+  return true
+}
 
 function connect(){
   const proto=location.protocol==='https:'?'wss':'ws'; const ws=new WebSocket(`${proto}://${location.host}/ws`); state.ws=ws
@@ -81,7 +85,7 @@ function connect(){
 function handleMessage(m){const t=m.type,v=m.payload
   if(t==='snapshot'){Object.assign(state,v);document.title='JARVIS';state.runtime=v.runtime||state.runtime;state.runtime.activity=v.activity||state.runtime.activity||[];state.config=v.config||{};state.dailyBriefing=v.dailyBriefing||state.dailyBriefing;state.weather=v.weather||state.weather;state.calendarStatus=v.calendarStatus||state.calendarStatus;state.calendarEvents=v.calendarEvents||state.calendarEvents;state.f1Lesson=v.f1Lesson||state.f1Lesson;state.engineeringStatus=v.engineeringStatus||state.engineeringStatus;state.codingStatus=v.codingStatus||state.codingStatus;state.serviceStatus=v.serviceStatus||state.serviceStatus;state.phoneStatus=v.phoneStatus||state.phoneStatus;state.phonePairing=v.phonePairing||state.phonePairing;state.phoneCallHistory=v.phoneCallHistory||state.phoneCallHistory;state.agentMesh=v.agentMesh||state.agentMesh;renderAll()}
   if(t==='snapshot'&&!unified.isCommand()&&unified.panel())renderWidget(unified.panel())
-  else if(t==='state'){state.runtime.assistantState=v;renderTop();renderWidget('orb')}
+  else if(t==='state'){state.runtime.assistantState=v;renderTop();renderWidget('orb');renderWidget('conversation')}
   else if(t==='transcript'){state.runtime.transcript=v.text||'';state.runtime.responseLanguage=v.language||'en';renderWidget('conversation')}
   else if(t==='response'){state.runtime.response=v.text||'';state.runtime.responseLanguage=v.language||'en';renderWidget('conversation');renderWidget('sources')}
   else if(t==='spoken'){state.runtime.spoken=v||''}
@@ -104,7 +108,8 @@ function handleMessage(m){const t=m.type,v=m.payload
   else if(t==='phone_call_history'){state.phoneCallHistory=v||{ok:false,calls:[]};renderWidget('calls')}
   else if(t==='agent_mesh'){state.agentMesh=v||{};renderWidget('agentmesh');renderWidget('orb');renderTop()}
   else if(t==='system_metrics'){state.metrics=v||state.metrics;renderWidget('system');renderWidget('agentmesh');renderTop()}
-  else if(t==='conversation_history'){state.runtime.history=Array.isArray(v)?v:[];renderWidget('conversation')}
+  else if(t==='conversation_history'){state.runtime.history=Array.isArray(v)?v:[];state.runtime.preview=null;renderWidget('conversation')}
+  else if(t==='conversation_preview'){state.runtime.preview=v;renderWidget('conversation')}
   else if(t==='camera_status'){state.cameraHasFrame=!!v?.hasFrame;renderTop();renderWidget('context')}
   else if(t==='surface_status'){if(v?.url&&/^https?:\/\//i.test(String(v.url)))state.surface.url=String(v.url);if(v?.title)state.surface.title=String(v.title);state.surface.status=String(v?.message||v?.error||'');renderWidget('surface')}
   else if(t==='surface_frame'){if(v?.url&&/^https?:\/\//i.test(String(v.url))){state.surface.url=String(v.url);const input=document.querySelector('[data-surface-url]');if(input)input.value=state.surface.url}if(v?.title)state.surface.title=String(v.title);if(v?.data_url){state.surface.frame=String(v.data_url);state.surface.frameWidth=Number(v.width||1100);state.surface.frameHeight=Number(v.height||680);const img=document.querySelector('[data-surface-frame]');if(img)img.src=state.surface.frame;const empty=document.querySelector('[data-surface-empty]');if(empty)empty.style.display='none'}if(v?.error){state.surface.status=String(v.error);const status=document.querySelector('[data-surface-status]');if(status)status.textContent=state.surface.status}}
@@ -787,10 +792,12 @@ function renderConversation(body){
     body.innerHTML=`<div class="conversation"><div class="conversation-scroll" role="log"></div>
       <form class="composer"><button type="button" class="mic-button" aria-label="${t('Push to talk','לחצו כדי לדבר')}">◉</button>
       <input dir="auto" aria-label="${t('Shared command','פקודה לשיתוף')}" placeholder="${t('Type or speak to JARVIS…','הקלידו או דברו אל ג׳ארוויס…')}">
-      <button class="primary">${t('Send','שליחה')}</button></form></div>`
+      <button class="primary">${t('Send','שליחה')}</button>
+      <button type="button" data-stop-speaking hidden>${t('Stop speaking','הפסקת דיבור')}</button></form></div>`
     const input=qs('input',body)
-    qs('form',body).onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(text){send('submit_text',{text});input.value=''}}
+    qs('form',body).onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(text&&send('submit_text',{text}))input.value=''}
     qs('.mic-button',body).onclick=()=>send('push_to_talk')
+    qs('[data-stop-speaking]',body).onclick=()=>send('stop_speaking')
     if(window.jarvisDesktopChat && !new URLSearchParams(location.search).has('popout')){
       const mode=document.createElement('div')
       mode.className='chat-controls'
@@ -817,13 +824,18 @@ function renderConversation(body){
     }
   }
   if(qs('iframe',body))return
+  qs('[data-stop-speaking]',body).hidden=state.runtime.assistantState!=='Speaking'
   const hist=Array.isArray(state.runtime.history)?state.runtime.history:[]
-  const bubbles=hist.map(m=>{const rtl=/[\u0590-\u05FF]/.test(m.content||'')?'rtl':'';return `<div class="bubble ${m.role==='user'?'you':'jarvis'} ${rtl}"><div class="bubble-title">${m.role==='user'?'YOU':'JARVIS'}</div>${esc(m.content||'')}</div>`}).join('')
-  const lastUser=[...hist].reverse().find(m=>m.role==='user')?.content||''
-  const pending=state.runtime.transcript&&state.runtime.transcript!==lastUser?`<div class="bubble you"><div class="bubble-title">YOU · PENDING</div>${esc(state.runtime.transcript)}</div>`:''
-  const fallback=!hist.length?((state.runtime.transcript?`<div class="bubble you"><div class="bubble-title">YOU</div>${esc(state.runtime.transcript)}</div>`:'')+(state.runtime.response?`<div class="bubble jarvis ${state.runtime.responseLanguage==='he'?'rtl':''}"><div class="bubble-title">JARVIS</div>${esc(state.runtime.response)}</div>`:'')):''
+  const preview=state.runtime.preview
+  const bubble=(role,content)=>`<div class="bubble ${role==='user'?'you':'jarvis'}"><div class="bubble-title">${role==='user'?'YOU':'JARVIS'}</div><div dir="auto">${esc(content)}</div></div>`
+  const bubbles=hist.map(m=>bubble(m.role,m.content)).join('')
+  const last=hist.at(-1)
+  const partial=preview?.id===last?.id&&last?.role==='user'?bubble('assistant',preview.text):''
   const scroll=qs('.conversation-scroll',body)
-  scroll.innerHTML=bubbles+pending||fallback||`<div class="empty">${t('Say “Hey JARVIS” or type below.','אמרו ״היי ג׳ארוויס״ או הקלידו למטה.')}</div>`
+  const html=bubbles+partial||`<div class="empty">${t('Say “Hey JARVIS” or type below.','אמרו ״היי ג׳ארוויס״ או הקלידו למטה.')}</div>`
+  if(scroll.chatHtml===html)return
+  scroll.chatHtml=html
+  scroll.innerHTML=html
   requestAnimationFrame(()=>{scroll.scrollTop=scroll.scrollHeight})
 }
 function parseSources(){return state.runtime.response.split(/\r?\n/).flatMap(line=>{const m=line.match(/https?:\/\/\S+/);if(!m)return[];return[{url:m[0].replace(/[),.;]+$/,''),label:line.replace(m[0],'').replace(/^\s*\d+[.)]\s*/,'').replace(/[—–-]\s*$/,'').trim()||m[0]}]})}
