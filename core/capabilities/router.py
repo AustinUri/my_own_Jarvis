@@ -37,6 +37,8 @@ def workstation_workflow(request: str) -> str | None:
     text = re.sub(r"^please\s+", "", text)
     if re.fullmatch(r'retry workflow \d{8}-\d{6}-[a-f0-9]{8}', text):
         return 'workflow-retry'
+    if re.fullmatch(r'(?:open|show|check) (?:controlled )?learning (?:status|admin)[.!]?', text):
+        return 'learning-admin'
     if re.match(r'^(?:refresh|run|open) viral radar\b', text):
         return 'viral-radar'
     if re.match(r'^(?:analyze|analyse) video style\b', text):

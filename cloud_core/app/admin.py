@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import admin_identity as identity, management, phone_pairing
+from . import admin_identity as identity, learning, management, phone_pairing
 
 
 PORT = 18733
@@ -71,7 +71,8 @@ class Login(BaseModel):
 class Action(BaseModel):
     model_config = ConfigDict(extra='forbid')
     action: Literal['stop', 'resume', 'revoke-session', 'disable-user', 'enable-user',
-                    'revoke-device', 'approve', 'decline']
+                    'revoke-device', 'approve', 'decline', 'learning-train', 'learning-verify',
+                    'learning-approve', 'learning-decline', 'learning-rollback']
     target: str = Field(default='', pattern=r'^[a-zA-Z0-9._-]{0,64}$')
     code: str = Field(pattern=r'^[0-9]{6}$')
 
@@ -154,6 +155,7 @@ def status(request: Request):
                              'factories': 'configured' if os.getenv('JARVIS_MANAGEMENT_CONFIG') else 'unconfigured',
                              'phonebox_remote_commands': 'disabled'},
             'approvals': approvals() if role == 'owner' else [],
+            'learning': learning.summary(db),
             'audit': [dict(row) for row in db.execute('SELECT at,actor,event,target FROM audit ORDER BY id DESC LIMIT 70')],
         }
 
@@ -161,6 +163,8 @@ def status(request: Request):
 PERMISSION = {'stop': 'stop', 'resume': 'resume', 'revoke-session': 'sessions',
               'disable-user': 'users', 'enable-user': 'users', 'revoke-device': 'devices',
               'approve': 'approve', 'decline': 'approve'}
+PERMISSION.update({name: 'learn' for name in ('learning-train', 'learning-verify', 'learning-approve',
+                                              'learning-decline', 'learning-rollback')})
 
 
 @app.post('/api/action')
@@ -198,6 +202,11 @@ def action(request: Request, body: Action):
             if target not in phone_pairing.load_devices():
                 return error(404, 'Device unavailable.')
             db.execute('INSERT OR IGNORE INTO revoked_devices VALUES(?)', (target,))
+        elif body.action.startswith('learning-'):
+            if body.action == 'learning-approve' and db.execute('SELECT stopped FROM controls').fetchone()[0]:
+                return error(409, 'Resume automation before approving a candidate.')
+            problem = learning.change(db, name, body.action, target)
+            return error(409, problem) if problem else {'ok': True}
         else:
             if body.action == 'approve' and db.execute('SELECT stopped FROM controls').fetchone()[0]:
                 return error(409, 'Resume automation before approving a job.')

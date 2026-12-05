@@ -1,5 +1,16 @@
 [
   {
+    "id": "harness2",
+    "name": "Harness² Controlled Learning",
+    "kind": "executable",
+    "stages": ["received", "reviewed", "approved", "integrated", "registered", "runtime-tested"],
+    "capability": "Pinned Harness² recursion with bounded model-only experiments and Owner-approved versions",
+    "missing": "Live Oracle and handset verification. Local Device Bus execution is covered by the D02 acceptance test.",
+    "dependencies": "Python 3.12, loopback LM Studio, Pricing Strategy skill, private Oracle Admin Center and paired worker",
+    "priority": 2,
+    "source": "https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191"
+  },
+  {
     "id": "website-factory",
     "name": "Website Factory",
     "kind": "executable",

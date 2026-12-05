@@ -11,6 +11,33 @@ The Admin Center uses a private JARVIS origin. Start it on Oracle loopback and r
 
 Run `python -m cloud_core.app.admin recover <name>` in the private host terminal to recover using the current passphrase and one-time recovery code. Recovery replaces both credentials, invalidates all sessions for the identity and issues a new offline code. Store passphrase and recovery code separately. If both are lost, follow the separately controlled host backup and incident recovery process.
 
+There are no default JARVIS administration usernames or passphrases. With read-only access to the private Oracle service account and its configured database, list enrolled identities with:
+
+```sh
+python - <<'PY'
+from cloud_core.app.admin_identity import transaction
+with transaction() as db:
+    for row in db.execute("SELECT name, role, disabled FROM users ORDER BY name"):
+        print(*row)
+PY
+```
+
+On Samsung, use an authorized SSH client with local port forwarding from `127.0.0.1:18733` to Oracle `127.0.0.1:18733`, then open `http://localhost:18733/` on the same phone. Keep the SSH tunnel in the foreground if the phone stops it in the background. Use the existing private SSH identity management process and provision a distinct device key. The native phone app continues using the normal Oracle APIs.
+
+## Controlled learning
+
+On the Windows worker run `powershell -File scripts/install_harness2.ps1` with Python 3.12 available and the reviewed Pricing Strategy skill restored. Load the worker's configured model in LM Studio on loopback port 1234. D02 requires the existing Windows Device Bus identity to use a separately paired token. A legacy bootstrap session can continue handling its existing traffic, and the Admin Center shows when it lacks the paired credential required for learning. If the worker only has a bootstrap token, provision `uri-windows` through the existing pairing process in an approved maintenance session. Keep its previous credential available privately for rollback. Never place either token in the repository or pass it on a command line.
+
+After deployment approval, opt in with `JARVIS_CONTROLLED_LEARNING=1` for both cloud-core and Admin Center, using the same private `JARVIS_ADMIN_DB`. In **Controlled learning**, the Owner can queue a synthetic experiment, inspect results, approve a passing candidate with a fresh code, verify it on new tasks, or roll back to its parent. Jobs stay queued while the authorized PC is offline. Oracle stores format flags, revision, audit events, bounded usage and artifact digests in the private database. The experiment uses no customer records, private conversations or raw model-generated prompts as reusable memory.
+
+Run the local end-to-end acceptance with the pinned archive, reviewed skill and loopback model available:
+
+```powershell
+$env:JARVIS_D02_LIVE = '1'
+.\.venv\Scripts\python.exe -m unittest cloud_core.tests.test_admin.AdminTests.test_learning_queue_live_transport_owner_stepup_persistence_and_rollback
+Remove-Item Env:JARVIS_D02_LIVE
+```
+
 ## Permissions and controls
 
 The Owner controls human account access, device revocation, sessions, queue approvals, stop and resume. Administrators see redacted operations data, revoke daily or their own sessions and stop automation. Daily identities have no admin scopes. Paired-device credentials, legacy bootstrap tokens and AI agents lack access to administration. Business Center retains its tenant/device grants.

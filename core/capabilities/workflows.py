@@ -75,6 +75,8 @@ def illustrated_draft(brief):
 
 
 def _runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
+    if workflow == 'learning-admin':
+        return (RuntimeStep('administration', 'learning-admin'),)
     if workflow == 'viral-radar':
         return (RuntimeStep('trend-evidence', 'trend-evidence'),)
     if workflow == 'video-style':

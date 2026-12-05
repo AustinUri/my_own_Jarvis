@@ -12,8 +12,9 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 from cloud_core.app import admin, admin_identity as identity, main, management, phone_pairing
-from cloud_core.app import claude_skill_router
+from cloud_core.app import claude_skill_router, learning
 from cloud_core.app.device_bus import DeviceManager
+from core.capabilities import learning_contract as contract
 
 
 class AdminTests(unittest.TestCase):
@@ -155,6 +156,91 @@ class AdminTests(unittest.TestCase):
         self.clock.return_value += 30
         new_code = identity.otp(new_seed, self.clock.return_value // 30)
         self.assertEqual(self.login('founder', password=new_phrase, code=new_code).status_code, 200)
+
+    def test_learning_queue_live_transport_owner_stepup_persistence_and_rollback(self):
+        live = os.getenv('JARVIS_D02_LIVE') == '1'
+        self.stack.enter_context(patch.dict(os.environ, {'JARVIS_CONTROLLED_LEARNING': '1'}))
+        devices = phone_pairing.DEVICES_FILE
+        records = json.loads(devices.read_text(encoding='utf-8'))
+        records[contract.WORKER] = {'token_sha256': phone_pairing._token_hash('fixture-learning-device')}
+        devices.write_text(json.dumps(records), encoding='utf-8')
+        self.assertEqual(self.login('founder').status_code, 200)
+        self.assertEqual(self.action('learning-train', fresh=False).status_code, 401)
+        manager = self.browser()
+        self.assertEqual(self.login('manager', manager).status_code, 200)
+        self.assertEqual(self.action('learning-train', client=manager).status_code, 403)
+        self.assertEqual(self.action('learning-train').status_code, 200)
+        self.assertEqual(self.client.get('/api/status').json()['learning']['jobs'][0]['state'], 'queued')
+
+        def complete(socket, mode):
+            job = socket.receive_json()
+            self.assertEqual(job['job_type'], contract.JOB_TYPE)
+            self.assertEqual(job['payload']['mode'], mode)
+            if live:
+                from cloud_client.windows_device import process_job
+
+                class Socket:
+                    async def send(self, raw):
+                        socket.send_json(json.loads(raw))
+
+                asyncio.run(process_job(Socket(), job))
+            else:
+                socket.send_json({
+                    'type': 'job_result', 'job_id': job['job_id'], 'ok': True,
+                    'revision': contract.REVISION, 'baseline': [0, 0], 'incumbent': [0, 0],
+                    'candidate': [3, 3], 'flags': list(contract.FLAGS), 'calls': 10,
+                    'token_bound': 15000, 'tokens': 2000,
+                    'artifacts': {'candidate-holdout': 'a' * 64},
+                    'stages': [{'name': name, 'fallback': False} for name in ('inv1', 'dom1', 'c1')],
+                    'skills': [{'id': 'pricing-strategy/pricing-strategy', 'sha256': 'a' * 64, 'bytes_in_context': 500}],
+                })
+            import time
+            for _ in range(35):
+                data = self.client.get('/api/status').json()['learning']['jobs'][0]
+                if data['state'] != 'running':
+                    return data
+                time.sleep(0.05)
+            self.fail('Oracle did not persist the Device Bus result.')
+
+        with TestClient(main.app) as cloud:
+            endpoint = '/api/v1/ws/uri-windows?device_type=windows'
+            with cloud.websocket_connect(endpoint, headers={'Authorization': 'Bearer fixture-bootstrap'}) as legacy:
+                self.assertEqual(legacy.receive_json()['type'], 'welcome')
+                self.assertFalse(self.client.get('/api/status').json()['learning']['worker_authorized'])
+            self.assertEqual(cloud.post('/api/v1/devices/uri-windows/jobs',
+                headers={'Authorization': 'Bearer fixture-bootstrap'},
+                json={'job_type': contract.JOB_TYPE, 'payload': {'mode': 'train'}}).status_code, 403)
+            with cloud.websocket_connect(endpoint, headers={'Authorization': 'Bearer fixture-learning-device'}) as worker:
+                self.assertEqual(worker.receive_json()['type'], 'welcome')
+                trained = complete(worker, 'train')
+                self.assertEqual(trained['state'], 'awaiting-owner', trained)
+                version = trained['id']
+                self.assertIsNone(self.client.get('/api/status').json()['learning']['active'])
+                self.assertEqual(self.action('learning-approve', version, client=manager).status_code, 403)
+                self.assertEqual(self.action('learning-approve', version).status_code, 200)
+        self.assertEqual(self.action('learning-verify').status_code, 200)
+        with TestClient(main.app) as cloud:
+            with cloud.websocket_connect(endpoint, headers={'Authorization': 'Bearer fixture-learning-device'}) as worker:
+                self.assertEqual(worker.receive_json()['type'], 'welcome')
+                verified = complete(worker, 'verify')
+                self.assertEqual(verified['state'], 'verified', verified)
+                self.assertEqual(verified['base'], version)
+            if live:
+                for item in (trained, verified):
+                    print('D02', item['mode'], {key: item['evidence'][key] for key in
+                          ('baseline', 'candidate', 'flags', 'calls', 'tokens')})
+        self.assertEqual(self.action('learning-rollback', version).status_code, 200)
+        with identity.transaction() as db:
+            self.assertIsNone(learning.active(db))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM audit WHERE event LIKE 'learning-%'").fetchone()[0], 8)
+
+    def test_learning_rejects_permission_changes_and_out_of_budget_evidence(self):
+        report = {'ok': True, 'revision': contract.REVISION, 'flags': ['modify-permissions'],
+                  'baseline': [0, 0], 'incumbent': [0, 0], 'candidate': [3, 3],
+                  'calls': contract.MAX_CALLS, 'token_bound': contract.TOKEN_BUDGET}
+        self.assertEqual(learning.evidence(report), {'error': 'invalid-learning-evidence'})
+        report.update(flags=list(contract.FLAGS), token_bound=contract.TOKEN_BUDGET + 1)
+        self.assertEqual(learning.evidence(report), {'error': 'invalid-learning-evidence'})
 
     def test_sign_in_throttling_and_idle_expiry(self):
         self.assertEqual(self.login('founder').status_code, 200)

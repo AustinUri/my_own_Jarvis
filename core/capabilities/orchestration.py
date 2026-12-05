@@ -113,7 +113,7 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
 ADAPTER_FAMILIES = {'website-factory', 'website-audit', 'business-research',
                     'video-factory', 'code-review', 'marketing', 'reel', 'reel-series',
                     'anime-edit', 'music', 'social-export', 'viral-radar', 'video-style', 'launch-proof',
-                    'whatsapp-simulation', 'business-center'}
+                    'whatsapp-simulation', 'business-center', 'learning-admin'}
 RUN_ID = re.compile(r'\d{8}-\d{6}-[a-f0-9]{8}')
 
 
@@ -466,7 +466,15 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
             if 'trend-evidence' in context and 'footage' not in context:
                 from .viral_trends import creative_brief
                 production_request = creative_brief(request, json.loads(context['trend-evidence'].read_text(encoding='utf-8')), workflow)
-            if step.adapter == 'trend-evidence':
+            if step.adapter == 'learning-admin':
+                result = _write(job / 'learning-admin.json', {
+                    'url': 'http://localhost:18733/',
+                    'access': 'Private Oracle SSH tunnel and human Admin Center sign-in required.',
+                    'controls': 'Only the Owner can queue, approve, decline or roll back learning.',
+                    'live_status': 'Available after signing in to Admin Center.',
+                })
+                entry['notice'] = 'Open http://localhost:18733/ through the private Oracle tunnel to view learning status.'
+            elif step.adapter == 'trend-evidence':
                 from .viral_trends import opportunity, profile_name, refresh, requested_references
                 footage = json.loads(context['footage'].read_text(encoding='utf-8')) if 'footage' in context else {}
                 profile = profile_name(request, 'anime-edit' if footage.get('niche') == 'anime' else workflow)

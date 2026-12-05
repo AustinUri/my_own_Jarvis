@@ -283,6 +283,10 @@ async def process_job(
                         result['preview'] = base64.b64encode(output.getvalue()).decode('ascii')
                         data = json.loads(proof.read_text(encoding='utf-8'))
                         result['report'] = {key: data.get(key) for key in ('source_run', 'status')}
+        elif job_type == "controlled_learning":
+            from core.capabilities.learning_worker import run as run_learning
+            root = Path(__file__).resolve().parents[1]
+            result.update(await asyncio.to_thread(run_learning, payload, root))
         elif job_type == "reasoning":
             worker_result = await asyncio.to_thread(
                 run_local_reasoning,
@@ -297,7 +301,10 @@ async def process_job(
             )
 
     except Exception as exc:
-        result["error"] = "Local website check failed." if job_type == "management_website_qa" else str(exc)
+        if job_type == "controlled_learning":
+            result["error"] = "local-learning-unavailable"
+        else:
+            result["error"] = "Local website check failed." if job_type == "management_website_qa" else str(exc)
 
     await websocket.send(
         json.dumps(
@@ -385,6 +392,7 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                 tasks = [asyncio.create_task(heartbeat(websocket))]
                 if os.getenv('JARVIS_MONITOR_PUBLISH') == '1':
                     tasks.append(asyncio.create_task(monitoring_loop()))
+                learning_job = None
                 try:
                     async for raw in websocket:
                         try:
@@ -392,12 +400,23 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                         except (ValueError, TypeError):
                             continue
                         if isinstance(message, dict) and message.get("type") == "job":
+                            if message.get("job_type") == "controlled_learning":
+                                if learning_job and not learning_job.done():
+                                    await websocket.send(json.dumps({"type": "job_result", "ok": False,
+                                        "job_id": message.get("job_id"), "error": "learning-worker-busy"}))
+                                else:
+                                    learning_job = asyncio.create_task(process_job(websocket, message))
+                                continue
                             await process_job(
                                 websocket,
                                 message,
                             )
                     log.warning("Oracle closed the connection. Reconnecting in %s seconds.", delay)
                 finally:
+                    if learning_job:
+                        learning_job.cancel()
+                        with suppress(asyncio.CancelledError, WebSocketException):
+                            await learning_job
                     for task in tasks:
                         task.cancel()
                     for task in tasks:

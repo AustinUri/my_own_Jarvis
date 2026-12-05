@@ -20,6 +20,7 @@ from . import management_commerce as commerce
 from . import management_marketplace as marketplace
 from . import marketplace_discovery
 from . import marketplace_listing
+from . import learning
 
 
 def private_response(response: Response):
@@ -34,12 +35,17 @@ WORKER = 'uri-windows'
 
 @asynccontextmanager
 async def lifespan(_app):
-    task = asyncio.create_task(dispatch()) if os.getenv('JARVIS_MANAGEMENT_CONFIG') else None
+    tasks = []
+    if os.getenv('JARVIS_MANAGEMENT_CONFIG'):
+        tasks.append(asyncio.create_task(dispatch()))
+    if learning.enabled():
+        tasks.append(asyncio.create_task(learning.dispatch()))
     try:
         yield
     finally:
-        if task:
+        for task in tasks:
             task.cancel()
+        for task in tasks:
             with suppress(asyncio.CancelledError):
                 await task
 

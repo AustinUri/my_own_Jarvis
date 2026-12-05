@@ -21,6 +21,8 @@ Stages are recorded independently. An instruction can be registered and used as 
 
 ### Commercial gaps first
 
+**Harness² and Controlled Learning (D02)** is an executable integration for an isolated synthetic ledger workflow. It pins `6868817518876de8fd170c6a8354daca273b6191` and uses upstream sequential recursion with a tool-free loopback LM Studio adapter. Pricing Strategy is reviewed instruction context and has a recorded digest. The Oracle queue keeps owner-approved formatting flags as versioned experiment memory. Training cannot edit prompts outside the experiment, skills, permissions or security policies. Local Admin API, Device Bus and live inference were tested. Oracle deployment and handset sign-in remain pending. [Upstream release](https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191) · [Setup and acceptance](docs/JARVIS_ADMIN_CENTER.md#controlled-learning)
+
 **Creative Quality and Provider Benchmarking** is a proposed shared capability. Claude Code with LM Studio is a local-model client path. Higgsfield website, image and motion capabilities are documented externally. No Higgsfield JARVIS runtime result was verified. Nori & Blink is a rejected creative prototype with preserved technical traces. [Creative production plan](docs/business/CREATIVE_QUALITY_AND_PROVIDER_BENCHMARK.md)
 
 **Business Website Package v0.1** verified two local runtime generations, locked bilingual source handoffs, and scoped synthetic browser-to-EspoCRM intake. The confirmation event is persisted only after successful record read-back. Public hosting, commercial authorization and independent creative approval remain outside the verified scope. [Sprint 02 evidence](docs/business/BUSINESS_SPRINT_02_REPORT.md)

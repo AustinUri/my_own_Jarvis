@@ -729,10 +729,8 @@ async def device_socket(
                     isinstance(payload, dict)
                     and payload.get("type") == "job_result"
                 ):
-                    device_manager.resolve_job_result(
-                        device_id,
-                        payload,
-                    )
+                    if device_manager.connections.get(device_id) is websocket:
+                        device_manager.resolve_job_result(device_id, payload)
                 else:
                     await websocket.send_json({
                         "type": "received",

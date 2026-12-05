@@ -16,7 +16,7 @@ ACCOUNT = r'[a-z][a-z0-9._-]{2,39}'
 COOKIE = 'jarvis_admin_session'
 LIFETIME = 8 * 3600
 IDLE = 20 * 60
-ROLES = {'owner': {'read', 'users', 'devices', 'sessions', 'stop', 'resume', 'approve'},
+ROLES = {'owner': {'read', 'users', 'devices', 'sessions', 'stop', 'resume', 'approve', 'learn'},
          'admin': {'read', 'sessions', 'stop'}, 'daily': set()}
 SCHEMA = """
 CREATE TABLE users(name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK(role IN ('owner','admin','daily')),

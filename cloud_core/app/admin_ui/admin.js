@@ -96,6 +96,28 @@ async function refresh() {
       approvals(`${entry.business} · ${entry.website_run}`,
         action('Approve', 'approve', entry.id), action('Decline', 'decline', entry.id));
     }
+    const learning = panel('Controlled learning');
+    const experiment = data.learning;
+    if (!experiment.enabled) learning('Learning is disabled.');
+    else {
+      learning(experiment.worker_authorized ? 'Windows learning worker ready' : experiment.worker_online
+        ? 'Windows online · paired worker credential required for learning'
+        : 'Windows offline · queued runs will wait');
+      learning('Active version · ' + (experiment.active || 'Baseline'),
+        ...(owner && experiment.active ? [action('Roll back', 'learning-rollback', experiment.active)] : []));
+      if (owner) learning('Synthetic ledger experiments', action('Queue training', 'learning-train'),
+        ...(experiment.active ? [action('Verify on new tasks', 'learning-verify')] : []));
+      for (const job of experiment.jobs) {
+        const report = job.evidence;
+        const outcome = report.error || (report.candidate
+          ? `Baseline ${report.baseline.join('/')} · candidate ${report.candidate.join('/')} · ${report.tokens ?? 'unreported'} tokens`
+          : '');
+        learning([job.mode, job.state, outcome].filter(Boolean).join(' · '),
+          ...(owner && job.state === 'awaiting-owner' ? [
+            action('Approve version', 'learning-approve', job.id), action('Decline', 'learning-decline', job.id),
+          ] : []));
+      }
+    }
     const logs = panel('Audit log');
     for (const entry of data.audit) logs(`${time(entry.at)} · ${entry.actor} · ${entry.event} ${entry.target}`);
   } catch (error) {
