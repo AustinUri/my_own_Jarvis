@@ -8,10 +8,15 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
+import android.text.InputType;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.ScrollView;
 
 import org.json.JSONObject;
 
@@ -37,20 +42,29 @@ public final class MainActivity extends Activity {
 
         setContentView(R.layout.activity_main);
 
-        // JARVIS_REMOVE_LEGACY_PAIRING_UI_V2
-        // Legacy numeric pairing UI removed. Normal operation uses the
-        // existing Oracle device credential / Device Bus connection.
-
         api = new PhoneApiClient(this);
         askText = findViewById(R.id.askText);
         jarvisReply = findViewById(R.id.jarvisReply);
-        PhoneUi.fitSystemBars(findViewById(R.id.homeScreen));
+        ScrollView screen = findViewById(R.id.homeScreen);
+        PhoneUi.fitSystemBars(screen);
+        PhoneUi.centerContent(screen);
         findViewById(R.id.phoneSettings).setOnClickListener(v -> showSettings());
         findViewById(R.id.askButton).setOnClickListener(v -> askJarvis(askText.getText().toString()));
+        askText.setOnKeyListener((view, key, event) -> {
+            if ((key != KeyEvent.KEYCODE_ENTER && key != KeyEvent.KEYCODE_NUMPAD_ENTER)
+                    || event.isShiftPressed()) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                askJarvis(askText.getText().toString());
+            }
+            return true;
+        });
         findViewById(R.id.voiceSessionButton).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisVoiceActivity.class)));
         findViewById(R.id.phoneDialer).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisDialerActivity.class)));
+        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            findViewById(R.id.phoneDialer).setVisibility(View.GONE);
+        }
         findViewById(R.id.phoneManagement).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisManagementActivity.class)));
         findViewById(R.id.phoneBusiness).setOnClickListener(v ->
@@ -63,8 +77,6 @@ public final class MainActivity extends Activity {
             }
         });
 
-        ensurePermissions();
-
         // V30 is cloud-first. Once paired, the Samsung should not depend on the PC
         // or on a manual Start Link button.
         if (api.isPaired()) {
@@ -73,7 +85,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showSettings() {
-        String details = PhoneApiClient.CLOUD + "\n" + PhoneApiClient.DEVICE_ID + "\n"
+        String details = PhoneApiClient.CLOUD + "\n" + api.deviceId() + "\n"
                 + getString(api.isPaired() ? R.string.phone_paired : R.string.jarvis_voice_unpaired);
         LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
@@ -90,9 +102,25 @@ public final class MainActivity extends Activity {
         replies.setOnCheckedChangeListener((view, checked) -> api.prefs().edit()
                 .putBoolean("voice_replies_enabled", checked).apply());
         settings.addView(replies);
+        Button monitoring = new Button(this);
+        monitoring.setText(R.string.phone_agent_monitoring);
+        monitoring.setOnClickListener(v -> startActivity(new Intent(this, JarvisMonitoringActivity.class)));
+        settings.addView(monitoring);
+        Button admin = new Button(this);
+        admin.setText(R.string.phone_admin_center);
+        admin.setOnClickListener(v -> PhoneUi.openAdminCenter(this));
+        settings.addView(admin);
+        if (!api.isPaired()) {
+            Button pair = new Button(this);
+            pair.setText(R.string.phone_register_device);
+            settings.addView(pair);
+            pair.setOnClickListener(v -> showPairingDialog(pair, connection));
+        }
+        ScrollView settingsScroll = new ScrollView(this);
+        settingsScroll.addView(settings);
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.phone_settings)
-                .setView(settings)
+                .setView(settingsScroll)
                 .setNeutralButton(R.string.phone_test_connection, null)
                 .setPositiveButton(android.R.string.ok, null)
                 .create();
@@ -119,6 +147,46 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
+    private void showPairingDialog(Button pair, TextView connection) {
+        EditText code = new EditText(this);
+        code.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        code.setHint(R.string.phone_pairing_code);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.phone_register_device)
+                .setMessage(R.string.phone_pairing_prompt)
+                .setView(code)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.phone_register_device, null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String entered = code.getText().toString().trim();
+            if (!entered.matches("[0-9]{6}")) {
+                code.setError(getString(R.string.phone_pairing_code));
+                return;
+            }
+            v.setEnabled(false);
+            new Thread(() -> {
+                try {
+                    api.pair(entered);
+                    runOnUiThread(() -> {
+                        if (isDestroyed()) return;
+                        dialog.dismiss();
+                        pair.setVisibility(View.GONE);
+                        connection.setText(PhoneApiClient.CLOUD + "\n" + api.deviceId() + "\n"
+                                + getString(R.string.phone_paired));
+                        startCloudLink();
+                    });
+                } catch (Exception exception) {
+                    runOnUiThread(() -> {
+                        if (isDestroyed() || !dialog.isShowing()) return;
+                        code.setError(getString(R.string.phone_pairing_failed));
+                        v.setEnabled(true);
+                    });
+                }
+            }, "jarvis-device-enrollment").start();
+        }));
+        dialog.show();
+    }
+
     private void askJarvis(String text) {
         String clean = text == null ? "" : text.trim();
         if (clean.isEmpty()) {
@@ -127,7 +195,7 @@ public final class MainActivity extends Activity {
         }
 
         if (!api.isPaired()) {
-            jarvisReply.setText("Pair the Samsung with JARVIS Cloud first.");
+            jarvisReply.setText(R.string.jarvis_voice_unpaired);
             return;
         }
 
@@ -208,9 +276,11 @@ public final class MainActivity extends Activity {
 
         addIfMissing(wanted, Manifest.permission.READ_CALENDAR);
         addIfMissing(wanted, Manifest.permission.READ_CONTACTS);
-        addIfMissing(wanted, Manifest.permission.CALL_PHONE);
-        addIfMissing(wanted, Manifest.permission.READ_CALL_LOG);
-        addIfMissing(wanted, Manifest.permission.READ_PHONE_STATE);
+        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+            addIfMissing(wanted, Manifest.permission.CALL_PHONE);
+            addIfMissing(wanted, Manifest.permission.READ_CALL_LOG);
+            addIfMissing(wanted, Manifest.permission.READ_PHONE_STATE);
+        }
 
         if (Build.VERSION.SDK_INT >= 33) {
             addIfMissing(wanted, Manifest.permission.POST_NOTIFICATIONS);

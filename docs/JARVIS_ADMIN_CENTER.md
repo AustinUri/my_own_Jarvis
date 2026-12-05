@@ -22,7 +22,13 @@ with transaction() as db:
 PY
 ```
 
-On Samsung, use an authorized SSH client with local port forwarding from `127.0.0.1:18733` to Oracle `127.0.0.1:18733`, then open `http://localhost:18733/` on the same phone. Keep the SSH tunnel in the foreground if the phone stops it in the background. Use the existing private SSH identity management process and provision a distinct device key. The native phone app continues using the normal Oracle APIs.
+## Android and Lenovo PC Mode
+
+1. Install the existing JARVIS companion on an ARM64 device running Android 9 or newer. The offline speech library in this APK is ARM64. For an unpaired device, an authorized operator can generate a one-time code in **Phone and devices → Create pairing code**. On Android, open **Chat → Settings → Register this device**. On a build that opens directly into chat, open **Settings** there. Each new installation receives its own device ID. Existing paired phones retain theirs.
+2. Grant the new device only the required CRM workspace roles and monitoring access in the existing Oracle configuration. Pairing provides a device identity. Human administration still uses its separate account and MFA.
+3. In Lenovo PC Mode or normal Android mode, start an authorized SSH client with forwarding from local `127.0.0.1:18733` to Oracle `127.0.0.1:18733`. Use a separate SSH identity for the tablet, verify the host key, and confirm that the client successfully bound the local port before entering credentials. Keep the SSH client running.
+4. Open **Admin Center** in JARVIS or **Chat → Settings → Admin Center**. Choose **Open browser** to reach `http://localhost:18733/` on that Android device. Use the enrolled Owner, Administrator or daily account as appropriate. Only the Owner can approve learning versions. The native companion continues using the normal Oracle APIs for chat, CRM and agent monitoring.
+5. For cellular-only acceptance, turn on mobile data, turn off Wi-Fi, and verify a fresh chat response, a JARVIS voice turn, the foreground notification and permitted CRM access. For PC-off acceptance, repeat with Windows powered off. Work that needs local inference or desktop factories may wait for the Windows worker. Verify the actual Lenovo model in narrow and wide PC Mode windows with keyboard and mouse, including login, OTP entry and approval dialogs.
 
 ## Controlled learning
 

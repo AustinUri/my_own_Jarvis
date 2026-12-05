@@ -1,4 +1,14 @@
 <resources>
+    <string name="phone_agent_monitoring">ניטור סוכנים</string>
+    <string name="phone_admin_center">מרכז ניהול</string>
+    <string name="phone_admin_private">גישה פרטית ל־Oracle ואישורי למידה</string>
+    <string name="phone_admin_tunnel">פתחו חיבור SSH פרטי ל־Oracle במכשיר הזה. לאחר מכן פתחו את מרכז הניהול והיכנסו עם החשבון וקוד האימות שלכם.</string>
+    <string name="phone_open_browser">פתיחה בדפדפן</string>
+    <string name="phone_browser_unavailable">אין דפדפן זמין במכשיר הזה.</string>
+    <string name="phone_register_device">רישום המכשיר</string>
+    <string name="phone_pairing_code">הזינו קוד חיבור בן שש ספרות</string>
+    <string name="phone_pairing_prompt">השתמשו בקוד חד־פעמי ממנהל JARVIS. למכשיר הזה יהיו זהות והרשאות נפרדות.</string>
+    <string name="phone_pairing_failed">הרישום נכשל. בדקו את החיבור ל־Oracle ובקשו קוד חדש.</string>
     <string name="phone_factory_center">מרכז תהליכים</string>
     <string name="phone_business_center">מרכז עסקי</string>
     <string name="jarvis_voice_language">שפת השיחה</string>

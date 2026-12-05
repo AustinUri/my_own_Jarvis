@@ -246,7 +246,7 @@ class WhisperEngine:
             if prompt:
                 cmd.extend(['--prompt', prompt])
         cmd.extend(['-t', str(max(4, (os.cpu_count() or 8) - 2))])
-        creationflags = 0x08000000 if os.name == 'nt' else 0
+        creationflags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
         subprocess.run(cmd, check=True, capture_output=True, text=True, creationflags=creationflags)
         if out_txt.exists():
             raw = out_txt.read_text(encoding='utf-8', errors='ignore')

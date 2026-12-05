@@ -1,4 +1,14 @@
 <resources>
+    <string name="phone_agent_monitoring">Agent monitoring</string>
+    <string name="phone_admin_center">Admin Center</string>
+    <string name="phone_admin_private">Private Oracle access and learning approvals</string>
+    <string name="phone_admin_tunnel">Start the private Oracle SSH tunnel on this device, then open the Admin Center and sign in with your own account and authenticator.</string>
+    <string name="phone_open_browser">Open browser</string>
+    <string name="phone_browser_unavailable">No browser is available on this device.</string>
+    <string name="phone_register_device">Register this device</string>
+    <string name="phone_pairing_code">Enter the six-digit pairing code</string>
+    <string name="phone_pairing_prompt">Use a one-time code from your JARVIS operator. This device gets its own identity and permissions.</string>
+    <string name="phone_pairing_failed">Registration failed. Check Oracle connectivity and request a fresh code.</string>
     <string-array name="jarvis_voice_languages">
         <item>English</item>
         <item>עברית</item>

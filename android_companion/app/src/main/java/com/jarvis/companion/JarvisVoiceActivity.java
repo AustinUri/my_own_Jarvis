@@ -455,8 +455,10 @@ public final class JarvisVoiceActivity extends Activity {
     }
 
     private boolean claimAudio() {
-        if (ownsAudio) return audio.getMode() == AudioManager.MODE_IN_COMMUNICATION;
-        if (audio.getMode() != AudioManager.MODE_NORMAL) return false;
+        int mode = audio.getMode();
+        if (ownsAudio && mode == AudioManager.MODE_IN_COMMUNICATION) return true;
+        // Android can drop the communication mode while JARVIS waits for Oracle.
+        if (mode != AudioManager.MODE_NORMAL) return false;
         audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
         ownsAudio = true;
         return true;

@@ -2,6 +2,7 @@ package com.jarvis.companion;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -12,6 +13,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -61,6 +63,9 @@ public final class JarvisHomeActivity extends Activity {
         root.addView(title, margins(0, dp(3), 0, 0));
         root.addView(status, margins(0, dp(6), 0, dp(24)));
 
+        root.addView(card(getString(R.string.phone_chat), getString(R.string.phone_message),
+                v -> startActivity(new Intent(this, MainActivity.class))), margins(0, 0, 0, dp(12)));
+        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
         root.addView(
                 card(
                         "Phone",
@@ -74,6 +79,7 @@ public final class JarvisHomeActivity extends Activity {
                 ),
                 margins(0, 0, 0, dp(12))
         );
+        }
 
         root.addView(
                 card(
@@ -102,11 +108,13 @@ public final class JarvisHomeActivity extends Activity {
         root.addView(card("Agent monitoring", "Agent status, usage, quota alerts and PC resources",
                 v -> startActivity(new Intent(this, JarvisMonitoringActivity.class))),
                 margins(0, 0, 0, dp(12)));
+        root.addView(card(getString(R.string.phone_admin_center), getString(R.string.phone_admin_private),
+                v -> PhoneUi.openAdminCenter(this)), margins(0, 0, 0, dp(12)));
 
         root.addView(
                 card(
                         "Advanced diagnostics",
-                        "Legacy connection screen — only if troubleshooting is needed",
+                        getString(R.string.phone_settings),
                         v -> startActivity(
                                 new Intent(
                                         this,
@@ -117,18 +125,13 @@ public final class JarvisHomeActivity extends Activity {
                 margins(0, 0, 0, dp(12))
         );
 
-        TextView note = new TextView(this);
-        note.setText(
-                "The old pairing screen is no longer the normal entry point."
-        );
-        note.setTextColor(MUTED);
-        note.setTextSize(12f);
-        root.addView(note, margins(0, dp(8), 0, 0));
-
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.addView(root);
+        scroll.setBackgroundColor(BG);
+        scroll.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         PhoneUi.fitSystemBars(scroll);
+        PhoneUi.centerContent(scroll);
         return scroll;
     }
 

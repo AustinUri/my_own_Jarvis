@@ -40,6 +40,7 @@ public final class JarvisForegroundService extends Service {
     private volatile boolean running;
 
     private WebSocket socket;
+    private PhoneApiClient api;
 
     // PHASE_2_2_LIVE_CALL_REACTION
     private android.speech.tts.TextToSpeech callTts;
@@ -70,6 +71,7 @@ public final class JarvisForegroundService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        api = new PhoneApiClient(this);
 
         // JARVIS_UNLOCK_CALL_BRIEFING_REGISTER
         UnlockCallBriefing.initializeBaseline(this);
@@ -160,9 +162,6 @@ public final class JarvisForegroundService extends Service {
 
         try {
 
-            PhoneApiClient api =
-                    new PhoneApiClient(this);
-
             String token =
                     api.deviceToken();
 
@@ -174,7 +173,7 @@ public final class JarvisForegroundService extends Service {
             String url =
                     "wss://uri-jarvis.duckdns.org" +
                     "/api/v1/ws/" +
-                    PhoneApiClient.DEVICE_ID +
+                    api.deviceId() +
                     "?device_type=android";
 
             Request request =
@@ -315,7 +314,7 @@ public final class JarvisForegroundService extends Service {
 
                 reply.put(
                         "device_id",
-                        PhoneApiClient.DEVICE_ID
+                        api.deviceId()
                 );
 
                 JSONObject result =
@@ -349,7 +348,7 @@ public final class JarvisForegroundService extends Service {
 
                     reply.put(
                             "device_id",
-                            PhoneApiClient.DEVICE_ID
+                            api.deviceId()
                     );
 
                     reply.put(

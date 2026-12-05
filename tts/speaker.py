@@ -12,6 +12,7 @@ from pathlib import Path
 from core.config import AppConfig
 
 _SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])(?:[\"'”’)]*)\s+")
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class Speaker:
@@ -188,6 +189,7 @@ class Speaker:
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NO_WINDOW,
         )
         self._current_process = proc
         proc.communicate(input=text.encode("utf-8"))
@@ -215,6 +217,7 @@ class Speaker:
             [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NO_WINDOW,
         )
         self._current_process = proc
         return_code = proc.wait()

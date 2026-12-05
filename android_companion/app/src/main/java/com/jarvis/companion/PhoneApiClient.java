@@ -6,6 +6,7 @@ import android.os.Build;
 
 import org.json.JSONObject;
 
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.MediaType;
@@ -21,7 +22,7 @@ public final class PhoneApiClient {
     public static final String CLOUD =
             "https://uri-jarvis.duckdns.org";
 
-    public static final String DEVICE_ID = "uri-s25";
+    private static final String LEGACY_PHONE_ID = "uri-s25";
 
     private static final MediaType JSON =
             MediaType.parse("application/json; charset=utf-8");
@@ -65,6 +66,7 @@ public final class PhoneApiClient {
     }
 
     public JSONObject pair(String code) throws Exception {
+        if (isPaired()) throw new IllegalStateException("This device is already paired.");
 
         if (!code.matches("\\d{6}")) {
             throw new IllegalArgumentException(
@@ -77,7 +79,14 @@ public final class PhoneApiClient {
         JSONObject body = new JSONObject();
 
         body.put("code", code);
-        body.put("device_id", DEVICE_ID);
+        String deviceId = deviceId();
+        if (deviceId.isEmpty()) {
+            deviceId = "android-" + UUID.randomUUID();
+            if (!prefs().edit().putString("device_id", deviceId).commit()) {
+                throw new IllegalStateException("Could not save the device identity.");
+            }
+        }
+        body.put("device_id", deviceId);
         body.put(
                 "device_name",
                 Build.MANUFACTURER + " " + Build.MODEL
@@ -106,7 +115,7 @@ public final class PhoneApiClient {
         SecureTokenStore.save(context, token);
 
         prefs().edit()
-                .putString("device_id", DEVICE_ID)
+                .putString("device_id", deviceId)
                 .putBoolean("paired_v30", true)
                 .apply();
 
@@ -119,6 +128,10 @@ public final class PhoneApiClient {
 
     public boolean isPaired() {
         return prefs().getBoolean("paired_v30", false);
+    }
+
+    public String deviceId() {
+        return prefs().getString("device_id", isPaired() ? LEGACY_PHONE_ID : "");
     }
 
     public SharedPreferences prefs() {
@@ -140,12 +153,12 @@ public final class PhoneApiClient {
         }
 
         if (!isPaired()) {
-            throw new IllegalStateException("Pair the Samsung with JARVIS Cloud first.");
+            throw new IllegalStateException("Pair this device with JARVIS Cloud in Settings first.");
         }
 
         JSONObject body = new JSONObject();
         body.put("text", clean);
-        body.put("source_device", DEVICE_ID);
+        body.put("source_device", deviceId());
         body.put("memory_scope", "primary");
         body.put("use_memory", true);
         body.put("route", voiceSession ? "oracle" : "auto");
@@ -154,18 +167,18 @@ public final class PhoneApiClient {
         body.put("max_tokens", voiceSession ? 420 : 500);
 
         return post(
-                "/api/v1/device/" + DEVICE_ID + "/assistant/chat",
+                "/api/v1/device/" + deviceId() + "/assistant/chat",
                 body,
                 deviceToken()
         );
     }
 
     JSONObject management(String route, JSONObject body) throws Exception {
-        return pairedRequest("/api/v1/management/" + DEVICE_ID + "/businesses" + route, body, "Management");
+        return pairedRequest("/api/v1/management/" + deviceId() + "/businesses" + route, body, "Management");
     }
 
     JSONObject monitoring() throws Exception {
-        return pairedRequest("/api/v1/monitoring/" + DEVICE_ID, null, "Monitoring");
+        return pairedRequest("/api/v1/monitoring/" + deviceId(), null, "Monitoring");
     }
 
     private JSONObject pairedRequest(String path, JSONObject body, String feature) throws Exception {
