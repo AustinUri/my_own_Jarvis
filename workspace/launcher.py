@@ -6,15 +6,15 @@ import os
 import sys
 import threading
 import time
-import webbrowser
 from pathlib import Path
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import ProxyHandler, Request, build_opener
 
 import uvicorn
 from PySide6.QtCore import QObject, Signal, Slot, QLockFile, QTimer
 from PySide6.QtWidgets import QApplication
 
 from core.config import AppConfig
+from core.autostart import desktop_task_enabled
 from core.orchestrator import Orchestrator
 from core.service_manager import ServiceManager
 from workspace.bridge import WorkspaceBridge
@@ -44,6 +44,15 @@ def workspace_health(url):
     return None
 
 
+def activate_workspace(url):
+    request = Request(url + '/api/open-workspace', data=b'', headers={'Origin': url})
+    try:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=2) as reply:
+            return reply.status == 204
+    except OSError:
+        return False
+
+
 def watch_workspace(url, server_thread, stop, log):
     failures, ready = 0, False
     while not stop.wait(3):
@@ -65,6 +74,7 @@ def watch_workspace(url, server_thread, stop, log):
 
 class CommandRouter(QObject):
     incoming = Signal(dict)
+    open_workspace = Signal()
 
     def __init__(self, bridge: WorkspaceBridge, camera_state: CameraState, publish, orchestrator: Orchestrator, phone_hub: CloudPhoneHub, agent_mesh: AgentMesh, resource_governor: ResourceGovernor, surface_controller: NativeSurfaceController):
         super().__init__()
@@ -316,8 +326,7 @@ def main(argv: list[str] | None = None) -> int:
             log.info('Duplicate desktop launch suppressed.')
             if not args.background and not args.no_open:
                 for _ in range(5):
-                    if workspace_health(url):
-                        webbrowser.open(url)
+                    if activate_workspace(url):
                         break
                     time.sleep(1)
             return 0
@@ -330,6 +339,8 @@ def main(argv: list[str] | None = None) -> int:
     base_dir = Path(__file__).resolve().parent.parent
     config_path = base_dir / 'config.json'
     config = AppConfig.load(config_path)
+    if os.name == 'nt':
+        config.start_with_windows = desktop_task_enabled(base_dir) is True
     orchestrator = Orchestrator(base_dir=base_dir, config=config)
     activity = ActivityTimeline(max_events=400)
 
@@ -518,6 +529,7 @@ def main(argv: list[str] | None = None) -> int:
         profile_store=profile_store,
         on_client_connected=prepare_arrival_briefing,
         port=args.port,
+        on_open_workspace=router.open_workspace.emit,
     )
     orchestrator.tools.set_ui_event_sink(lambda action, payload: publish('ui_command', {'action': action, 'payload': payload}))
     orchestrator.skill_activity_ready.connect(lambda payload: publish('skill_activity', payload))
@@ -604,6 +616,10 @@ def main(argv: list[str] | None = None) -> int:
 
     app.aboutToQuit.connect(orchestrator.shutdown)
     tray = WorkspaceTray(app, orchestrator, url, quit_all, service_manager=service_manager, surface_controller=surface_controller)
+    if os.name == 'nt':
+        log.info('Windows notification area available: %s. Tray icon shown: %s.',
+                 tray.icon.isSystemTrayAvailable(), tray.icon.isVisible())
+    router.open_workspace.connect(tray.open_workspace)
 
     def check_ai_status() -> None:
         status = orchestrator.ai_provider_status()
@@ -612,7 +628,12 @@ def main(argv: list[str] | None = None) -> int:
     threading.Thread(target=check_ai_status, name='jarvis-ai-status', daemon=True).start()
 
     if not args.background and not args.no_open:
-        QTimer.singleShot(900, tray.open_workspace)
+        def open_when_ready():
+            if uvicorn_server.started:
+                tray.open_workspace()
+            elif server_thread.is_alive():
+                QTimer.singleShot(250, open_when_ready)
+        QTimer.singleShot(0, open_when_ready)
 
     if os.name == 'nt':
         threading.Thread(target=watch_workspace, args=(url, server_thread, stop_watch, log),

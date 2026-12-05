@@ -7,6 +7,22 @@ from unittest.mock import Mock, patch
 import websockets
 
 from cloud_client import windows_device
+from core import windows_startup
+
+
+class WindowsSupervisorTests(unittest.TestCase):
+    def test_desktop_opens_and_crashes_restart_but_clean_exit_stops(self):
+        failed, closed = Mock(pid=12), Mock(pid=13)
+        failed.wait.return_value = 1
+        closed.wait.return_value = 0
+        with (patch.object(windows_startup, "startup_log"),
+              patch.object(windows_startup.subprocess, "Popen", side_effect=[failed, closed]) as start,
+              patch.object(windows_startup.time, "sleep") as sleep):
+            self.assertEqual(windows_startup.supervise("desktop"), 0)
+        self.assertEqual(start.call_count, 2)
+        for launch in start.call_args_list:
+            self.assertEqual(launch.args[0][1:], ["-m", "main"])
+        sleep.assert_called_once_with(10)
 
 
 class WindowsWorkerRecoveryTests(unittest.IsolatedAsyncioTestCase):

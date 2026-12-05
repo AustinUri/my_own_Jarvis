@@ -1,9 +1,7 @@
-param([switch]$StartNow, [switch]$RestartWorker)
+param([switch]$StartNow, [switch]$RestartWorker, [switch]$DesktopOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $pythonw = Join-Path $root '.venv\Scripts\pythonw.exe'
-$supervisor = Join-Path $PSScriptRoot 'supervise_startup.ps1'
-$powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 if (-not (Test-Path -LiteralPath $pythonw -PathType Leaf)) {
     throw 'Missing .venv. Run scripts/setup_windows.ps1 first.'
 }
@@ -16,15 +14,29 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 10 `
     -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 
 $components = @(
-    @{ Name = 'JarvisV28AwayMode'; Component = 'desktop'; Description = 'JARVIS background desktop and Control Center' }
+    @{ Name = 'JarvisV28AwayMode'; Component = 'desktop'; Description = 'JARVIS desktop and Control Center' }
     @{ Name = 'JARVIS V30 Cloud Client'; Component = 'worker'; Description = 'JARVIS Windows Device Bus worker' }
 )
 foreach ($component in $components) {
-    $arguments = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' +
-        $supervisor + '" -Component ' + $component.Component
-    $action = New-ScheduledTaskAction -Execute $powershell -Argument $arguments -WorkingDirectory $root
+    if ($DesktopOnly -and $component.Component -ne 'desktop') { continue }
+    if ($DesktopOnly) {
+        $existing = Get-ScheduledTask -TaskName $component.Name -ErrorAction SilentlyContinue
+        if ($existing -and $existing.Actions.WorkingDirectory -ne $root) {
+            throw 'The desktop startup task belongs to another JARVIS checkout.'
+        }
+    }
+    $arguments = '-m core.windows_startup ' + $component.Component
+    $action = New-ScheduledTaskAction -Execute $pythonw -Argument $arguments -WorkingDirectory $root
     Register-ScheduledTask -TaskName $component.Name -Action $action -Trigger $trigger `
         -Settings $settings -Principal $principal -Description $component.Description -Force | Out-Null
+    if ($component.Component -eq 'desktop') {
+        $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        $legacy = Get-ItemPropertyValue -LiteralPath $runKey -Name 'JarvisLocalAssistant' -ErrorAction SilentlyContinue
+        if ($legacy -and $legacy.IndexOf('"' + (Join-Path $root 'main.py') + '"',
+                [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            Remove-ItemProperty -LiteralPath $runKey -Name 'JarvisLocalAssistant'
+        }
+    }
     if ($RestartWorker -and $component.Name -eq 'JARVIS V30 Cloud Client' -and
         (Get-ScheduledTask -TaskName $component.Name).State -eq 'Running') {
         Stop-ScheduledTask -TaskName $component.Name

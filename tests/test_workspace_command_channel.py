@@ -16,6 +16,7 @@ class WorkspaceCommandChannelTests(unittest.TestCase):
 
     def setUp(self):
         self.commands = Mock()
+        self.open_workspace = Mock()
         self.profiles = Mock()
         self.profiles.save.return_value = {"ok": True}
         self.server = WorkspaceServer(
@@ -25,6 +26,7 @@ class WorkspaceCommandChannelTests(unittest.TestCase):
             snapshot_provider=lambda: {"ready": True},
             profile_store=self.profiles,
             port=18931,
+            on_open_workspace=self.open_workspace,
         )
         self.client = TestClient(self.server.app, base_url=self.origin)
         self.addCleanup(self.client.close)
@@ -34,6 +36,15 @@ class WorkspaceCommandChannelTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/snapshot").json(), {"ready": True})
         self.assertEqual(self.client.post("/api/profiles/Test", json={}, headers={"Origin": self.origin}).status_code, 200)
         self.profiles.save.assert_called_once_with("Test", {})
+
+    def test_native_activation_requires_loopback_and_expected_origin(self):
+        with TestClient(self.server.app, base_url=self.origin, client=('127.0.0.1', 49152)) as local:
+            self.assertEqual(local.post("/api/open-workspace").status_code, 403)
+            headers = {"Origin": self.origin}
+            self.assertEqual(self.client.post("/api/open-workspace", headers=headers).status_code, 403)
+            self.open_workspace.assert_not_called()
+            self.assertEqual(local.post("/api/open-workspace", headers=headers).status_code, 204)
+            self.open_workspace.assert_called_once_with()
 
     def test_command_socket_requires_expected_host_and_origin(self):
         for headers in ({}, {"Origin": "null"}, {"Origin": self.origin, "Host": "localhost:18931"}):

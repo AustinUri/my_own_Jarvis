@@ -69,6 +69,7 @@ class WorkspaceServer:
         profile_store=None,
         on_client_connected: Callable[[], None] | None = None,
         port: int = 8765,
+        on_open_workspace: Callable[[], None] | None = None,
     ) -> None:
         self.base_dir = base_dir
         self.config = config
@@ -76,6 +77,7 @@ class WorkspaceServer:
         self.snapshot_provider = snapshot_provider
         self.profile_store = profile_store
         self.on_client_connected = on_client_connected
+        self.on_open_workspace = on_open_workspace
         self.authority = f"127.0.0.1:{port}"
         self.origin = f"http://{self.authority}"
         self.manager = WorkspaceConnectionManager()
@@ -113,6 +115,14 @@ class WorkspaceServer:
         @app.get("/api/health")
         async def health() -> dict[str, Any]:
             return {"ok": True, "version": 29, "build": "29.2", "service": "jarvis-workspace", "pid": os.getpid()}
+
+        if self.on_open_workspace is not None:
+            @app.post("/api/open-workspace")
+            async def open_workspace(request: Request) -> Response:
+                if not request.client or request.client.host != "127.0.0.1":
+                    return Response(status_code=403)
+                self.on_open_workspace()
+                return Response(status_code=204)
 
         @app.get("/api/profiles")
         async def profiles() -> JSONResponse:

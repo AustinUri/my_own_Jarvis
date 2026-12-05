@@ -51,12 +51,15 @@ class WorkspaceBridge(QObject):
                 value = float(value)
             if type(value) is not type(current):
                 continue
+            if key == "start_with_windows" and value != current:
+                ok, message = set_autostart(value, self.app_dir)
+                self.publish("log", message)
+                if not ok:
+                    self.publish("config", public_config(self.config))
+                    continue
             setattr(self.config, key, value)
             changed = True
         if changed:
             self.config.save(self.config_path)
-            if "start_with_windows" in patch:
-                ok, message = set_autostart(bool(self.config.start_with_windows), self.app_dir)
-                self.publish("log", message)
             self.orchestrator.reload_runtime_config()
             self.publish("config", public_config(self.config))

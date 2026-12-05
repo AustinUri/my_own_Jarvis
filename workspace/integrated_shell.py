@@ -68,7 +68,6 @@ class JarvisIntegratedShell(QMainWindow):
         self._private_handler.settings_requested.connect(self.open_private_ai)
         self.control_profile.installUrlSchemeHandler(SCHEME, self._private_handler)
         self.control_view.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
-        self.control_view.setUrl(QUrl(self.workspace_url))
 
         self.surface_view = QWebEngineView(self)
         self.surface_view.setPage(QWebEnginePage(self.surface_profile, self.surface_view))

@@ -5,7 +5,7 @@ import webbrowser
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QObject, QUrl, Slot
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -15,8 +15,9 @@ except Exception:
     JarvisIntegratedShell = None
 
 
-class WorkspaceTray:
+class WorkspaceTray(QObject):
     def __init__(self, app: QApplication, orchestrator, url: str, quit_callback, service_manager=None, surface_controller=None):
+        super().__init__(app)
         self.app = app
         self.orchestrator = orchestrator
         self.url = url.rstrip('/') + '/?build=29.2'
@@ -86,6 +87,7 @@ class WorkspaceTray:
             self._private_dialog.raise_()
             self._private_dialog.activateWindow()
 
+    @Slot()
     def open_workspace(self) -> None:
         # Preferred V29 path: the Control Center itself is a native Qt
         # Chromium shell, allowing Surface Dock pages to remain inside the
