@@ -4,6 +4,9 @@
     <string name="phone_admin_checking">Checking this device’s Admin Center access with Oracle…</string>
     <string name="phone_admin_secure">Open %1$s in your browser. Use the device certificate issued by your operator and your own account and authenticator.</string>
     <string name="phone_admin_invalid">Oracle did not return a valid private Admin HTTPS address.</string>
+    <string name="phone_admin_install_cert">Import certificate</string>
+    <string name="phone_admin_cert_imported">Android installed the certificate. Reopen Admin Center in a fresh browser tab.</string>
+    <string name="phone_admin_cert_unreadable">Could not read the certificate package. Choose the JARVIS .p12 file from Downloads.</string>
     <string name="phone_android_settings">Android app settings</string>
     <string name="phone_clear_data_warning">Opening Android settings leaves your data intact. If you choose Clear storage there, Android removes this device’s JARVIS pairing, preferences and local data. Oracle records remain.</string>
     <string name="phone_open_browser">Open browser</string>
@@ -82,4 +85,6 @@
     <string name="phone_latency">STT %1$d ms · Oracle %2$d ms</string>
     <string name="phone_latency_playback">%1$s · playback %2$d ms</string>
     <string name="phone_offline_speech_help">Install eSpeak NG for offline Hebrew playback. English uses an installed offline Android voice. Allow microphone access in app permissions.</string>
+    <string name="phone_admin_network">Could not reach Oracle to look up the Admin Center. Check your connection and reopen Admin Center.</string>
+    <string name="phone_admin_cert_unavailable">Android could not open the certificate installer or file picker. Use the VPN and app user certificate installer in Settings.</string>
 </resources>

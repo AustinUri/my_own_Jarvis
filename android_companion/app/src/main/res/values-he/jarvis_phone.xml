@@ -4,6 +4,9 @@
     <string name="phone_admin_checking">נבדקת גישת המכשיר למרכז הניהול ב־Oracle…</string>
     <string name="phone_admin_secure">פתחו בדפדפן את %1$s. השתמשו בתעודת המכשיר שהנפיק המנהל, בחשבון האישי ובקוד האימות.</string>
     <string name="phone_admin_invalid">Oracle לא החזיר כתובת HTTPS פרטית תקינה למרכז הניהול.</string>
+    <string name="phone_admin_install_cert">ייבוא תעודה</string>
+    <string name="phone_admin_cert_imported">התעודה הותקנה. פתחו את מרכז הניהול בכרטיסייה חדשה בדפדפן.</string>
+    <string name="phone_admin_cert_unreadable">לא ניתן לקרוא את חבילת התעודה. בחרו את קובץ ה־.p12 של JARVIS מתיקיית ההורדות.</string>
     <string name="phone_android_settings">הגדרות האפליקציה ב־Android</string>
     <string name="phone_clear_data_warning">פתיחת הגדרות Android אינה מוחקת נתונים. בחירה בניקוי האחסון תמחק את החיבור, ההעדפות והנתונים המקומיים של JARVIS במכשיר. הרשומות ב־Oracle נשמרות.</string>
     <string name="phone_open_browser">פתיחה בדפדפן</string>
@@ -78,4 +81,6 @@
     <string name="phone_latency">תמלול %1$d מ״ש · Oracle %2$d מ״ש</string>
     <string name="phone_latency_playback">%1$s · תחילת השמעה %2$d מ״ש</string>
     <string name="phone_offline_speech_help">להשמעה בעברית התקינו eSpeak NG. אנגלית משתמשת בקול מקומי של Android. אשרו גישה למיקרופון בהרשאות האפליקציה.</string>
+    <string name="phone_admin_network">לא ניתן להתחבר ל־Oracle כדי לאתר את מרכז הניהול. יש לבדוק את החיבור ולפתוח שוב את מרכז הניהול.</string>
+    <string name="phone_admin_cert_unavailable">לא ניתן לפתוח את מתקין האישורים או את בורר הקבצים. יש להתקין אישור משתמש ל־VPN ולאפליקציות בהגדרות.</string>
 </resources>

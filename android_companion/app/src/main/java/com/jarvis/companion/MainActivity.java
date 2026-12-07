@@ -2,6 +2,7 @@ package com.jarvis.companion;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -9,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.security.KeyChain;
 import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import android.view.KeyEvent;
@@ -19,8 +21,13 @@ import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.ScrollView;
+import android.widget.Toast;
 
 import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +36,9 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private static final int REQ_CORE_PERMISSIONS = 3001;
+    private static final int REQ_ADMIN_CERTIFICATE = 3002;
+    private static final int REQ_ADMIN_INSTALL = 3003;
+    private static final int MAX_CERTIFICATE_BYTES = 64 * 1024;
 
     private PhoneApiClient api;
 
@@ -73,7 +83,7 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(this, JarvisManagementActivity.class).putExtra("crm", true)));
         findViewById(R.id.phoneMonitoring).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisMonitoringActivity.class)));
-        findViewById(R.id.phoneAdmin).setOnClickListener(v -> PhoneUi.openAdminCenter(this));
+        findViewById(R.id.phoneAdmin).setOnClickListener(v -> PhoneUi.openAdminCenter(this, this::pickAdminCertificate));
 
         tts = new TextToSpeech(this, statusCode -> {
             if (statusCode == TextToSpeech.SUCCESS) {
@@ -87,6 +97,56 @@ public class MainActivity extends Activity {
         if (api.isPaired()) {
             startCloudLink();
         }
+    }
+
+    private void pickAdminCertificate() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("*/*");
+        startAdminCertificateActivity(picker, REQ_ADMIN_CERTIFICATE);
+    }
+
+    private void startAdminCertificateActivity(Intent intent, int requestCode) {
+        try {
+            startActivityForResult(intent, requestCode);
+        } catch (ActivityNotFoundException | SecurityException failure) {
+            Toast.makeText(this, R.string.phone_admin_cert_unavailable, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_ADMIN_INSTALL && resultCode == RESULT_OK) {
+            Toast.makeText(this, R.string.phone_admin_cert_imported, Toast.LENGTH_LONG).show();
+        }
+        if (requestCode != REQ_ADMIN_CERTIFICATE || resultCode != RESULT_OK
+                || data == null || data.getData() == null) return;
+        Uri file = data.getData();
+        if (!"content".equals(file.getScheme())) {
+            Toast.makeText(this, R.string.phone_admin_cert_unreadable, Toast.LENGTH_LONG).show();
+            return;
+        }
+        new Thread(() -> {
+            try (InputStream source = getContentResolver().openInputStream(file);
+                 ByteArrayOutputStream content = new ByteArrayOutputStream()) {
+                if (source == null) throw new IOException();
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = source.read(buffer)) != -1) {
+                    if (content.size() + count > MAX_CERTIFICATE_BYTES) throw new IOException();
+                    content.write(buffer, 0, count);
+                }
+                if (content.size() == 0) throw new IOException();
+                Intent installer = KeyChain.createInstallIntent();
+                installer.putExtra(KeyChain.EXTRA_PKCS12, content.toByteArray());
+                installer.putExtra(KeyChain.EXTRA_NAME, "JARVIS Samsung Admin");
+                runOnUiThread(() -> {
+                    if (!isDestroyed()) startAdminCertificateActivity(installer, REQ_ADMIN_INSTALL);
+                });
+            } catch (IOException | SecurityException failure) {
+                runOnUiThread(() -> Toast.makeText(this, R.string.phone_admin_cert_unreadable, Toast.LENGTH_LONG).show());
+            }
+        }, "jarvis-admin-cert-import").start();
     }
 
     private void showSettings() {

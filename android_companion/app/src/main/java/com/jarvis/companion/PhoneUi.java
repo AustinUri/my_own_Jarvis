@@ -11,6 +11,8 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.widget.ScrollView;
 
+import java.io.IOException;
+
 final class PhoneUi {
     private PhoneUi() {}
 
@@ -26,10 +28,11 @@ final class PhoneUi {
         });
     }
 
-    static void openAdminCenter(Activity activity) {
+    static void openAdminCenter(Activity activity, Runnable installCertificate) {
         AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(R.string.phone_admin_center)
                 .setMessage(R.string.phone_admin_checking)
                 .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.phone_admin_install_cert, (d, choice) -> installCertificate.run())
                 .setPositiveButton(R.string.phone_open_browser, null).create();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
@@ -55,10 +58,15 @@ final class PhoneUi {
                     });
                 });
             } catch (Exception failure) {
+                String message = activity.getString(R.string.phone_admin_invalid);
+                if (failure instanceof IOException) {
+                    message = activity.getString(R.string.phone_admin_network);
+                } else if (failure instanceof IllegalStateException) {
+                    message = failure.getMessage();
+                }
+                String error = message;
                 activity.runOnUiThread(() -> {
-                    if (dialog.isShowing() && !activity.isDestroyed()) dialog.setMessage(
-                            failure instanceof IllegalStateException ? failure.getMessage()
-                                    : activity.getString(R.string.phone_admin_invalid));
+                    if (dialog.isShowing() && !activity.isDestroyed()) dialog.setMessage(error);
                 });
             }
         }, "jarvis-admin-discovery").start();
