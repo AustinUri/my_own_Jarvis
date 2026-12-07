@@ -36,9 +36,13 @@ async def private(request: Request, call_next):
     proxied = bool(https and host == [https.removeprefix('https://')]
                    and request.headers.getlist('x-jarvis-admin-transport') == ['verified-client-tls']
                    and request.headers.getlist('x-forwarded-proto') == ['https'])
+    # Android opens the HTTPS sign-in document from an external app.
+    sign_in_navigation = (proxied and request.method == 'GET' and request.url.path == '/'
+                          and request.headers.getlist('sec-fetch-mode') == ['navigate']
+                          and request.headers.getlist('sec-fetch-dest') == ['document'])
     if (not request.client or request.client.host != '127.0.0.1'
             or not (host == [f'localhost:{PORT}'] or proxied)
-            or request.headers.get('sec-fetch-site') == 'cross-site'):
+            or ('cross-site' in request.headers.getlist('sec-fetch-site') and not sign_in_navigation)):
         return error(403, 'Use the authorized Admin Center connection.')
     if request.method == 'POST':
         if request.headers.getlist('origin') != [https if proxied else ORIGIN]:

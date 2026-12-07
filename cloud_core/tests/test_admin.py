@@ -261,11 +261,20 @@ class AdminTests(unittest.TestCase):
                      'X-Forwarded-Proto': 'https'}
         self.assertEqual(self.client.get('/', headers={'Host': host}).status_code, 403)
         self.assertEqual(self.client.get('/', headers=transport).status_code, 200)
+        navigation = {'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate',
+                      'Sec-Fetch-Dest': 'document'}
+        self.assertEqual(self.client.get('/', headers={**transport, **navigation}).status_code, 200)
+        self.assertEqual(self.client.get('/', headers=navigation).status_code, 403)
+        self.assertEqual(self.client.get('/', headers={**transport, **navigation,
+                         'Sec-Fetch-Dest': 'iframe'}).status_code, 403)
+        self.assertEqual(self.client.get('/api/status', headers={**transport, **navigation}).status_code, 403)
         guest = self.client.get('/api/status', headers=transport)
         self.assertEqual(guest.status_code, 401)
         with TestClient(admin.app, base_url=origin, client=('203.0.113.8', 5000)) as remote:
             self.assertEqual(remote.get('/', headers=transport).status_code, 403)
         payload = {'name': 'founder', 'password': self.password, 'code': self.code()}
+        self.assertEqual(self.client.post('/api/login', json=payload,
+                         headers={**transport, **navigation, 'Origin': origin}).status_code, 403)
         self.assertEqual(self.client.post('/api/login', json=payload,
                          headers={**transport, 'Origin': admin.ORIGIN}).status_code, 403)
         self.assertEqual(self.client.post('/api/login', json=payload,
