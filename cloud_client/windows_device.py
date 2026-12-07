@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 from contextlib import suppress
+from datetime import datetime, timezone
 from io import BytesIO
 import json
 import logging
@@ -285,6 +286,15 @@ async def process_job(
                         result['preview'] = base64.b64encode(output.getvalue()).decode('ascii')
                         data = json.loads(proof.read_text(encoding='utf-8'))
                         result['report'] = {key: data.get(key) for key in ('source_run', 'status')}
+        elif job_type == "command_deck":
+            from cloud_client.windows_deck import run
+            sent_at = datetime.fromisoformat(job.get("created_at", ""))
+            age = (datetime.now(timezone.utc) - sent_at).total_seconds()
+            if payload.get("action") == "catalog" or -1 <= age < 4:
+                result.update(await asyncio.to_thread(run, payload))
+            if not result.get("ok"):
+                startup_log("worker").warning("Deck request unavailable (%s).",
+                                               result.get("reason", "expired"))
         elif job_type == "controlled_learning":
             from core.capabilities.learning_worker import run as run_learning
             root = Path(__file__).resolve().parents[1]
@@ -303,7 +313,10 @@ async def process_job(
             )
 
     except Exception as exc:
-        if job_type == "controlled_learning":
+        if job_type == "command_deck":
+            startup_log("worker").warning("Deck command failed (%s).", type(exc).__name__)
+            result["error"] = "Windows action unavailable."
+        elif job_type == "controlled_learning":
             result["error"] = "local-learning-unavailable"
         else:
             result["error"] = "Local website check failed." if job_type == "management_website_qa" else str(exc)

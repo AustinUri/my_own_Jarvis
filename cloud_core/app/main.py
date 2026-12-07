@@ -27,6 +27,7 @@ from .device_events import device_event_store
 from .caller_intelligence import CallerIntelligence
 from .management import lifespan as management_lifespan, router as management_router
 from .monitoring import router as monitoring_router
+from .command_deck import router as command_deck_router
 from .admin_identity import https_origin, stopped
 from .phone_pairing import (
     router as phone_pairing_router,
@@ -768,3 +769,4 @@ async def device_socket(
 app.include_router(phone_pairing_router)
 app.include_router(management_router)
 app.include_router(monitoring_router)
+app.include_router(command_deck_router)

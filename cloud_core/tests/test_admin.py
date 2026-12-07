@@ -182,6 +182,32 @@ class AdminTests(unittest.TestCase):
             jobs = cloud.get(base, headers=auth).json()['businesses'][0]['jobs']
             self.assertNotIn(revision['id'], {job['id'] for job in jobs})
 
+    def test_command_deck_requires_paired_grant_and_enforces_lockdown(self):
+        endpoint = '/api/v1/command-deck/reader'
+        auth = {'Authorization': 'Bearer fixture-device'}
+        device = management.device_manager
+        with (patch.dict(os.environ, {'JARVIS_COMMAND_DECK_DEVICES': ''}),
+              patch.object(device, 'request', new_callable=AsyncMock) as request, TestClient(main.app) as cloud):
+            self.assertEqual(cloud.get(endpoint).status_code, 401)
+            self.assertEqual(cloud.get(endpoint, headers=auth).status_code, 403)
+            with patch.dict(os.environ, {'JARVIS_COMMAND_DECK_DEVICES': 'reader'}):
+                bootstrap = {'Authorization': 'Bearer fixture-bootstrap'}
+                self.assertEqual(cloud.get(endpoint, headers=bootstrap).status_code, 401)
+                request.return_value = {'actions': ['youtube', 'untrusted']}
+                self.assertEqual(cloud.get(endpoint, headers=auth).json(), {'status': 'ready', 'actions': ['youtube']})
+                self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'shell'}).status_code, 422)
+                self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'youtube', 'url': 'https://example.test'}).status_code, 422)
+                with identity.transaction(write=True) as db:
+                    db.execute('UPDATE controls SET stopped=1 WHERE id=1')
+                self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'youtube'}).status_code, 423)
+                self.assertEqual(cloud.get(endpoint, headers=auth).json()['status'], 'locked')
+                self.assertEqual(request.await_count, 1)
+                with identity.transaction(write=True) as db:
+                    db.execute('UPDATE controls SET stopped=0 WHERE id=1')
+                request.return_value = {'ok': True}
+                self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'youtube'}).status_code, 200)
+                request.assert_awaited_with('uri-windows', 'command_deck', {'action': 'youtube'}, timeout=5)
+
     def test_recovery_rotates_factor_and_revokes_previous_sessions(self):
         self.assertEqual(self.login('founder').status_code, 200)
         new_phrase = 'different synthetic passphrase'
