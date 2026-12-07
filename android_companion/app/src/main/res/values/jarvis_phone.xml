@@ -1,4 +1,21 @@
 <resources>
+    <string name="phone_deck_security">Lockdown &amp; approvals</string>
+    <string name="phone_deck_display">Display &amp; fullscreen</string>
+    <string name="phone_deck_auto">Automatic (device setting)</string>
+    <string name="phone_deck_portrait">Portrait</string>
+    <string name="phone_deck_landscape">Landscape</string>
+    <string name="phone_deck_fullscreen">Enter fullscreen</string>
+    <string name="phone_deck_windowed">Exit fullscreen</string>
+    <string name="phone_command_deck">Command Deck</string>
+    <string name="phone_communications">Communications</string>
+    <string name="phone_notifications">Notifications</string>
+    <string name="phone_operations">Operations</string>
+    <string name="phone_this_device">This device</string>
+    <string name="phone_business_tab">Business</string>
+    <string name="phone_deck_tab">Deck</string>
+    <string name="phone_device_registered">Paired with JARVIS Cloud</string>
+    <string name="phone_sections">Business sections</string>
+    <string name="phone_refresh">Refresh</string>
     <string name="phone_agent_monitoring">Agent monitoring</string>
     <string name="phone_admin_center">Admin Center</string>
     <string name="phone_admin_checking">Checking this device’s Admin Center access with Oracle…</string>

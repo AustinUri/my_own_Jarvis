@@ -1,4 +1,21 @@
 <resources>
+    <string name="phone_deck_security">נעילה ואישורים</string>
+    <string name="phone_deck_display">תצוגה ומסך מלא</string>
+    <string name="phone_deck_auto">אוטומטי לפי הגדרת המכשיר</string>
+    <string name="phone_deck_portrait">לאורך</string>
+    <string name="phone_deck_landscape">לרוחב</string>
+    <string name="phone_deck_fullscreen">מסך מלא</string>
+    <string name="phone_deck_windowed">יציאה ממסך מלא</string>
+    <string name="phone_command_deck">לוח פיקוד</string>
+    <string name="phone_communications">תקשורת</string>
+    <string name="phone_notifications">התראות</string>
+    <string name="phone_operations">תפעול</string>
+    <string name="phone_this_device">מכשיר זה</string>
+    <string name="phone_business_tab">עסקים</string>
+    <string name="phone_deck_tab">לוח פיקוד</string>
+    <string name="phone_device_registered">המכשיר משויך ל־JARVIS Cloud</string>
+    <string name="phone_sections">מדורי העסק</string>
+    <string name="phone_refresh">רענון</string>
     <string name="phone_agent_monitoring">ניטור סוכנים</string>
     <string name="phone_admin_center">מרכז ניהול</string>
     <string name="phone_admin_checking">נבדקת גישת המכשיר למרכז הניהול ב־Oracle…</string>

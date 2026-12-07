@@ -181,6 +181,10 @@ public final class PhoneApiClient {
         return pairedRequest("/api/v1/monitoring/" + deviceId(), null, "Monitoring");
     }
 
+    JSONObject commandDeck(JSONObject body) throws Exception {
+        return pairedRequest("/api/v1/command-deck/" + deviceId(), body, "Windows control");
+    }
+
     String adminUrl() throws Exception {
         return pairedRequest("/api/v1/device/" + deviceId() + "/admin-access", null, "Private Admin HTTPS")
                 .getString("url");
@@ -195,6 +199,7 @@ public final class PhoneApiClient {
         if (body == null) request.get();
         else request.post(RequestBody.create(body.toString(), JSON));
         try (Response response = client.newBuilder().callTimeout(15, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(!path.startsWith("/api/v1/command-deck/"))
                 .followRedirects(false).followSslRedirects(false).build().newCall(request.build()).execute()) {
             if (response.code() == 404 || response.code() == 503) {
                 throw new IllegalStateException(feature + " is unavailable on Oracle.");
@@ -204,6 +209,9 @@ public final class PhoneApiClient {
             }
             if (response.code() == 403) {
                 throw new IllegalStateException(feature + " is not granted to this device. Contact the Owner.");
+            }
+            if (response.code() == 504 && path.startsWith("/api/v1/command-deck/")) {
+                throw new IllegalStateException("Windows did not confirm the action. Check the Windows screen before trying again.");
             }
             if (!response.isSuccessful() || response.body() == null) {
                 throw new IllegalStateException("Oracle could not complete the request. Refresh and retry.");

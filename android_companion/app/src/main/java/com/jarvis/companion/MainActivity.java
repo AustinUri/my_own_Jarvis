@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,6 +17,10 @@ import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.ViewGroup.LayoutParams;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -47,6 +53,10 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private boolean ttsReady;
     private boolean visible;
+    private boolean deckOpen;
+    private boolean deckFullscreen;
+    private int normalOrientation;
+    private CommandDeckView deck;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -58,8 +68,32 @@ public class MainActivity extends Activity {
         askText = findViewById(R.id.askText);
         jarvisReply = findViewById(R.id.jarvisReply);
         ScrollView screen = findViewById(R.id.homeScreen);
-        PhoneUi.fitSystemBars(screen);
+        LinearLayout home = findViewById(R.id.homeRoot);
+        PhoneUi.fitSystemBars(home);
         PhoneUi.centerContent(screen);
+        if (getResources().getConfiguration().screenWidthDp >= 720) {
+            LinearLayout navigation = findViewById(R.id.homeNavigation);
+            home.setOrientation(LinearLayout.HORIZONTAL);
+            home.removeView(navigation);
+            home.addView(navigation, 0, new LinearLayout.LayoutParams(dp(180), LayoutParams.MATCH_PARENT));
+            screen.setLayoutParams(new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
+            navigation.setOrientation(LinearLayout.VERTICAL);
+            for (int i = 0; i < navigation.getChildCount(); i++) {
+                navigation.getChildAt(i).setLayoutParams(
+                        new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            }
+        }
+        findViewById(R.id.navChat).setOnClickListener(v -> showDestination(false));
+        findViewById(R.id.navDeck).setOnClickListener(v -> {
+            if (!deckOpen) normalOrientation = getResources().getConfiguration().orientation;
+            showDestination(true);
+        });
+        deck = new CommandDeckView(this, findViewById(R.id.deckCommands), api);
+        deckFullscreen = savedInstanceState != null && savedInstanceState.getBoolean("deckFullscreen");
+        normalOrientation = savedInstanceState == null ? systemOrientation()
+                : savedInstanceState.getInt("normalOrientation", Configuration.ORIENTATION_PORTRAIT);
+        findViewById(R.id.deckDisplay).setOnClickListener(v -> showDeckDisplay());
+        showDestination(savedInstanceState != null && savedInstanceState.getBoolean("deckOpen"));
         findViewById(R.id.phoneSettings).setOnClickListener(v -> showSettings());
         findViewById(R.id.askButton).setOnClickListener(v -> askJarvis(askText.getText().toString()));
         askText.setOnKeyListener((view, key, event) -> {
@@ -72,6 +106,10 @@ public class MainActivity extends Activity {
         });
         findViewById(R.id.voiceSessionButton).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisVoiceActivity.class)));
+        findViewById(R.id.deckVoice).setOnClickListener(v ->
+                startActivity(new Intent(this, JarvisVoiceActivity.class)));
+        findViewById(R.id.deckNotifications).setOnClickListener(v -> startActivity(
+                new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
         findViewById(R.id.phoneDialer).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisDialerActivity.class)));
         if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
@@ -79,8 +117,10 @@ public class MainActivity extends Activity {
         }
         findViewById(R.id.phoneManagement).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisManagementActivity.class)));
-        findViewById(R.id.phoneBusiness).setOnClickListener(v ->
-                startActivity(new Intent(this, JarvisManagementActivity.class).putExtra("crm", true)));
+        findViewById(R.id.phoneBusiness).setOnClickListener(v -> {
+            showDestination(false);
+            startActivity(new Intent(this, JarvisManagementActivity.class).putExtra("crm", true));
+        });
         findViewById(R.id.phoneMonitoring).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisMonitoringActivity.class)));
         findViewById(R.id.phoneAdmin).setOnClickListener(v -> PhoneUi.openAdminCenter(this, this::pickAdminCertificate));
@@ -97,6 +137,102 @@ public class MainActivity extends Activity {
         if (api.isPaired()) {
             startCloudLink();
         }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void showDestination(boolean deck) {
+        deckOpen = deck;
+        if (deck && askText.hasFocus()) {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(askText.getWindowToken(), 0);
+            askText.clearFocus();
+        }
+        findViewById(R.id.homeChat).setVisibility(deck ? View.GONE : View.VISIBLE);
+        findViewById(R.id.homeDeck).setVisibility(deck ? View.VISIBLE : View.GONE);
+        findViewById(R.id.navChat).setSelected(!deck);
+        findViewById(R.id.navDeck).setSelected(deck);
+        TextView pairing = findViewById(R.id.deckPairing);
+        pairing.setText(api.isPaired() ? R.string.phone_device_registered : R.string.jarvis_voice_unpaired);
+        ScrollView screen = findViewById(R.id.homeScreen);
+        screen.post(() -> screen.scrollTo(0, 0));
+        if (!deck) deckFullscreen = false;
+        applyDeckDisplay();
+        this.deck.setActive(deck && visible);
+    }
+
+    private void showDeckDisplay() {
+        String[] labels = {getString(R.string.phone_deck_auto), getString(R.string.phone_deck_portrait),
+                getString(R.string.phone_deck_landscape)};
+        new AlertDialog.Builder(this).setTitle(R.string.phone_deck_display)
+                .setSingleChoiceItems(labels, getSharedPreferences("jarvis_deck", MODE_PRIVATE).getInt("deckOrientation", 0), (dialog, mode) -> {
+                    getSharedPreferences("jarvis_deck", MODE_PRIVATE).edit().putInt("deckOrientation", mode).apply();
+                    dialog.dismiss();
+                    applyDeckDisplay();
+                })
+                .setNeutralButton(deckFullscreen ? R.string.phone_deck_windowed : R.string.phone_deck_fullscreen,
+                        (dialog, which) -> {
+                            deckFullscreen = !deckFullscreen;
+                            applyDeckDisplay();
+                        })
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void applyDeckDisplay() {
+        boolean handheld = !isInMultiWindowMode() && getResources().getConfiguration().smallestScreenWidthDp < 600;
+        int choice = deckOpen && handheld
+                ? getSharedPreferences("jarvis_deck", MODE_PRIVATE).getInt("deckOrientation", 0) : 0;
+        boolean systemLocked = Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 1) == 0;
+        int orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        if (choice == 1) orientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+        else if (choice == 2) orientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        else if (handheld && systemLocked) {
+            orientation = normalOrientation == Configuration.ORIENTATION_LANDSCAPE
+                    ? ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT;
+        }
+        if (getRequestedOrientation() != orientation) setRequestedOrientation(orientation);
+        boolean full = deckOpen && deckFullscreen && !isInMultiWindowMode();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                if (full) controller.hide(WindowInsets.Type.systemBars());
+                else controller.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            int flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            getWindow().getDecorView().setSystemUiVisibility(full ? flags : View.SYSTEM_UI_FLAG_VISIBLE);
+        }
+    }
+
+    private int systemOrientation() {
+        if (Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 1) != 0) {
+            return getResources().getConfiguration().orientation;
+        }
+        int rotation = Settings.System.getInt(getContentResolver(), Settings.System.USER_ROTATION, 0);
+        return rotation % 2 == 0 ? Configuration.ORIENTATION_PORTRAIT : Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (deckOpen) showDestination(false);
+        else super.onBackPressed();
+    }
+
+    @Override
+    public void onMultiWindowModeChanged(boolean active, Configuration configuration) {
+        super.onMultiWindowModeChanged(active, configuration);
+        applyDeckDisplay();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("deckOpen", deckOpen);
+        state.putBoolean("deckFullscreen", deckFullscreen);
+        state.putInt("normalOrientation", normalOrientation);
     }
 
     private void pickAdminCertificate() {
@@ -304,12 +440,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        TextView pairing = findViewById(R.id.deckPairing);
+        pairing.setText(api.isPaired() ? R.string.phone_device_registered : R.string.jarvis_voice_unpaired);
         visible = true;
+        deck.setActive(deckOpen);
     }
 
     @Override
     protected void onPause() {
         visible = false;
+        deck.setActive(false);
         if (tts != null) tts.stop();
         super.onPause();
     }

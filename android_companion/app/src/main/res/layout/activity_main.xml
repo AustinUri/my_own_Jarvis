@@ -1,40 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/homeScreen"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#0B131B"
-    android:clipToPadding="false"
-    android:fillViewport="true">
+    android:orientation="vertical">
+
+    <ScrollView
+        android:id="@+id/homeScreen"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <LinearLayout android:id="@+id/homeChat" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/PhoneTitle" android:text="JARVIS" android:accessibilityHeading="true" />
+                <TextView style="@style/PhoneSection" android:text="@string/phone_chat" android:accessibilityHeading="true" />
+                <EditText android:id="@+id/askText" style="@style/PhoneInput"
+                    android:hint="@string/phone_message" android:inputType="textMultiLine" />
+                <Button android:id="@+id/askButton" style="@style/PhonePrimaryButton" android:text="@string/phone_send" />
+                <TextView android:id="@+id/jarvisReply" style="@style/PhoneBody"
+                    android:layout_marginTop="16dp" android:textIsSelectable="true" />
+                <Button android:id="@+id/voiceSessionButton" style="@style/PhoneButton"
+                    android:text="@string/phone_call_jarvis" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/homeDeck" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/PhoneTitle" android:textSize="25sp"
+                    android:text="@string/phone_command_deck" android:accessibilityHeading="true" />
+                <Button android:id="@+id/deckDisplay" style="@style/PhoneButton" android:text="@string/phone_deck_display" />
+                <LinearLayout android:id="@+id/deckCommands" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" />
+                <Button android:id="@+id/phoneAdmin" style="@style/PhoneHangupButton"
+                    android:text="@string/phone_deck_security" />
+                <TextView style="@style/PhoneSection" android:text="@string/phone_communications" android:accessibilityHeading="true" />
+                <Button android:id="@+id/deckVoice" style="@style/PhoneButton" android:text="@string/phone_call_jarvis" />
+                <Button android:id="@+id/phoneDialer" style="@style/PhoneButton" android:text="@string/phone_dialer" />
+                <Button android:id="@+id/deckNotifications" style="@style/PhoneButton" android:text="@string/phone_notifications" />
+                <TextView style="@style/PhoneSection" android:text="@string/phone_operations" android:accessibilityHeading="true" />
+                <Button android:id="@+id/phoneManagement" style="@style/PhoneButton" android:text="@string/phone_factory_center" />
+                <Button android:id="@+id/phoneMonitoring" style="@style/PhoneButton" android:text="@string/phone_agent_monitoring" />
+                <TextView style="@style/PhoneSection" android:text="@string/phone_this_device" android:accessibilityHeading="true" />
+                <TextView android:id="@+id/deckPairing" style="@style/PhoneBody" />
+                <Button android:id="@+id/phoneSettings" style="@style/PhoneButton" android:text="@string/phone_settings" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
 
     <LinearLayout
+        android:id="@+id/homeNavigation"
         android:layout_width="match_parent"
-        android:layout_gravity="center_horizontal"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="24dp">
-
-        <TextView style="@style/PhoneTitle" android:text="JARVIS" />
-        <Button android:id="@+id/phoneSettings" style="@style/PhoneButton"
-            android:text="@string/phone_settings" />
-        <Button android:id="@+id/voiceSessionButton" style="@style/PhonePrimaryButton"
-            android:text="@string/phone_call_jarvis" />
-        <TextView style="@style/PhoneSection" android:text="@string/phone_chat" />
-        <EditText android:id="@+id/askText" style="@style/PhoneInput"
-            android:hint="@string/phone_message" android:inputType="textMultiLine" />
-        <Button android:id="@+id/askButton" style="@style/PhoneButton"
-            android:text="@string/phone_send" />
-        <TextView android:id="@+id/jarvisReply" style="@style/PhoneBody"
-            android:layout_marginTop="16dp" android:textIsSelectable="true" />
-        <Button android:id="@+id/phoneDialer" style="@style/PhoneButton"
-            android:text="@string/phone_dialer" />
-        <Button android:id="@+id/phoneBusiness" style="@style/PhoneButton"
-            android:text="@string/phone_business_center" />
-        <Button android:id="@+id/phoneManagement" style="@style/PhoneButton"
-            android:text="@string/phone_factory_center" />
-        <Button android:id="@+id/phoneMonitoring" style="@style/PhoneButton"
-            android:text="@string/phone_agent_monitoring" />
-        <Button android:id="@+id/phoneAdmin" style="@style/PhoneButton"
-            android:text="@string/phone_admin_center" />
+        android:background="#13222E"
+        android:orientation="horizontal"
+        android:padding="6dp">
+        <Button android:id="@+id/navChat" style="@style/PhoneNavigation"
+            android:layout_width="0dp" android:layout_weight="1" android:text="@string/phone_chat" />
+        <Button android:id="@+id/phoneBusiness" style="@style/PhoneNavigation"
+            android:layout_width="0dp" android:layout_weight="1" android:text="@string/phone_business_tab" />
+        <Button android:id="@+id/navDeck" style="@style/PhoneNavigation"
+            android:layout_width="0dp" android:layout_weight="1" android:text="@string/phone_deck_tab" />
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

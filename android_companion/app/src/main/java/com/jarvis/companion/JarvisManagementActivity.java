@@ -5,9 +5,11 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
+import android.view.Gravity;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.Button;
@@ -27,36 +29,71 @@ import java.util.function.Consumer;
 
 public final class JarvisManagementActivity extends Activity {
     private LinearLayout board;
+    private LinearLayout navigation;
     private TextView status;
     private Button refresh;
     private PhoneApiClient api;
     private String selected = "";
+    private String section = "";
     private boolean crm;
     private String logoPath, logoName, reportToSave;
+    private static final int BACKGROUND = 0xff0b131f;
+    private static final int SURFACE = 0xff162437;
+    private static final int CYAN = 0xff48ddf3;
+    private static final int TEXT = 0xfff1f7fc;
+    private static final int MUTED = 0xffa9bed0;
 
     @Override
     protected void onCreate(Bundle state) {
+        setTheme(android.R.style.Theme_Material_NoActionBar);
         super.onCreate(state);
         api = new PhoneApiClient(this);
         crm = getIntent().getBooleanExtra("crm", false);
+        if (state != null) {
+            selected = state.getString("business", "");
+            section = state.getString("section", "");
+        }
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(BACKGROUND);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int inset = Math.round(20 * getResources().getDisplayMetrics().density);
         content.setPadding(inset, inset, inset, inset);
-        scroll.addView(content);
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
         TextView title = line(content, crm ? "Business Center" : "Factory Center");
-        title.setTextSize(27);
+        title.setTextSize(30);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setAccessibilityHeading(true);
         status = line(content, "");
         status.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
-        refresh = button(content, "Refresh", () -> request("", null));
+        refresh = button(content, getString(R.string.phone_refresh), () -> request("", null));
+        boolean wide = crm && getResources().getConfiguration().screenWidthDp >= 720;
+        LinearLayout workspace = new LinearLayout(this);
+        workspace.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        navigation = new LinearLayout(this);
+        navigation.setOrientation(LinearLayout.VERTICAL);
+        workspace.addView(navigation, new LinearLayout.LayoutParams(wide ? inset * 10 : -1, -2));
         board = new LinearLayout(this);
         board.setOrientation(LinearLayout.VERTICAL);
-        content.addView(board);
+        if (wide) {
+            LinearLayout.LayoutParams details = new LinearLayout.LayoutParams(0, -2, 1);
+            details.setMarginStart(inset);
+            workspace.addView(board, details);
+        } else {
+            workspace.addView(board, new LinearLayout.LayoutParams(-1, -2));
+        }
+        content.addView(workspace);
         setContentView(scroll);
         PhoneUi.fitSystemBars(scroll);
+        PhoneUi.centerContent(scroll);
         request("", null);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("business", selected);
+        state.putString("section", section);
     }
 
     private void request(String path, JSONObject payload) {
@@ -66,6 +103,7 @@ public final class JarvisManagementActivity extends Activity {
     private void exchange(String path, JSONObject payload, boolean overview, Consumer<JSONObject> show) {
         if (!refresh.isEnabled()) return;
         refresh.setEnabled(false);
+        for (int i = 0; i < navigation.getChildCount(); i++) navigation.getChildAt(i).setEnabled(false);
         board.removeAllViews();
         status.setText("Connecting to Oracle…");
         new Thread(() -> {
@@ -84,6 +122,7 @@ public final class JarvisManagementActivity extends Activity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 refresh.setEnabled(true);
+                for (int i = 0; i < navigation.getChildCount(); i++) navigation.getChildAt(i).setEnabled(true);
                 status.setText(feedback);
                 if (result != null) show.accept(result);
             });
@@ -91,7 +130,9 @@ public final class JarvisManagementActivity extends Activity {
     }
 
     private void render(JSONObject data) {
-        status.setText(data.optBoolean("worker_online") ? "Windows worker online" : "Windows worker offline. Approved jobs wait in Oracle.");
+        status.setText(crm ? "" : data.optBoolean("worker_online")
+                ? "Windows worker online" : "Windows worker offline. Approved jobs wait in Oracle.");
+        navigation.removeAllViews();
         JSONArray businesses = data.optJSONArray("businesses");
         if (businesses == null || businesses.length() == 0) {
             line(board, "No business workspace is assigned to this phone.");
@@ -105,13 +146,13 @@ public final class JarvisManagementActivity extends Activity {
             if (selected.equals(item.optString("id"))) business = item;
         }
         selected = business.optString("id");
-        button(board, "Business: " + business.optString("name"), () ->
+        button(navigation, "Business: " + business.optString("name"), () ->
                 new AlertDialog.Builder(this).setTitle("Choose a business").setItems(names, (dialog, which) -> {
                     selected = businesses.optJSONObject(which).optString("id");
                     board.removeAllViews();
                     render(data);
                 }).show());
-        showLogo(board, business.optString("logo"));
+        showLogo(navigation, business.optString("logo"));
         if (crm) {
             renderCRM(business);
             return;
@@ -182,7 +223,7 @@ public final class JarvisManagementActivity extends Activity {
         }
         String prefix = "/" + Uri.encode(business.optString("id"));
         boolean writable = !"viewer".equals(business.optString("role"));
-        if (writable) button(board, "Create or edit business profile", () -> {
+        if (writable) button(navigation, "Edit business profile", () -> {
             EditText name = new EditText(this);
             name.setText(business.optString("name"));
             new AlertDialog.Builder(this).setTitle("Business name").setView(name)
@@ -194,20 +235,143 @@ public final class JarvisManagementActivity extends Activity {
                                 .addCategory(Intent.CATEGORY_OPENABLE), 92);
                     }).setNegativeButton(android.R.string.cancel, null).show();
         });
-        for (String kind : new String[]{"leads","clients","meetings","services","quotes","website-requests"}) {
-            button(board, collectionLabel(kind), () -> records(prefix, kind, writable));
+        button(navigation, "Business overview", () -> overview(prefix, writable));
+        if (section.isEmpty()) overview(prefix, writable);
+        else records(prefix, section, writable);
+    }
+
+    private void overview(String prefix, boolean writable) {
+        section = "";
+        board.removeAllViews();
+        TextView readiness = line(board, "PRE-LAUNCH  ·  Oracle CRM");
+        readiness.setTextColor(CYAN);
+        LinearLayout figures = new LinearLayout(this);
+        board.addView(figures);
+        tile(figures, "Customers", "Checking…", android.R.drawable.ic_menu_myplaces,
+                () -> records(prefix, "clients", writable));
+        tile(figures, "Website approvals", "Checking…", android.R.drawable.ic_menu_agenda,
+                () -> records(prefix, "website-requests", writable));
+        loadOverviewFigures(prefix, figures);
+        if (writable) {
+            TextView quick = line(board, "Quick actions");
+            quick.setPadding(0, dp(20), 0, dp(6));
+            quick.setTypeface(Typeface.DEFAULT_BOLD);
+            LinearLayout actions = new LinearLayout(this);
+            board.addView(actions);
+            tile(actions, "New lead", null, android.R.drawable.ic_input_add,
+                    () -> editRecord(prefix, "leads", new JSONObject()));
+            tile(actions, "New website brief", null, android.R.drawable.ic_menu_edit,
+                    () -> editRecord(prefix, "website-requests", new JSONObject()));
+        }
+        String[] names = {"Customers", "Sales", "Website Factory", "Marketplaces", "Products", "Finance", "Legal", "Agents"};
+        String[] details = {"Contacts and meetings", "Leads, quotes and services", "Website requests",
+                "Unavailable on mobile", "Unavailable on mobile", "Unavailable on mobile",
+                "Unavailable on mobile", "Live Windows monitoring"};
+        int[] icons = {android.R.drawable.ic_menu_myplaces, android.R.drawable.ic_menu_sort_by_size,
+                android.R.drawable.ic_menu_view, android.R.drawable.ic_menu_compass,
+                android.R.drawable.ic_menu_agenda, android.R.drawable.ic_menu_recent_history,
+                android.R.drawable.ic_lock_lock, android.R.drawable.ic_menu_info_details};
+        Runnable[] open = {
+                () -> chooseCollection(prefix, writable, new String[]{"clients", "meetings"}),
+                () -> chooseCollection(prefix, writable, new String[]{"leads", "quotes", "services"}),
+                () -> records(prefix, "website-requests", writable), null, null, null, null,
+                () -> startActivity(new Intent(this, JarvisMonitoringActivity.class))
+        };
+        int columns = getResources().getConfiguration().screenWidthDp >= 1000 ? 4 : 2;
+        for (int i = 0; i < names.length; i += columns) {
+            LinearLayout row = new LinearLayout(this);
+            board.addView(row);
+            for (int j = i; j < i + columns; j++) tile(row, names[j], details[j], icons[j], open[j]);
+        }
+    }
+
+    private void loadOverviewFigures(String prefix, LinearLayout figures) {
+        new Thread(() -> {
+            String customers = "Unavailable", approvals = "Unavailable";
+            try {
+                JSONArray rows = api.management(prefix + "/crm/clients", null).optJSONArray("records");
+                if (rows != null) customers = (rows.length() == 50 ? "50+" : Integer.toString(rows.length())) + " listed";
+            } catch (Exception ignored) { }
+            try {
+                JSONArray rows = api.management(prefix + "/crm/website-requests", null).optJSONArray("records");
+                if (rows != null) {
+                    int pending = 0;
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONObject row = rows.optJSONObject(i);
+                        if (row != null && "awaiting-approval".equals(row.optString("approval"))) pending++;
+                    }
+                    approvals = pending + " pending in list";
+                }
+            } catch (Exception ignored) { }
+            String[] content = {customers, approvals};
+            runOnUiThread(() -> {
+                if (!figures.isAttachedToWindow() || isFinishing() || isDestroyed()) return;
+                for (int i = 0; i < content.length; i++) {
+                    LinearLayout card = (LinearLayout) figures.getChildAt(i);
+                    TextView title = (TextView) card.getChildAt(1);
+                    TextView value = (TextView) card.getChildAt(2);
+                    value.setText(content[i]);
+                    card.setContentDescription(title.getText() + ", " + content[i]);
+                }
+            });
+        }, "jarvis-business-summary").start();
+    }
+
+    private void chooseCollection(String prefix, boolean writable, String[] choices) {
+        String[] labels = new String[choices.length];
+        for (int i = 0; i < choices.length; i++) labels[i] = collectionLabel(choices[i]);
+        new AlertDialog.Builder(this).setItems(labels, (dialog, index) ->
+                records(prefix, choices[index], writable)).show();
+    }
+
+    private void tile(LinearLayout row, String title, String detail, int icon, Runnable action) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(12), dp(12), dp(12), dp(12));
+        tile.setMinimumHeight(dp(detail == null ? 74 : 105));
+        tile.setBackground(surface());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
+        params.setMargins(dp(4), dp(6), dp(4), dp(6));
+        row.addView(tile, params);
+        ImageView image = new ImageView(this);
+        image.setImageResource(icon);
+        image.setColorFilter(action == null ? MUTED : CYAN);
+        tile.addView(image, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        TextView name = line(tile, title);
+        name.setTextSize(15);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        if (detail != null) {
+            TextView caption = line(tile, detail);
+            caption.setTextSize(12);
+            caption.setTextColor(MUTED);
+        }
+        if (action != null) {
+            tile.setContentDescription(detail == null ? title : title + ", " + detail);
+            tile.setFocusable(true);
+            tile.setOnClickListener(view -> {
+                if (refresh.isEnabled()) action.run();
+            });
+            android.util.TypedValue ripple = new android.util.TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+            tile.setForeground(getDrawable(ripple.resourceId));
         }
     }
 
     private String collectionLabel(String kind) {
-        return "website-requests".equals(kind) ? "Website requests" : kind.substring(0, 1).toUpperCase() + kind.substring(1);
+        if ("website-requests".equals(kind)) return "Website requests";
+        if ("clients".equals(kind)) return "Customers";
+        return kind.substring(0, 1).toUpperCase() + kind.substring(1);
     }
 
     private void records(String prefix, String kind, boolean writable) {
         String path = prefix + "/crm/" + kind;
+        section = kind;
         boolean briefs = "website-requests".equals(kind);
         exchange(path, null, false, data -> {
-            line(board, collectionLabel(kind));
+            TextView title = line(board, collectionLabel(kind));
+            title.setTextSize(22);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setAccessibilityHeading(true);
             if (writable) button(board, briefs ? "Create website request" : "Add record",
                     () -> editRecord(prefix, kind, new JSONObject()));
             if (briefs) line(board, "The Owner reviews submitted briefs in the private Admin Center.");
@@ -332,6 +496,7 @@ public final class JarvisManagementActivity extends Activity {
         TextView view = new TextView(this);
         view.setText(text);
         view.setTextSize(16);
+        view.setTextColor(TEXT);
         parent.addView(view);
         return view;
     }
@@ -339,8 +504,25 @@ public final class JarvisManagementActivity extends Activity {
     private Button button(LinearLayout parent, String label, Runnable action) {
         Button button = new Button(this);
         button.setText(label);
-        button.setOnClickListener(view -> action.run());
+        button.setAllCaps(false);
+        button.setTextColor(TEXT);
+        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(SURFACE));
+        button.setOnClickListener(view -> {
+            if (refresh == null || refresh.isEnabled()) action.run();
+        });
         parent.addView(button);
         return button;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable surface() {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(SURFACE);
+        shape.setCornerRadius(dp(12));
+        shape.setStroke(dp(1), 0xff29445b);
+        return shape;
     }
 }
