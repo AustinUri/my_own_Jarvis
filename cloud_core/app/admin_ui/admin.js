@@ -17,15 +17,27 @@ async function api(path, data) {
   return payload;
 }
 
-function action(label, command, target = '') {
+function action(label, command, target = '', reviewBrief = false) {
   const button = document.createElement('button');
   button.textContent = label;
-  button.addEventListener('click', () => {
-    pending = {action: command, target};
+  button.addEventListener('click', async () => {
+    const intended = pending = {action: command, target};
     node('intent').textContent = target ? label + ' · ' + target : label;
     node('action-error').textContent = '';
+    node('brief-details').textContent = '';
     node('step').reset();
+    node('confirm-action').disabled = reviewBrief;
     dialog.showModal();
+    if (reviewBrief) {
+      try {
+        const brief = await api('website-brief/' + target);
+        if (pending !== intended || !dialog.open) return;
+        node('brief-details').textContent = brief.name + ': ' + brief.notes;
+        node('confirm-action').disabled = false;
+      } catch (error) {
+        if (pending === intended && dialog.open) node('action-error').textContent = error.message;
+      }
+    }
   });
   return button;
 }
@@ -93,8 +105,10 @@ async function refresh() {
     if (!owner) approvals('Owner authorization required.');
     else if (!data.approvals.length) approvals('No pending requests.');
     for (const entry of data.approvals) {
-      approvals(`${entry.business} · ${entry.website_run}`,
-        action('Approve', 'approve', entry.id), action('Decline', 'decline', entry.id));
+      const item = entry.website_brief ? 'Website brief ' + entry.website_brief : entry.website_run;
+      approvals(`${entry.business} · ${item}`,
+        action('Approve', 'approve', entry.id, Boolean(entry.website_brief)),
+        action('Decline', 'decline', entry.id, Boolean(entry.website_brief)));
     }
     const learning = panel('Controlled learning');
     const experiment = data.learning;

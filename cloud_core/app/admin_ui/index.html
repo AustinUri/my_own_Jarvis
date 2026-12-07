@@ -24,10 +24,11 @@
     <dialog id="confirm">
       <form id="step">
         <h2 id="intent"></h2>
+        <p id="brief-details"></p>
         <label>Fresh authenticator code
           <input id="fresh" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}">
         </label>
-        <div class="toolbar"><button>Confirm</button><button id="cancel" type="button">Cancel</button></div>
+        <div class="toolbar"><button id="confirm-action">Confirm</button><button id="cancel" type="button">Cancel</button></div>
         <p id="action-error" role="status"></p>
       </form>
     </dialog>

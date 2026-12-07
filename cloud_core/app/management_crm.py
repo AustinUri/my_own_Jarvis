@@ -19,6 +19,13 @@ KINDS = {'leads': ('Lead', 'lastName'), 'clients': ('Contact', 'lastName'),
          'meetings': ('Meeting', 'name'), 'services': ('Task', 'name'), 'quotes': ('Task', 'name')}
 PREFIX = {'services': 'JARVIS service: ', 'quotes': 'JARVIS quote: '}
 LEAD_STAGES = {'New', 'Assigned', 'In Process', 'Converted', 'Recycled', 'Dead'}
+WEBSITE_BRIEF = 'JARVIS website request'
+VISITOR_MESSAGE = '\n\nVisitor message:\n'
+
+
+def website_request(row):
+    header, separator, _ = (row.get('description') or '').partition(VISITOR_MESSAGE)
+    return bool(separator and (header == WEBSITE_BRIEF or header.startswith('Website Factory contact ')))
 
 
 class Change(BaseModel):
@@ -130,11 +137,11 @@ def project(kind, row):
     prefix = PREFIX.get(kind, '')
     name = row.get('name') or row.get('lastName') or ''
     notes = row.get('description') or ''
-    if kind == 'leads' and notes.startswith('Website Factory contact ') and '\n\nVisitor message:\n' in notes:
-        notes = notes.split('\n\nVisitor message:\n', 1)[1]
+    if kind in ('leads', 'website-requests') and website_request(row):
+        notes = notes.split(VISITOR_MESSAGE, 1)[1]
     record = {'id': row['id'], 'name': name.removeprefix(prefix), 'notes': notes,
               'status': row.get('status'), 'date_start': row.get('dateStart'), 'date_end': row.get('dateEnd')}
-    if kind in ('leads', 'clients'):
+    if kind in ('leads', 'clients', 'website-requests'):
         record.update(email=row.get('emailAddress'), phone=row.get('phoneNumber'))
     if prefix:
         try:
@@ -146,6 +153,9 @@ def project(kind, row):
 
 
 def list_records(business, kind):
+    if kind == 'website-requests':
+        profile = profile_for(business)
+        return {'records': [project(kind, row) for row in rows(profile, 'Lead') if website_request(row)]}
     if kind not in KINDS:
         raise HTTPException(404, 'Unsupported CRM collection.')
     profile = profile_for(business)
@@ -172,12 +182,17 @@ def list_records(business, kind):
 def save_record(business, kind, change):
     from datetime import datetime
 
+    brief = kind == 'website-requests'
+    if brief:
+        kind = 'leads'
     if kind not in KINDS:
         raise HTTPException(404, 'Unsupported CRM collection.')
     profile = profile_for(business)
     entity, name_field = KINDS[kind]
     prefix = PREFIX.get(kind, '')
     current = lookup(profile, entity, change.id) if change.id else {}
+    if brief and current and not website_request(current):
+        raise HTTPException(404, 'CRM record is outside this collection.')
     if prefix and current and not str(current.get('name', '')).startswith(prefix):
         raise HTTPException(404, 'CRM record is outside this collection.')
     payload = {name_field: prefix + change.name, 'description': change.notes}
@@ -199,8 +214,12 @@ def save_record(business, kind, change):
             raise HTTPException(422, 'Unsupported lead stage.')
         payload['status'] = change.status or current.get('status') or 'New'
         old_notes = current.get('description') or ''
-        if old_notes.startswith('Website Factory contact ') and '\n\nVisitor message:\n' in old_notes:
-            payload['description'] = old_notes.split('\n\nVisitor message:\n', 1)[0] + '\n\nVisitor message:\n' + change.notes
+        if website_request(current):
+            payload['description'] = old_notes.split(VISITOR_MESSAGE, 1)[0] + VISITOR_MESSAGE + change.notes
+        elif brief:
+            payload['description'] = WEBSITE_BRIEF + VISITOR_MESSAGE + change.notes
+        elif website_request(payload):
+            raise HTTPException(422, 'Use Website requests to create a website brief.')
         if str(current.get('lastName') or '').startswith('Synthetic JARVIS '):
             payload.pop('lastName', None)
     if kind == 'meetings':

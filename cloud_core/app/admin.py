@@ -11,7 +11,7 @@ import secrets
 import sqlite3
 from typing import Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -133,8 +133,36 @@ def approvals():
         return []
     businesses, _, path = management.settings()
     with closing(management.connection(path)) as db:
-        return [dict(row) for row in db.execute("""SELECT id,business,website_run FROM management_jobs
-            WHERE status='awaiting-approval' ORDER BY rowid LIMIT 50""") if row['business'] in businesses]
+        return [dict(row) for row in db.execute("""SELECT id,business,website_run,
+            CASE WHEN website_run=? THEN request_id END AS website_brief FROM management_jobs
+            WHERE status='awaiting-approval' ORDER BY rowid LIMIT 50""", (management.WEBSITE_BRIEF,))
+                if row['business'] in businesses]
+
+
+@app.get('/api/website-brief/{target}')
+def website_brief(request: Request, target: str):
+    with identity.transaction() as db:
+        session = identity.session(db, request.cookies.get(identity.COOKIE))
+        if not session or session['role'] != 'owner':
+            return error(403, 'Only the Owner can review website briefs.')
+    if not re.fullmatch(r'[a-f0-9]{32}', target):
+        return error(404, 'Website brief unavailable.')
+    try:
+        businesses, _, path = management.settings()
+        with closing(management.connection(path)) as db:
+            item = db.execute("""SELECT business,request_id FROM management_jobs
+                WHERE id=? AND website_run=? AND status='awaiting-approval'""",
+                              (target, management.WEBSITE_BRIEF)).fetchone()
+        if not item or item['business'] not in businesses:
+            return error(404, 'Website brief unavailable.')
+        crm = management.crm
+        row = crm.lookup(crm.profile_for(item['business']), 'Lead', item['request_id'])
+        if not crm.website_request(row):
+            return error(404, 'Website brief unavailable.')
+        record = crm.project('website-requests', row)
+        return {'name': record['name'], 'notes': record['notes']}
+    except HTTPException as exc:
+        return error(exc.status_code, exc.detail)
 
 
 @app.get('/api/status')
@@ -223,11 +251,13 @@ def action(request: Request, body: Action):
             with closing(management.connection(path)):
                 pass
             db.execute('ATTACH DATABASE ? AS queue', (str(path),))
-            match = db.execute("SELECT business FROM queue.management_jobs WHERE id=? AND status='awaiting-approval'",
+            match = db.execute("SELECT business,website_run FROM queue.management_jobs WHERE id=? AND status='awaiting-approval'",
                                (target,)).fetchone()
             if not match or match['business'] not in businesses:
                 return error(404, 'Approval unavailable.')
-            state = 'queued' if body.action == 'approve' else 'declined'
+            state = 'declined'
+            if body.action == 'approve':
+                state = 'approved' if match['website_run'] == management.WEBSITE_BRIEF else 'queued'
             db.execute('UPDATE queue.management_jobs SET status=? WHERE id=?', (state, target))
         identity.audit(db, name, body.action, target)
         return {'ok': True}

@@ -1,6 +1,7 @@
 import { renderCommerce } from './business-commerce.js'
 
-const collections = ['leads', 'clients', 'meetings', 'services', 'quotes']
+const collections = ['leads', 'clients', 'meetings', 'services', 'quotes', 'website-requests']
+const labels = {'website-requests':'Website requests', commerce:'Business operations', clients:'Customers'}
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char])
 
@@ -46,7 +47,7 @@ export async function renderSharedCRM(target) {
     content.innerHTML = `${logo}<h3>${escape(business.name)}</h3>
       ${writable && business.crm_configured ? '<button type="button" data-edit-brand>Create or edit business profile</button>' : ''}
       <div class="crm-inline">${[...collections,...(business.commerce_configured?['commerce']:[])].map(kind =>
-        `<button type="button" data-kind="${kind}" aria-pressed="${kind===collection}">${kind==='commerce'?'Business operations':kind==='clients'?'Customers':kind}</button>`).join('')}</div>
+        `<button type="button" data-kind="${kind}" aria-pressed="${kind===collection}">${labels[kind] || kind}</button>`).join('')}</div>
       <div data-records></div><div data-editor></div>`
     content.querySelectorAll('[data-kind]').forEach(button => button.onclick=()=>{collection=button.dataset.kind;draw()})
     const brand=content.querySelector('[data-edit-brand]')
@@ -61,15 +62,26 @@ export async function renderSharedCRM(target) {
       const {records}=await api({business:id,collection})
       if(sequence!==generation)return
       const panel=content.querySelector('[data-records]')
-      panel.innerHTML=`${writable?'<button type="button" data-add-record>Add record</button>':''}
+      const briefs=collection==='website-requests'
+      panel.innerHTML=`${writable?`<button type="button" data-add-record>${briefs?'Create website request':'Add record'}</button>`:''}
+        ${briefs?'<p>Request approval here. The Owner reviews submitted briefs in the private Admin Center.</p>':''}
         ${records.length?`<table class="crm-table"><thead><tr><th>Name</th><th>Status</th><th>Details</th></tr></thead><tbody>
         ${records.map((row,index)=>`<tr><td>${writable&&row.editable!==false?`<button data-record="${index}">${escape(row.name)}</button>`:escape(row.name)}</td>
-          <td>${escape(row.status || '—')}</td><td>${escape(row.date_start || row.notes || '—')}
+          <td>${escape(briefs ? (row.approval || 'draft').replaceAll('-', ' ') : row.status || '—')}</td><td>${escape(row.date_start || row.notes || '—')}
+          ${briefs?`<br><small>Reference ${escape(row.id)}</small>`:''}
+          ${briefs&&writable&&row.editable?`<br><button type="button" data-submit-brief="${index}">Request approval</button>`:''}
           ${row.amount!=null?` · ${escape(row.amount)}`:''}
           ${row.email||row.phone?`<br><bdi>${escape([row.email,row.phone].filter(Boolean).join(' · '))}</bdi>`:''}</td></tr>`).join('')}</tbody></table>`:'<p>No records yet.</p>'}`
       const add=panel.querySelector('[data-add-record]')
       if(add)add.onclick=()=>editor(business,collection,{})
       panel.querySelectorAll('[data-record]').forEach(button=>button.onclick=()=>editor(business,collection,records[Number(button.dataset.record)]))
+      panel.querySelectorAll('[data-submit-brief]').forEach(button=>button.onclick=async()=>{
+        button.disabled=true
+        try {
+          await api({business:business.id,website_brief_submit:records[Number(button.dataset.submitBrief)].id})
+          await draw()
+        } catch(reason) {error(reason);button.disabled=false}
+      })
     } catch (reason) {if(sequence===generation)error(reason)}
   }
 
@@ -77,8 +89,8 @@ export async function renderSharedCRM(target) {
     const panel=content.querySelector('[data-editor]')
     panel.innerHTML=`<form class="settings"><label>Name <input name="name" required maxlength="100" value="${escape(row.name)}"></label>
       ${kind==='brand'?'<label>Replace logo (PNG, up to 48 KB) <input name="logo" type="file" accept="image/png"></label>':
-        `<label>Notes <textarea name="notes" maxlength="1500">${escape(row.notes)}</textarea></label>
-          ${['leads','clients'].includes(kind)?`<label>Email <input type="email" name="email" maxlength="150" value="${escape(row.email)}"></label>
+        `<label>${kind==='website-requests'?'Website brief':'Notes'} <textarea name="notes" maxlength="1500">${escape(row.notes)}</textarea></label>
+          ${['leads','clients','website-requests'].includes(kind)?`<label>Email <input type="email" name="email" maxlength="150" value="${escape(row.email)}"></label>
             <label>Phone <input type="tel" name="phone" maxlength="35" value="${escape(row.phone)}"></label>`:''}
           ${kind==='leads'?`<label>Status <select name="status">${['New','Assigned','In Process','Converted','Recycled','Dead'].map(text=>
             `<option ${row.status===text?'selected':''}>${text}</option>`).join('')}</select></label>`:''}

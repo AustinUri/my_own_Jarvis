@@ -31,6 +31,7 @@ router = APIRouter(prefix='/api/v1/management', dependencies=[Depends(private_re
 RUN = r'\d{8}-\d{6}-[a-f0-9]{8}'
 SLUG = r'[a-z0-9][a-z0-9-]{0,39}'
 WORKER = 'uri-windows'
+WEBSITE_BRIEF = 'website-brief'
 
 
 @asynccontextmanager
@@ -121,7 +122,8 @@ def overview(device: str, authorization: str | None = Header(default=None)):
              'jobs': [dict(row) for row in db.execute(
                 '''SELECT j.id,j.website_run,j.status,j.receipt,a.job IS NOT NULL AS has_artifact
                    FROM management_jobs j LEFT JOIN management_artifacts a ON a.job=j.id
-                   WHERE j.business=? ORDER BY j.rowid DESC LIMIT 30''', (bid,))]}
+                   WHERE j.business=? AND j.website_run<>? ORDER BY j.rowid DESC LIMIT 30''',
+                (bid, WEBSITE_BRIEF))]}
             for bid, (profile, role) in scopes.items()
         ], 'worker_online': device_manager.is_connected(WORKER),
             'workflows': [{'name': 'Website launch check', 'supported': True},
@@ -263,14 +265,58 @@ def brand(device: str, business: str, body: crm.Brand, authorization: str | None
 
 @router.get('/{device}/businesses/{business}/crm/{kind}')
 def records(device: str, business: str, kind: str, authorization: str | None = Header(default=None)):
-    permit(device, authorization, business)
-    return crm.list_records(business, kind)
+    database = permit(device, authorization, business)
+    result = crm.list_records(business, kind)
+    if kind == 'website-requests':
+        with closing(connection(database)) as db:
+            states = dict(db.execute('SELECT request_id,status FROM management_jobs WHERE business=? AND website_run=?',
+                                     (business, WEBSITE_BRIEF)).fetchall())
+        for record in result['records']:
+            approval = states.get(record['id'], 'draft')
+            record.update(approval=approval, editable=approval in ('draft', 'declined'))
+    return result
 
 
 @router.post('/{device}/businesses/{business}/crm/{kind}')
 def save_record(device: str, business: str, kind: str, body: crm.Change, authorization: str | None = Header(default=None)):
-    permit(device, authorization, business, write=True)
-    return crm.save_record(business, kind, body)
+    database = permit(device, authorization, business, write=True)
+    if body.id is None or kind not in ('leads', 'website-requests'):
+        return crm.save_record(business, kind, body)
+    with closing(connection(database)) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        if db.execute("""SELECT 1 FROM management_jobs WHERE business=? AND website_run=? AND request_id=?
+                         AND status IN ('awaiting-approval','approved')""", (business, WEBSITE_BRIEF, body.id)).fetchone():
+            raise HTTPException(409, 'Website brief is locked while under review or approved.')
+        return crm.save_record(business, kind, body)
+
+
+@router.post('/{device}/businesses/{business}/crm/website-requests/{lead}/submit', status_code=202)
+def submit_website_brief(device: str, business: str, lead: str, authorization: str | None = Header(default=None)):
+    database = permit(device, authorization, business, write=True)
+    with closing(connection(database)) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        item = crm.lookup(crm.profile_for(business), 'Lead', lead)
+        if not crm.website_request(item):
+            raise HTTPException(404, 'Website request unavailable.')
+        if not crm.project('website-requests', item)['notes'].strip():
+            raise HTTPException(422, 'Write a brief before requesting approval.')
+        existing = db.execute('SELECT website_run,status FROM management_jobs WHERE business=? AND request_id=?',
+                              (business, lead)).fetchone()
+        if existing and existing['website_run'] != WEBSITE_BRIEF:
+            raise HTTPException(409, 'The request ID is already in use.')
+        if not existing or existing['status'] == 'declined':
+            count = db.execute("SELECT count(*) FROM management_jobs WHERE business=? AND status='awaiting-approval'",
+                               (business,)).fetchone()[0]
+            if count >= 50:
+                raise HTTPException(429, 'This business has too many requests awaiting approval.')
+        if not existing:
+            db.execute('INSERT INTO management_jobs VALUES (?,?,?,?,?,NULL)',
+                       (uuid4().hex, business, lead, WEBSITE_BRIEF, 'awaiting-approval'))
+        elif existing['status'] == 'declined':
+            # Issue a new approval target so an earlier review cannot approve a revised brief.
+            db.execute('UPDATE management_jobs SET id=?, status=? WHERE business=? AND request_id=?',
+                       (uuid4().hex, 'awaiting-approval', business, lead))
+        return {'status': 'awaiting-approval' if not existing or existing['status'] == 'declined' else existing['status']}
 
 
 @router.get('/{device}/businesses/{business}/jobs/{job}/artifact')
@@ -319,8 +365,8 @@ def decide(device: str, business: str, job: str, body: Decision, authorization: 
         raise HTTPException(403, 'Open the private Admin Center for human approval and step-up authentication.')
     state = 'queued' if body.approved else 'declined'
     with closing(connection(database)) as db, db:
-        updated = db.execute('UPDATE management_jobs SET status=? WHERE business=? AND id=? AND status=?',
-                             (state, business, job, 'awaiting-approval')).rowcount
+        updated = db.execute('UPDATE management_jobs SET status=? WHERE business=? AND id=? AND status=? AND website_run<>?',
+                             (state, business, job, 'awaiting-approval', WEBSITE_BRIEF)).rowcount
         if updated != 1:
             raise HTTPException(409, 'This request is unavailable for review.')
     return {'id': job, 'status': state}

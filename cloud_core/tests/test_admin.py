@@ -139,6 +139,49 @@ class AdminTests(unittest.TestCase):
             asyncio.run(claude_skill_router.try_handle_claude_skill('Claude, fix this', 'uri-windows'))
             self.assertTrue(request.await_args.args[2]['remote'])
 
+    def test_website_brief_review_is_tenant_scoped_and_never_dispatches(self):
+        lead = '12345678901234567'
+        stored = {'id': lead, 'teamsIds': ['fixture-team']}
+
+        def crm_transport(_profile, method, path, data=None):
+            if method in ('POST', 'PUT'):
+                stored.update(data)
+            return {'list': [stored.copy()]} if path.startswith('Lead?') else stored.copy()
+
+        self.assertEqual(self.login('founder').status_code, 200)
+        crm = management.crm
+        auth = {'Authorization': 'Bearer fixture-device'}
+        base = '/api/v1/management/reader/businesses'
+        briefs = base + '/shop/crm/website-requests'
+        form = {'name': 'Synthetic bilingual website', 'notes': 'Draft brief'}
+        with (patch.object(crm, 'profile_for', return_value={'team': 'fixture-team'}),
+              patch.object(crm, 'call', side_effect=crm_transport), TestClient(main.app) as cloud):
+            self.assertEqual(cloud.post(briefs, headers=auth, json=form).status_code, 200)
+            self.assertEqual(cloud.get(briefs, headers=auth).json()['records'][0]['approval'], 'draft')
+            submit = briefs + '/' + lead + '/submit'
+            self.assertEqual(cloud.post(submit.replace('/shop/', '/other/'), headers=auth).status_code, 403)
+            for _ in range(2):
+                self.assertEqual(cloud.post(submit, headers=auth).status_code, 202)
+            approval, = [row for row in self.client.get('/api/status').json()['approvals'] if row['website_brief']]
+            self.assertEqual(approval['website_brief'], lead)
+            review = '/api/website-brief/' + approval['id']
+            self.assertEqual(self.browser().get(review).status_code, 403)
+            self.assertEqual(self.client.get(review).json(), form)
+            self.assertEqual(cloud.post(briefs.replace('website-requests', 'leads'),
+                                       headers=auth, json={**form, 'id': lead}).status_code, 409)
+            self.assertEqual(self.action('decline', approval['id']).status_code, 200)
+            self.assertEqual(cloud.post(briefs, headers=auth,
+                                       json={**form, 'id': lead, 'notes': 'Revised brief'}).status_code, 200)
+            self.assertEqual(cloud.post(submit, headers=auth).status_code, 202)
+            revision, = [row for row in self.client.get('/api/status').json()['approvals'] if row['website_brief']]
+            self.assertNotEqual(revision['id'], approval['id'])
+            self.assertEqual(self.action('approve', approval['id']).status_code, 404)
+            self.assertEqual(self.action('approve', revision['id']).status_code, 200)
+            row, = cloud.get(briefs, headers=auth).json()['records']
+            self.assertEqual((row['notes'], row['approval'], row['editable']), ('Revised brief', 'approved', False))
+            jobs = cloud.get(base, headers=auth).json()['businesses'][0]['jobs']
+            self.assertNotIn(revision['id'], {job['id'] for job in jobs})
+
     def test_recovery_rotates_factor_and_revokes_previous_sessions(self):
         self.assertEqual(self.login('founder').status_code, 200)
         new_phrase = 'different synthetic passphrase'

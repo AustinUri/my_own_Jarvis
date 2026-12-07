@@ -194,16 +194,23 @@ public final class JarvisManagementActivity extends Activity {
                                 .addCategory(Intent.CATEGORY_OPENABLE), 92);
                     }).setNegativeButton(android.R.string.cancel, null).show();
         });
-        for (String kind : new String[]{"leads","clients","meetings","services","quotes"}) {
-            button(board, kind.substring(0,1).toUpperCase() + kind.substring(1), () -> records(prefix, kind, writable));
+        for (String kind : new String[]{"leads","clients","meetings","services","quotes","website-requests"}) {
+            button(board, collectionLabel(kind), () -> records(prefix, kind, writable));
         }
+    }
+
+    private String collectionLabel(String kind) {
+        return "website-requests".equals(kind) ? "Website requests" : kind.substring(0, 1).toUpperCase() + kind.substring(1);
     }
 
     private void records(String prefix, String kind, boolean writable) {
         String path = prefix + "/crm/" + kind;
+        boolean briefs = "website-requests".equals(kind);
         exchange(path, null, false, data -> {
-            line(board, kind.substring(0, 1).toUpperCase() + kind.substring(1));
-            if (writable) button(board, "Add record", () -> editRecord(prefix, kind, new JSONObject()));
+            line(board, collectionLabel(kind));
+            if (writable) button(board, briefs ? "Create website request" : "Add record",
+                    () -> editRecord(prefix, kind, new JSONObject()));
+            if (briefs) line(board, "The Owner reviews submitted briefs in the private Admin Center.");
             JSONArray items = data.optJSONArray("records");
             if (items == null || items.length() == 0) line(board, "No records yet.");
             else for (int j = 0; j < items.length(); j++) {
@@ -211,8 +218,15 @@ public final class JarvisManagementActivity extends Activity {
                 String name = item.optString("name");
                 if (writable && item.optBoolean("editable", true)) button(board, name, () -> editRecord(prefix, kind, item));
                 else line(board, name);
-                line(board, item.optString("notes", "") + (item.isNull("status") ? "" : " · " + item.optString("status"))
+                String state = briefs ? item.optString("approval", "draft").replace('-', ' ') : item.optString("status", "");
+                line(board, item.optString("notes", "") + (state.isEmpty() ? "" : " · " + state)
                         + (item.isNull("amount") ? "" : " · " + item.optString("amount")));
+                if (briefs) {
+                    line(board, "Reference " + item.optString("id"));
+                    if (writable && item.optBoolean("editable", false)) button(board, "Request approval",
+                            () -> exchange(path + "/" + Uri.encode(item.optString("id")) + "/submit",
+                                    new JSONObject(), false, ignored -> records(prefix, kind, true)));
+                }
                 if (!item.isNull("email")) line(board, item.optString("email"));
                 if (!item.isNull("phone")) line(board, item.optString("phone"));
             }
@@ -223,8 +237,9 @@ public final class JarvisManagementActivity extends Activity {
         LinearLayout fields = new LinearLayout(this);
         fields.setOrientation(LinearLayout.VERTICAL);
         EditText name = field(fields, "Name", row.optString("name"));
-        EditText notes = field(fields, "Notes", row.optString("notes"));
-        boolean contact = "leads".equals(kind) || "clients".equals(kind);
+        boolean briefs = "website-requests".equals(kind);
+        EditText notes = field(fields, briefs ? "Website brief" : "Notes", row.optString("notes"));
+        boolean contact = briefs || "leads".equals(kind) || "clients".equals(kind);
         EditText email = contact ? field(fields, "Email", row.optString("email", "")) : null;
         EditText phone = contact ? field(fields, "Phone", row.optString("phone", "")) : null;
         EditText extra = null, end = null;
@@ -237,7 +252,9 @@ public final class JarvisManagementActivity extends Activity {
         EditText value = extra, finish = end;
         ScrollView editor = new ScrollView(this);
         editor.addView(fields);
-        new AlertDialog.Builder(this).setTitle(row.has("id") ? "Edit " + kind : "Add to " + kind).setView(editor)
+        String title = briefs ? (row.has("id") ? "Edit website request" : "Create website request")
+                : (row.has("id") ? "Edit " + kind : "Add to " + kind);
+        new AlertDialog.Builder(this).setTitle(title).setView(editor)
                 .setPositiveButton("Save", (dialog, which) -> {
                     try {
                         JSONObject body = new JSONObject().put("name", name.getText().toString()).put("notes", notes.getText().toString());

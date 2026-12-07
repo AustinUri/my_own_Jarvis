@@ -75,8 +75,14 @@ def request(action=None):
                 body = action['transition']
             else:
                 return 400, {'error': 'Select a business record action.'}
+        elif action.keys() == {'business', 'website_brief_submit'}:
+            lead = action['website_brief_submit']
+            if not isinstance(lead, str) or not re.fullmatch(r'[A-Za-z0-9]{12,28}', lead):
+                return 400, {'error': 'Select a website brief.'}
+            path += '/crm/website-requests/' + lead + '/submit'
+            body = {}
         elif action.keys() in ({'business', 'collection'}, {'business', 'collection', 'record'}) and collection in (
-                'leads', 'clients', 'meetings', 'services', 'quotes', 'brand'):
+                'leads', 'clients', 'meetings', 'services', 'quotes', 'brand', 'website-requests'):
             path += '/brand' if collection == 'brand' else '/crm/' + collection
             body = action.get('record')
         elif action.keys() == {'business', 'artifact'} and isinstance(action['artifact'], str) and re.fullmatch(r'[a-f0-9]{32}', action['artifact']):
@@ -104,7 +110,7 @@ def request(action=None):
                 return response.status, payload
             return response.status, json.loads(response.read(512_000))
     except HTTPError as error:
-        if '/commerce' in path and error.code in (403, 404, 409, 422):
+        if ('/commerce' in path or '/website-requests' in path) and error.code in (403, 404, 409, 422):
             try:
                 detail = json.loads(error.read(8192)).get('detail')
                 if isinstance(detail, str):
