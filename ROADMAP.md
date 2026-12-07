@@ -64,3 +64,7 @@ The adapter now verifies public Short, Reel and TikTok references and accepts no
 - Extend the verified two- or three-episode Reel batch into unattended local production with bounded workload, recovery and review. Keep trend collection, media production and publication separately controlled.
 - Continue source-backed Website Factory reliability and creative review. Keep the Qwen and Gemma fallback independent of ChatGPT plan eligibility and keep project memory private.
 - Keep deferred phone work separate. Real Samsung S25+ and PC-off voice acceptance, live Slack and advanced HoloLab work remain in the existing backlog.
+
+## Master Roadmap V4 continuation
+
+The [mobile product specification and Reference A](docs/mobile/MASTER_CONTINUATION.md) extend the existing roadmap. [STATUS.md](STATUS.md#resume-here) records the current acceptance evidence and next action.
