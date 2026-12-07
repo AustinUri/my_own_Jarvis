@@ -26,6 +26,8 @@ Write-Host "Syntax-checking Python project..."
 
 if (-not (Test-Path ".\workspace_ui\dist\index.html")) { throw "workspace_ui\dist is missing." }
 
+& (Join-Path $PSScriptRoot 'install_jarvis_shortcuts.ps1')
+
 if ($RegisterAutostart) {
     & (Join-Path $PSScriptRoot 'enable_autostart.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'JARVIS startup registration failed.' }

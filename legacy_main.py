@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
+from workspace.branding import apply_branding, set_windows_app_id
 
 from core.config import AppConfig
 from core.orchestrator import Orchestrator
@@ -16,7 +17,9 @@ def main() -> int:
     parser.add_argument('--background', action='store_true')
     args, _ = parser.parse_known_args()
 
+    set_windows_app_id()
     app = QApplication(sys.argv)
+    apply_branding(app)
     app.setApplicationName('Jarvis')
     app.setOrganizationName('AustinUri')
     app.setQuitOnLastWindowClosed(False)

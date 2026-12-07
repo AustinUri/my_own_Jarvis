@@ -6,7 +6,7 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QUrl, Slot
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 try:
@@ -32,7 +32,7 @@ class WorkspaceTray(QObject):
                                                               ask_private=orchestrator.ask_private)
             except Exception:
                 self.workspace_window = None
-        self.icon = QSystemTrayIcon(self._make_icon(), app)
+        self.icon = QSystemTrayIcon(app.windowIcon(), app)
         self.icon.setToolTip('JARVIS')
         self.menu = QMenu()
 
@@ -112,15 +112,3 @@ class WorkspaceTray(QObject):
                     pass
         if not QDesktopServices.openUrl(QUrl(self.url)):
             webbrowser.open(self.url)
-
-    @staticmethod
-    def _make_icon() -> QIcon:
-        pix = QPixmap(64, 64)
-        pix.fill(QColor(0, 0, 0, 0))
-        p = QPainter(pix)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setBrush(QColor('#42d8ff'))
-        p.setPen(QColor('#b6f4ff'))
-        p.drawEllipse(10, 10, 44, 44)
-        p.end()
-        return QIcon(pix)

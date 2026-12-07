@@ -11,9 +11,12 @@ def main() -> int:
         from PySide6.QtWidgets import QApplication
         from agent.private_brain import PrivateBrain
         from core.config import AppConfig
+        from workspace.branding import apply_branding, set_windows_app_id
         from workspace.private_ai_dialog import open_private_ai
 
+        set_windows_app_id()
         app = QApplication([sys.argv[0]])
+        apply_branding(app)
         config = AppConfig.load(Path(__file__).resolve().with_name("config.json"))
         dialog = open_private_ai(lambda: PrivateBrain(config=config))
         if dialog is None:

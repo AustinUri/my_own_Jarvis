@@ -18,6 +18,7 @@ from core.autostart import desktop_task_enabled
 from core.orchestrator import Orchestrator
 from core.service_manager import ServiceManager
 from workspace.bridge import WorkspaceBridge
+from workspace.branding import apply_branding, set_windows_app_id
 from workspace.profiles import WorkspaceProfileStore
 from workspace.public_config import public_config
 from workspace.server import WorkspaceServer
@@ -333,8 +334,9 @@ def main(argv: list[str] | None = None) -> int:
                     time.sleep(1)
             return 0
 
+    set_windows_app_id()
     app = QApplication(sys.argv)
-    app.setApplicationName('JARVIS')
+    apply_branding(app)
     app.setOrganizationName('AustinUri')
     app.setQuitOnLastWindowClosed(False)
 
