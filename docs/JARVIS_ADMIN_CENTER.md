@@ -68,7 +68,7 @@ Budget shows the zero-additional-spend policy. Provider billing is unavailable i
 
 - **JARVIS and Oracle code.** Legacy private APIs use a shared bootstrap bearer. The paired-device token store authorizes management grants separately. With the admin policy enabled, only the existing Windows worker can use bootstrap credentials for device authentication. Legacy cloud routes with explicit bootstrap requirements retain that transport. Pairing codes expire and are invalidated after repeated failures.
 - **Local EspoCRM runtime.** Read-only queries found one active administrator, sixteen active API identities with role assignments and one system identity. The JARVIS adapter uses separate team/API-key profiles. Review the exact roles and MFA of the live EspoCRM administrator separately before cloud activation. [EspoCRM API roles](https://docs.espocrm.com/development/api/)
-- **Oracle runtime.** SSH access was restored with the existing key. The D02 release uses the existing cloud services and private SQLite state. The Admin service is staged for the first Owner enrollment. After completing enrollment in a private SSH terminal, start it with `sudo systemctl enable --now jarvis-admin.service` and verify sign-in over the SSH tunnel before enabling mobile HTTPS.
+- **Oracle runtime.** The D02 release uses the existing cloud services and private SQLite state. The Owner signed in from the paired Samsung over cellular with the device certificate and MFA. The dedicated HTTPS origin accepted the top-level sign-in page from Android. Requests without a client certificate failed at TLS, and cross-site API and iframe requests were denied. The private SSH tunnel remains available for recovery.
 
 ## EspoCRM administrator
 
