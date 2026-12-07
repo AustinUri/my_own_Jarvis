@@ -1,0 +1,16 @@
+{$JARVIS_ADMIN_HOST} {
+	tls {
+		client_auth {
+			mode require_and_verify
+			trust_pool file {$JARVIS_ADMIN_CLIENT_CA}
+			verifier leaf {
+				folder {$JARVIS_ADMIN_ALLOWED_CERTS}
+			}
+		}
+	}
+
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:18733 {
+		header_up X-Jarvis-Admin-Transport verified-client-tls
+	}
+}

@@ -1,12 +1,14 @@
 import asyncio
 import json
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
 import websockets
 
-from cloud_client import windows_device
+from cloud_client import monitoring, windows_device
 from core import windows_startup
 
 
@@ -26,6 +28,21 @@ class WindowsSupervisorTests(unittest.TestCase):
 
 
 class WindowsWorkerRecoveryTests(unittest.IsolatedAsyncioTestCase):
+    def test_scoped_worker_credential_leaves_existing_clients_untouched(self):
+        with TemporaryDirectory() as folder:
+            legacy = Path(folder) / 'cloud.token'
+            legacy.write_text('fixture-bootstrap', encoding='utf-8')
+            with patch.object(windows_device, 'TOKEN_FILE', legacy):
+                self.assertEqual(windows_device.load_token(), 'fixture-bootstrap')
+                legacy.with_name('cloud-worker.token').write_text('fixture-paired', encoding='utf-8')
+                self.assertEqual(windows_device.load_token(), 'fixture-paired')
+            self.assertEqual(legacy.read_text(encoding='utf-8'), 'fixture-bootstrap')
+
+    def test_monitoring_launch_override_respects_explicit_opt_out(self):
+        for setting in ('0', '1'):
+            with patch.dict(os.environ, {'JARVIS_MONITOR_PUBLISH': setting}):
+                self.assertEqual(monitoring.publishing_enabled(), setting == '1')
+
     async def test_worker_reconnects_to_same_port_after_listener_failure(self):
         first, restored, unavailable = asyncio.Event(), asyncio.Event(), asyncio.Event()
         log = Mock()

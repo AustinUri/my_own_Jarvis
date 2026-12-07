@@ -14,6 +14,7 @@ from fastapi import (
     HTTPException,
     Path,
     Query,
+    Response,
     WebSocket,
     WebSocketDisconnect,
     status,
@@ -26,7 +27,7 @@ from .device_events import device_event_store
 from .caller_intelligence import CallerIntelligence
 from .management import lifespan as management_lifespan, router as management_router
 from .monitoring import router as monitoring_router
-from .admin_identity import stopped
+from .admin_identity import https_origin, stopped
 from .phone_pairing import (
     router as phone_pairing_router,
     validate_device_token,
@@ -434,6 +435,24 @@ async def device_assistant_chat(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=str(exc),
         ) from exc
+
+
+@app.get("/api/v1/device/{device_id}/admin-access")
+def device_admin_access(
+    response: Response,
+    device_id: str = Path(..., pattern=r"^[A-Za-z0-9._-]{1,64}$"),
+    authorization: str | None = Header(default=None),
+):
+    if not validate_device_token(device_id, authorization, allow_bootstrap=False):
+        raise HTTPException(401, 'Paired device authentication required.')
+    allowed = {item.strip() for item in os.getenv('JARVIS_ADMIN_MOBILE_DEVICES', '').split(',')}
+    if device_id not in allowed:
+        raise HTTPException(403, 'Admin access is unavailable for this device.')
+    origin = https_origin()
+    if not origin:
+        raise HTTPException(503, 'Private Admin HTTPS is not configured.')
+    response.headers['Cache-Control'] = 'no-store'
+    return {'url': origin + '/'}
 
 
 @app.get("/api/v1/reasoning/health")

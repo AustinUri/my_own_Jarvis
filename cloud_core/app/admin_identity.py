@@ -18,6 +18,18 @@ LIFETIME = 8 * 3600
 IDLE = 20 * 60
 ROLES = {'owner': {'read', 'users', 'devices', 'sessions', 'stop', 'resume', 'approve', 'learn'},
          'admin': {'read', 'sessions', 'stop'}, 'daily': set()}
+
+
+def https_origin():
+    origin = os.getenv('JARVIS_ADMIN_HTTPS_ORIGIN', '')
+    cloud = os.getenv('JARVIS_CLOUD_PUBLIC_ORIGIN', 'https://uri-jarvis.duckdns.org')
+    if origin != cloud and re.fullmatch(
+        r'https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}', origin
+    ):
+        return origin
+    return None
+
+
 SCHEMA = """
 CREATE TABLE users(name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK(role IN ('owner','admin','daily')),
  salt BLOB NOT NULL, password BLOB NOT NULL, seed BLOB NOT NULL, recovery BLOB NOT NULL,

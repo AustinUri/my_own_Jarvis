@@ -1,8 +1,11 @@
 <resources>
     <string name="phone_agent_monitoring">Agent monitoring</string>
     <string name="phone_admin_center">Admin Center</string>
-    <string name="phone_admin_private">Private Oracle access and learning approvals</string>
-    <string name="phone_admin_tunnel">Start the private Oracle SSH tunnel on this device, then open the Admin Center and sign in with your own account and authenticator.</string>
+    <string name="phone_admin_checking">Checking this device’s Admin Center access with Oracle…</string>
+    <string name="phone_admin_secure">Open %1$s in your browser. Use the device certificate issued by your operator and your own account and authenticator.</string>
+    <string name="phone_admin_invalid">Oracle did not return a valid private Admin HTTPS address.</string>
+    <string name="phone_android_settings">Android app settings</string>
+    <string name="phone_clear_data_warning">Opening Android settings leaves your data intact. If you choose Clear storage there, Android removes this device’s JARVIS pairing, preferences and local data. Oracle records remain.</string>
     <string name="phone_open_browser">Open browser</string>
     <string name="phone_browser_unavailable">No browser is available on this device.</string>
     <string name="phone_register_device">Register this device</string>

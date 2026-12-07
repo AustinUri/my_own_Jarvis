@@ -19,12 +19,6 @@
             android:text="@string/phone_settings" />
         <Button android:id="@+id/voiceSessionButton" style="@style/PhonePrimaryButton"
             android:text="@string/phone_call_jarvis" />
-        <Button android:id="@+id/phoneDialer" style="@style/PhoneButton"
-            android:text="@string/phone_dialer" />
-        <Button android:id="@+id/phoneManagement" style="@style/PhoneButton"
-            android:text="@string/phone_factory_center" />
-        <Button android:id="@+id/phoneBusiness" style="@style/PhoneButton"
-            android:text="@string/phone_business_center" />
         <TextView style="@style/PhoneSection" android:text="@string/phone_chat" />
         <EditText android:id="@+id/askText" style="@style/PhoneInput"
             android:hint="@string/phone_message" android:inputType="textMultiLine" />
@@ -32,5 +26,15 @@
             android:text="@string/phone_send" />
         <TextView android:id="@+id/jarvisReply" style="@style/PhoneBody"
             android:layout_marginTop="16dp" android:textIsSelectable="true" />
+        <Button android:id="@+id/phoneDialer" style="@style/PhoneButton"
+            android:text="@string/phone_dialer" />
+        <Button android:id="@+id/phoneBusiness" style="@style/PhoneButton"
+            android:text="@string/phone_business_center" />
+        <Button android:id="@+id/phoneManagement" style="@style/PhoneButton"
+            android:text="@string/phone_factory_center" />
+        <Button android:id="@+id/phoneMonitoring" style="@style/PhoneButton"
+            android:text="@string/phone_agent_monitoring" />
+        <Button android:id="@+id/phoneAdmin" style="@style/PhoneButton"
+            android:text="@string/phone_admin_center" />
     </LinearLayout>
 </ScrollView>

@@ -10,7 +10,6 @@ import android.os.Build;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.ScrollView;
-import android.widget.Toast;
 
 final class PhoneUi {
     private PhoneUi() {}
@@ -28,16 +27,41 @@ final class PhoneUi {
     }
 
     static void openAdminCenter(Activity activity) {
-        new AlertDialog.Builder(activity).setTitle(R.string.phone_admin_center)
-                .setMessage(R.string.phone_admin_tunnel)
+        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(R.string.phone_admin_center)
+                .setMessage(R.string.phone_admin_checking)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.phone_open_browser, (dialog, choice) -> {
-                    try {
-                        activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("http://localhost:18733/")));
-                    } catch (ActivityNotFoundException exception) {
-                        Toast.makeText(activity, R.string.phone_browser_unavailable, Toast.LENGTH_LONG).show();
-                    }
-                }).show();
+                .setPositiveButton(R.string.phone_open_browser, null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+        new Thread(() -> {
+            try {
+                String url = new PhoneApiClient(activity).adminUrl();
+                if (!url.matches("https://(?:[a-z0-9][a-z0-9-]{0,62}\\.)+[a-z][a-z0-9-]{1,62}/")
+                        || url.equals(PhoneApiClient.CLOUD + "/")) {
+                    throw new IllegalStateException(activity.getString(R.string.phone_admin_invalid));
+                }
+                activity.runOnUiThread(() -> {
+                    if (!dialog.isShowing() || activity.isDestroyed()) return;
+                    dialog.setMessage(activity.getString(R.string.phone_admin_secure, url));
+                    android.widget.Button open = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                    open.setEnabled(true);
+                    open.setOnClickListener(view -> {
+                        try {
+                            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                            dialog.dismiss();
+                        } catch (ActivityNotFoundException exception) {
+                            dialog.setMessage(activity.getString(R.string.phone_browser_unavailable));
+                        }
+                    });
+                });
+            } catch (Exception failure) {
+                activity.runOnUiThread(() -> {
+                    if (dialog.isShowing() && !activity.isDestroyed()) dialog.setMessage(
+                            failure instanceof IllegalStateException ? failure.getMessage()
+                                    : activity.getString(R.string.phone_admin_invalid));
+                });
+            }
+        }, "jarvis-admin-discovery").start();
     }
 
     static void fitSystemBars(View view) {

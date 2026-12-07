@@ -31,12 +31,17 @@ def error(status, message):
 
 @app.middleware('http')
 async def private(request: Request, call_next):
+    host = request.headers.getlist('host')
+    https = identity.https_origin()
+    proxied = bool(https and host == [https.removeprefix('https://')]
+                   and request.headers.getlist('x-jarvis-admin-transport') == ['verified-client-tls']
+                   and request.headers.getlist('x-forwarded-proto') == ['https'])
     if (not request.client or request.client.host != '127.0.0.1'
-            or request.headers.getlist('host') != [f'localhost:{PORT}']
+            or not (host == [f'localhost:{PORT}'] or proxied)
             or request.headers.get('sec-fetch-site') == 'cross-site'):
-        return error(403, 'Open Admin Center through the private loopback connection.')
+        return error(403, 'Use the authorized Admin Center connection.')
     if request.method == 'POST':
-        if request.headers.getlist('origin') != [ORIGIN]:
+        if request.headers.getlist('origin') != [https if proxied else ORIGIN]:
             return error(403, 'Same-origin request required.')
         length = request.headers.get('content-length', '')
         if (not length.isascii() or not length.isdecimal() or len(length) > 4 or int(length) > 4096

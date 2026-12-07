@@ -242,6 +242,35 @@ class AdminTests(unittest.TestCase):
         report.update(flags=list(contract.FLAGS), token_bound=contract.TOKEN_BUDGET + 1)
         self.assertEqual(learning.evidence(report), {'error': 'invalid-learning-evidence'})
 
+    def test_mobile_admin_origin_requires_a_paired_grant_and_trusted_https_proxy(self):
+        host = 'admin.example.test'
+        origin = 'https://' + host
+        self.stack.enter_context(patch.dict(os.environ, {
+            'JARVIS_ADMIN_HTTPS_ORIGIN': origin, 'JARVIS_ADMIN_MOBILE_DEVICES': 'reader',
+        }))
+        endpoint = '/api/v1/device/reader/admin-access'
+        with TestClient(main.app) as cloud:
+            self.assertEqual(cloud.get(endpoint).status_code, 401)
+            self.assertEqual(cloud.get(endpoint, headers={'Authorization': 'Bearer fixture-bootstrap'}).status_code, 401)
+            response = cloud.get(endpoint, headers={'Authorization': 'Bearer fixture-device'})
+            self.assertEqual(response.json(), {'url': origin + '/'})
+            self.assertEqual(response.headers['Cache-Control'], 'no-store')
+            with patch.dict(os.environ, {'JARVIS_ADMIN_MOBILE_DEVICES': ''}):
+                self.assertEqual(cloud.get(endpoint, headers={'Authorization': 'Bearer fixture-device'}).status_code, 403)
+        transport = {'Host': host, 'X-Jarvis-Admin-Transport': 'verified-client-tls',
+                     'X-Forwarded-Proto': 'https'}
+        self.assertEqual(self.client.get('/', headers={'Host': host}).status_code, 403)
+        self.assertEqual(self.client.get('/', headers=transport).status_code, 200)
+        guest = self.client.get('/api/status', headers=transport)
+        self.assertEqual(guest.status_code, 401)
+        with TestClient(admin.app, base_url=origin, client=('203.0.113.8', 5000)) as remote:
+            self.assertEqual(remote.get('/', headers=transport).status_code, 403)
+        payload = {'name': 'founder', 'password': self.password, 'code': self.code()}
+        self.assertEqual(self.client.post('/api/login', json=payload,
+                         headers={**transport, 'Origin': admin.ORIGIN}).status_code, 403)
+        self.assertEqual(self.client.post('/api/login', json=payload,
+                         headers={**transport, 'Origin': origin}).status_code, 200)
+
     def test_sign_in_throttling_and_idle_expiry(self):
         self.assertEqual(self.login('founder').status_code, 200)
         self.clock.return_value += identity.IDLE + 1

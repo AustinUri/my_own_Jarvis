@@ -5,8 +5,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import android.view.KeyEvent;
@@ -24,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public final class MainActivity extends Activity {
+public class MainActivity extends Activity {
 
     private static final int REQ_CORE_PERMISSIONS = 3001;
 
@@ -69,6 +71,9 @@ public final class MainActivity extends Activity {
                 startActivity(new Intent(this, JarvisManagementActivity.class)));
         findViewById(R.id.phoneBusiness).setOnClickListener(v ->
                 startActivity(new Intent(this, JarvisManagementActivity.class).putExtra("crm", true)));
+        findViewById(R.id.phoneMonitoring).setOnClickListener(v ->
+                startActivity(new Intent(this, JarvisMonitoringActivity.class)));
+        findViewById(R.id.phoneAdmin).setOnClickListener(v -> PhoneUi.openAdminCenter(this));
 
         tts = new TextToSpeech(this, statusCode -> {
             if (statusCode == TextToSpeech.SUCCESS) {
@@ -102,14 +107,16 @@ public final class MainActivity extends Activity {
         replies.setOnCheckedChangeListener((view, checked) -> api.prefs().edit()
                 .putBoolean("voice_replies_enabled", checked).apply());
         settings.addView(replies);
-        Button monitoring = new Button(this);
-        monitoring.setText(R.string.phone_agent_monitoring);
-        monitoring.setOnClickListener(v -> startActivity(new Intent(this, JarvisMonitoringActivity.class)));
-        settings.addView(monitoring);
-        Button admin = new Button(this);
-        admin.setText(R.string.phone_admin_center);
-        admin.setOnClickListener(v -> PhoneUi.openAdminCenter(this));
-        settings.addView(admin);
+        Button androidSettings = new Button(this);
+        androidSettings.setText(R.string.phone_android_settings);
+        androidSettings.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle(R.string.phone_android_settings)
+                .setMessage(R.string.phone_clear_data_warning)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.phone_android_settings, (confirmation, button) ->
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", getPackageName(), null)))).show());
+        settings.addView(androidSettings);
         if (!api.isPaired()) {
             Button pair = new Button(this);
             pair.setText(R.string.phone_register_device);

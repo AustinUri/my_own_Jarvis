@@ -181,6 +181,11 @@ public final class PhoneApiClient {
         return pairedRequest("/api/v1/monitoring/" + deviceId(), null, "Monitoring");
     }
 
+    String adminUrl() throws Exception {
+        return pairedRequest("/api/v1/device/" + deviceId() + "/admin-access", null, "Private Admin HTTPS")
+                .getString("url");
+    }
+
     private JSONObject pairedRequest(String path, JSONObject body, String feature) throws Exception {
         if (!isPaired()) throw new IllegalStateException("Connect this phone to JARVIS first.");
         Request.Builder request = new Request.Builder()
@@ -194,8 +199,11 @@ public final class PhoneApiClient {
             if (response.code() == 404 || response.code() == 503) {
                 throw new IllegalStateException(feature + " is unavailable on Oracle.");
             }
-            if (response.code() == 401 || response.code() == 403) {
-                throw new IllegalStateException("This phone does not have permission.");
+            if (response.code() == 401) {
+                throw new IllegalStateException("Oracle rejected this device credential. Contact the Owner.");
+            }
+            if (response.code() == 403) {
+                throw new IllegalStateException(feature + " is not granted to this device. Contact the Owner.");
             }
             if (!response.isSuccessful() || response.body() == null) {
                 throw new IllegalStateException("Oracle could not complete the request. Refresh and retry.");

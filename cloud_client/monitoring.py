@@ -126,7 +126,7 @@ def snapshot():
 
 
 def publish():
-    if os.getenv('JARVIS_MONITOR_PUBLISH') != '1':
+    if not publishing_enabled():
         return
     explicit = os.getenv('JARVIS_MONITOR_TOKEN_FILE')
     path = (Path(explicit) if explicit else
@@ -141,3 +141,18 @@ def publish():
     except (OSError, RuntimeError, ValueError, psutil.Error):
         # Monitoring must not interrupt the existing worker or log credentials.
         return
+
+
+def publishing_enabled():
+    setting = os.getenv('JARVIS_MONITOR_PUBLISH')
+    if setting is not None:
+        return setting == '1'
+    if os.name == 'nt':
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as key:
+                return winreg.QueryValueEx(key, 'JARVIS_MONITOR_PUBLISH')[0] == '1'
+        except OSError:
+            pass
+    return False

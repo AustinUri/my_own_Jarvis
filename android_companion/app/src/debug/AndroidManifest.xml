@@ -6,8 +6,7 @@
 
     <application>
 
-        <!-- Legacy connection screen remains available only through
-             Advanced diagnostics inside JARVIS. -->
+        <!-- The installed launcher uses the shared conversation activity. -->
         <activity
             android:name=".MainActivity"
             android:exported="false"

@@ -21,6 +21,8 @@ CPU and RAM come from the Windows host. GPU and VRAM come from the existing NVID
 
 After an approved deployment, set `JARVIS_MONITOR_PUBLISHER=uri-windows-management` and list authorized paired phone IDs in `JARVIS_MONITOR_READERS` on Oracle. The Windows Device Bus worker publishes when launched with `JARVIS_MONITOR_PUBLISH=1`, using the existing paired management token file or an explicit `JARVIS_MONITOR_TOKEN_FILE` path. Oracle keeps the last sample in memory. Only the paired publisher can update it, only the publisher and paired allowlisted readers can read it, and bootstrap credentials are rejected. The reader uses the existing HTTPS Oracle connection.
 
+To opt in on an existing Windows installation, run `[Environment]::SetEnvironmentVariable('JARVIS_MONITOR_PUBLISH','1','User')` in PowerShell. The scheduled worker reads this Windows user setting on each publishing cycle when its launch environment has no explicit override. Set it to `0` to stop publishing.
+
 Both interfaces show remote instructions and approvals as disabled. Activating them requires a separately verified Owner/Admin identity, explicit action-specific grants and expiring approval bound to the precise action. This implementation has no remote action endpoint.
 
 ### Attribution

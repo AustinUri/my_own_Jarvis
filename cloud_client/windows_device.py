@@ -57,12 +57,14 @@ AI_TIMEOUT = float(
 
 
 def load_token() -> str:
-    if not TOKEN_FILE.exists():
+    paired = TOKEN_FILE.with_name('cloud-worker.token')
+    path = paired if paired.is_file() else TOKEN_FILE
+    if not path.is_file():
         raise RuntimeError(
             f"Cloud token not found: {TOKEN_FILE}"
         )
 
-    token = TOKEN_FILE.read_text(
+    token = path.read_text(
         encoding="utf-8",
     ).strip()
 
@@ -390,8 +392,7 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                 log.info("Oracle Device Bus handshake passed.")
                 delay = retry_seconds
                 tasks = [asyncio.create_task(heartbeat(websocket))]
-                if os.getenv('JARVIS_MONITOR_PUBLISH') == '1':
-                    tasks.append(asyncio.create_task(monitoring_loop()))
+                tasks.append(asyncio.create_task(monitoring_loop()))
                 learning_job = None
                 try:
                     async for raw in websocket:
