@@ -11,6 +11,8 @@
 
 - Inspect Git status and affected code before substantial edits. Agree on one write owner per file or workstream. Keep parallel write scopes disjoint, use read-only review where ownership overlaps, and coordinate changes to shared interfaces before editing.
 - Keep prompts concise. Give the objective, authoritative files, constraints, test and deliverable. Read the smallest relevant context, load only necessary skill instructions and pass evidence links and file paths in handoffs. The lead agent integrates and verifies the result.
+- On handover or low quota, update the existing task record or handoff with the task ID, current write owner, worktree and base commit, exact edited paths, tests and evidence, blockers and the next action. Keep credentials, private prompts and raw transcripts out of the handoff. The receiving agent checks Git status and confirms ownership before writing or staging. An interrupted task still owns its paths until the lead or user reassigns them.
+- Use `CLAUDE.md` for Claude-specific commands and keep shared instructions here. Keep Claude work unavailable until subscription authentication and live model access are verified. A provider outage does not change permissions, ownership, budget or release gates.
 - Tutor, Review, Architecture and Test roles are read-only unless the user authorizes fixes. Fix may edit and run scoped tests. Phone-triggered agent tasks are read-only by default.
 - Preserve unrelated changes, branches, stashes, worktrees and deletions. Review exact paths and staged diffs. Commit, push, delete or restore only with explicit authorization. Keep credentials, private intake links, device data, databases, caches and generated media out of Git. Avoid printing secret values.
 

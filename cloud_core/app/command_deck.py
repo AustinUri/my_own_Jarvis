@@ -16,6 +16,8 @@ HOST = 'uri-windows'
 DEVICE = r'^[A-Za-z0-9._-]{1,64}$'
 Action = Literal['calculator', 'notepad', 'youtube', 'steam', 'play-pause', 'previous', 'next', 'mute']
 ACTIONS = frozenset(get_args(Action))
+HOST_ISSUES = frozenset({'no-active-console', 'desktop-unavailable', 'desktop-locked',
+                         'not-installed-or-unsupported', 'expired', 'launch-failed'})
 
 
 class Command(BaseModel):
@@ -39,11 +41,18 @@ async def catalog(response: Response, device: str = Path(pattern=DEVICE), author
         return {'status': 'locked', 'actions': []}
     try:
         result = await device_manager.request(HOST, 'command_deck', {'action': 'catalog'}, timeout=4)
-    except (ConnectionError, TimeoutError, RuntimeError):
-        return {'status': 'offline', 'actions': []}
+    except ConnectionError:
+        return {'status': 'offline', 'reason': 'worker-disconnected', 'actions': []}
+    except TimeoutError:
+        return {'status': 'offline', 'reason': 'catalog-timeout', 'actions': []}
+    except RuntimeError:
+        return {'status': 'unavailable', 'reason': 'invalid-worker-response', 'actions': []}
     actions = result.get('actions')
-    if not isinstance(actions, list):
-        return {'status': 'unavailable', 'actions': []}
+    if result.get('ok') is not True or not isinstance(actions, list):
+        reason = result.get('reason')
+        if not isinstance(reason, str) or reason not in HOST_ISSUES:
+            reason = 'catalog-unsupported'
+        return {'status': 'unavailable', 'reason': reason, 'actions': []}
     return {'status': 'ready', 'actions': [value for value in actions if isinstance(value, str) and value in ACTIONS]}
 
 
@@ -60,13 +69,16 @@ async def submit(body: Command, response: Response, device: str = Path(pattern=D
         identity.audit(db, device, 'command-deck-requested', body.action)
     try:
         result = await device_manager.request(HOST, 'command_deck', {'action': body.action}, timeout=5)
-    except TimeoutError as exc:
+    except (ConnectionError, TimeoutError, RuntimeError) as exc:
+        with identity.transaction(write=True) as db:
+            identity.audit(db, device, 'command-deck-unconfirmed', body.action)
         raise HTTPException(504, 'Windows did not confirm the action. Check the Windows screen before trying again.') from exc
-    except (ConnectionError, RuntimeError) as exc:
-        raise HTTPException(409, 'Windows is unavailable. Check the host and retry.') from exc
     with identity.transaction(write=True) as db:
         identity.audit(db, device, 'command-deck-delivered' if result.get('ok') is True else 'command-deck-unavailable',
                        body.action)
     if result.get('ok') is not True:
-        raise HTTPException(409, 'The Windows action is unavailable.')
-    return {'ok': True, 'action': body.action}
+        reason = result.get('reason')
+        if not isinstance(reason, str) or reason not in HOST_ISSUES:
+            reason = 'action-rejected'
+        raise HTTPException(409, {'reason': reason})
+    return {'ok': True, 'action': body.action, 'state': 'acknowledged'}

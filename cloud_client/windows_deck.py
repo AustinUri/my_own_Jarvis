@@ -3,9 +3,61 @@
 import ctypes
 import os
 from pathlib import Path
+import subprocess
 
 
 MEDIA = {'mute': 0xAD, 'next': 0xB0, 'previous': 0xB1, 'play-pause': 0xB3}
+YOUTUBE = 'https://www.youtube.com/'
+
+
+def installed_executable(candidates, names):
+    for value in candidates:
+        path = Path(value)
+        if not path.is_absolute() or path.drive.startswith('\\\\'):
+            continue
+        try:
+            path = path.resolve(strict=True)
+        except OSError:
+            continue
+        if not path.drive.startswith('\\\\') and path.name.lower() in names and path.is_file():
+            return path
+    return None
+
+
+def app_paths(application):
+    import winreg
+
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            path = r'Software\Microsoft\Windows\CurrentVersion\App Paths' + '\\' + application
+            with winreg.OpenKey(hive, path) as key:
+                value, _ = winreg.QueryValueEx(key, '')
+                if isinstance(value, str):
+                    yield os.path.expandvars(value.strip('"'))
+        except OSError:
+            continue
+
+
+def steam_paths():
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam') as key:
+            value, _ = winreg.QueryValueEx(key, 'SteamExe')
+            if isinstance(value, str):
+                yield os.path.expandvars(value.strip('"'))
+    except OSError:
+        pass
+    yield from app_paths('steam.exe')
+    if root := os.environ.get('ProgramFiles(x86)'):
+        yield Path(root) / 'Steam' / 'steam.exe'
+
+
+def opera_gx_paths():
+    if local := os.environ.get('LOCALAPPDATA'):
+        folder = Path(local) / 'Programs' / 'Opera GX'
+        yield folder / 'opera.exe'
+        yield folder / 'launcher.exe'
 
 
 def run(payload):
@@ -31,16 +83,21 @@ def run(payload):
         user.CloseDesktop(handle)
 
     system = Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'System32'
-    destinations = {'calculator': system / 'calc.exe', 'notepad': system / 'notepad.exe',
-                    'youtube': 'https://www.youtube.com/'}
-    if root := os.environ.get('ProgramFiles(x86)'):
-        destinations['steam'] = Path(root) / 'Steam' / 'steam.exe'
-    destinations = {key: value for key, value in destinations.items()
-                    if isinstance(value, str) or value.is_file()}
+    destinations = {key: path for key, path in {'calculator': system / 'calc.exe', 'notepad': system / 'notepad.exe'}.items()
+                    if path.is_file()}
+    steam = installed_executable(steam_paths(), {'steam.exe'})
+    if steam:
+        destinations['steam'] = steam
+    opera = installed_executable(opera_gx_paths(), {'opera.exe', 'operagx.exe', 'launcher.exe'})
+    if opera:
+        destinations['youtube'] = opera
     if action == 'catalog':
         return {'ok': True, 'actions': [*destinations, *MEDIA]}
     if isinstance(action, str) and action in destinations:
-        os.startfile(destinations[action])
+        if action == 'youtube':
+            subprocess.Popen([destinations[action], YOUTUBE])
+        else:
+            os.startfile(destinations[action])
         return {'ok': True}
     if isinstance(action, str) and action in MEDIA:
         key = MEDIA[action]

@@ -292,6 +292,8 @@ async def process_job(
             age = (datetime.now(timezone.utc) - sent_at).total_seconds()
             if payload.get("action") == "catalog" or -1 <= age < 4:
                 result.update(await asyncio.to_thread(run, payload))
+            else:
+                result["reason"] = "expired"
             if not result.get("ok"):
                 startup_log("worker").warning("Deck request unavailable (%s).",
                                                result.get("reason", "expired"))
@@ -316,6 +318,8 @@ async def process_job(
         if job_type == "command_deck":
             startup_log("worker").warning("Deck command failed (%s).", type(exc).__name__)
             result["error"] = "Windows action unavailable."
+            if isinstance(exc, OSError):
+                result["reason"] = "launch-failed"
         elif job_type == "controlled_learning":
             result["error"] = "local-learning-unavailable"
         else:

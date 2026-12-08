@@ -193,7 +193,7 @@ class AdminTests(unittest.TestCase):
             with patch.dict(os.environ, {'JARVIS_COMMAND_DECK_DEVICES': 'reader'}):
                 bootstrap = {'Authorization': 'Bearer fixture-bootstrap'}
                 self.assertEqual(cloud.get(endpoint, headers=bootstrap).status_code, 401)
-                request.return_value = {'actions': ['youtube', 'untrusted']}
+                request.return_value = {'ok': True, 'actions': ['youtube', 'untrusted']}
                 self.assertEqual(cloud.get(endpoint, headers=auth).json(), {'status': 'ready', 'actions': ['youtube']})
                 self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'shell'}).status_code, 422)
                 self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'youtube', 'url': 'https://example.test'}).status_code, 422)
@@ -205,8 +205,27 @@ class AdminTests(unittest.TestCase):
                 with identity.transaction(write=True) as db:
                     db.execute('UPDATE controls SET stopped=0 WHERE id=1')
                 request.return_value = {'ok': True}
-                self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'youtube'}).status_code, 200)
+                acknowledged = cloud.post(endpoint, headers=auth, json={'action': 'youtube'})
+                self.assertEqual(acknowledged.status_code, 200)
+                self.assertEqual(acknowledged.json()['state'], 'acknowledged')
                 request.assert_awaited_with('uri-windows', 'command_deck', {'action': 'youtube'}, timeout=5)
+                request.return_value = {'ok': False, 'reason': 'desktop-locked'}
+                self.assertEqual(cloud.get(endpoint, headers=auth).json()['reason'], 'desktop-locked')
+                rejected = cloud.post(endpoint, headers=auth, json={'action': 'youtube'})
+                self.assertEqual(rejected.status_code, 409)
+                self.assertEqual(rejected.json()['detail'], {'reason': 'desktop-locked'})
+                request.return_value = {'ok': False, 'reason': ['invalid']}
+                self.assertEqual(cloud.get(endpoint, headers=auth).json()['reason'], 'catalog-unsupported')
+                request.return_value = {'ok': False, 'actions': ['youtube']}
+                self.assertEqual(cloud.get(endpoint, headers=auth).json()['actions'], [])
+                request.side_effect = TimeoutError
+                self.assertEqual(cloud.get(endpoint, headers=auth).json()['reason'], 'catalog-timeout')
+                self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'youtube'}).status_code, 504)
+                request.side_effect = ConnectionError
+                self.assertEqual(cloud.post(endpoint, headers=auth, json={'action': 'youtube'}).status_code, 504)
+                with identity.transaction() as db:
+                    self.assertEqual(db.execute("SELECT target FROM audit WHERE event='command-deck-unconfirmed'").fetchone()[0],
+                                     'youtube')
 
     def test_recovery_rotates_factor_and_revokes_previous_sessions(self):
         self.assertEqual(self.login('founder').status_code, 200)

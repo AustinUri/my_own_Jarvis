@@ -185,13 +185,30 @@ public final class PhoneApiClient {
         return pairedRequest("/api/v1/command-deck/" + deviceId(), body, "Windows control");
     }
 
+    static final class DeckResponseException extends IllegalStateException {
+        final String reason;
+        DeckResponseException(String reason) {
+            this.reason = reason;
+        }
+    }
+
+    static final class DevicePermissionException extends IllegalStateException {
+        DevicePermissionException(String message) {
+            super(message);
+        }
+    }
+
     String adminUrl() throws Exception {
         return pairedRequest("/api/v1/device/" + deviceId() + "/admin-access", null, "Private Admin HTTPS")
                 .getString("url");
     }
 
     private JSONObject pairedRequest(String path, JSONObject body, String feature) throws Exception {
-        if (!isPaired()) throw new IllegalStateException("Connect this phone to JARVIS first.");
+        boolean deck = path.startsWith("/api/v1/command-deck/");
+        if (!isPaired()) {
+            if (deck) throw new DeckResponseException("not-paired");
+            throw new IllegalStateException("Connect this phone to JARVIS first.");
+        }
         Request.Builder request = new Request.Builder()
                 .url(CLOUD + path)
                 .header("Authorization", "Bearer " + deviceToken())
@@ -199,19 +216,36 @@ public final class PhoneApiClient {
         if (body == null) request.get();
         else request.post(RequestBody.create(body.toString(), JSON));
         try (Response response = client.newBuilder().callTimeout(15, TimeUnit.SECONDS)
-                .retryOnConnectionFailure(!path.startsWith("/api/v1/command-deck/"))
+                .retryOnConnectionFailure(!deck)
                 .followRedirects(false).followSslRedirects(false).build().newCall(request.build()).execute()) {
+            if (deck && !response.isSuccessful()) {
+                String reason = switch (response.code()) {
+                    case 401 -> "device-rejected";
+                    case 403 -> "not-granted";
+                    case 404, 503 -> "not-configured";
+                    case 423 -> "lockdown";
+                    case 429 -> "rate-limited";
+                    case 504 -> "unconfirmed";
+                    case 409 -> "worker-disconnected";
+                    default -> "request-failed";
+                };
+                if (response.code() == 409) {
+                    try {
+                        JSONObject envelope = new JSONObject(response.peekBody(4096).string());
+                        JSONObject detail = envelope.optJSONObject("detail");
+                        if (detail != null) reason = detail.optString("reason", reason);
+                    } catch (org.json.JSONException ignored) { }
+                }
+                throw new DeckResponseException(reason);
+            }
             if (response.code() == 404 || response.code() == 503) {
                 throw new IllegalStateException(feature + " is unavailable on Oracle.");
             }
             if (response.code() == 401) {
-                throw new IllegalStateException("Oracle rejected this device credential. Contact the Owner.");
+                throw new DevicePermissionException("Oracle rejected this device credential. Contact the Owner.");
             }
             if (response.code() == 403) {
-                throw new IllegalStateException(feature + " is not granted to this device. Contact the Owner.");
-            }
-            if (response.code() == 504 && path.startsWith("/api/v1/command-deck/")) {
-                throw new IllegalStateException("Windows did not confirm the action. Check the Windows screen before trying again.");
+                throw new DevicePermissionException(feature + " is not granted to this device. Contact the Owner.");
             }
             if (!response.isSuccessful() || response.body() == null) {
                 throw new IllegalStateException("Oracle could not complete the request. Refresh and retry.");

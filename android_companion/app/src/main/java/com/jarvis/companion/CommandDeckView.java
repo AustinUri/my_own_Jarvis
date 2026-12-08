@@ -30,6 +30,7 @@ final class CommandDeckView {
     private final PhoneApiClient api;
     private final SharedPreferences settings;
     private final TextView status;
+    private final TextView outcome;
     private final LinearLayout grid;
     private final LinearLayout media;
     private final TextView mediaTitle;
@@ -44,6 +45,8 @@ final class CommandDeckView {
     private boolean refreshing;
     private volatile boolean active;
     private String host = "Checking Windows…";
+    private boolean hostReady;
+    private JSONObject lastSample;
     private final Runnable poll = this::refresh;
 
     CommandDeckView(Activity activity, LinearLayout root, PhoneApiClient api) {
@@ -53,6 +56,9 @@ final class CommandDeckView {
         settings = activity.getSharedPreferences("jarvis_deck", Context.MODE_PRIVATE);
         status = line(root, host, 14);
         status.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
+        outcome = line(root, "", 13);
+        outcome.setVisibility(View.GONE);
+        outcome.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
         LinearLayout bar = new LinearLayout(activity);
         root.addView(bar);
         control(bar, "Profile", this::chooseProfile);
@@ -82,7 +88,7 @@ final class CommandDeckView {
             line(card, hardware[i], 12);
             metricValues[i] = line(card, "—", 17);
         }
-        mediaTitle = line(root, "Windows media", 15);
+        mediaTitle = line(root, activity.getString(R.string.deck_media_global), 15);
         mediaTitle.setPadding(0, dp(12), 0, 0);
         mediaTitle.setTypeface(Typeface.DEFAULT_BOLD);
         media = new LinearLayout(activity);
@@ -98,42 +104,81 @@ final class CommandDeckView {
         new Thread(() -> {
             JSONObject catalog = new JSONObject();
             JSONObject sample = null;
+            String connectionFailure = "";
+            boolean metricsDenied = false;
             try { catalog = api.commandDeck(null); }
-            catch (Exception error) { }
+            catch (PhoneApiClient.DeckResponseException error) { connectionFailure = error.reason; }
+            catch (Exception error) { connectionFailure = "network"; }
             try { sample = api.monitoring(); }
+            catch (PhoneApiClient.DevicePermissionException error) { metricsDenied = true; }
             catch (Exception error) { }
             JSONObject response = catalog;
             JSONObject monitoring = sample;
+            String failure = connectionFailure;
+            boolean denied = metricsDenied;
             activity.runOnUiThread(() -> {
                 refreshing = false;
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 available.clear();
                 JSONArray actions = response.optJSONArray("actions");
                 if (actions != null) for (int i = 0; i < actions.length(); i++) available.add(actions.optString(i));
-                host = switch (response.optString("status")) {
-                    case "ready" -> "Windows online";
-                    case "locked" -> "Lockdown is active · Windows actions blocked";
-                    case "offline" -> "Windows offline";
-                    default -> "Windows control unavailable";
-                };
+                String state = response.optString("status");
+                hostReady = "ready".equals(state);
+                host = hostReady ? activity.getString(R.string.deck_host_ready)
+                        : reason(failure.isEmpty() ? response.optString("reason",
+                                "locked".equals(state) ? "lockdown" : "worker-disconnected") : failure);
                 status.setText(host);
                 JSONObject values = monitoring == null ? null : monitoring.optJSONObject("sample");
+                boolean fresh = values != null && "fresh".equals(monitoring.optString("status"));
+                if (denied) lastSample = null;
+                if (values != null) lastSample = values;
+                else values = lastSample;
                 if (values != null) {
-                    String age = "fresh".equals(monitoring.optString("status")) ? "Live sample" : "Stale sample";
                     double used = values.optDouble("vram_used_mb"), total = values.optDouble("vram_total_mb");
-                    metrics.setText(age);
+                    String timestamp = localTime(values.optString("sampled_at"), fresh);
+                    metrics.setText(activity.getString(fresh ? R.string.deck_metrics_live : R.string.deck_metrics_last)
+                            + (timestamp.isEmpty() ? "" : " · " + timestamp));
                     metricValues[0].setText(percent(values.optDouble("cpu")));
                     metricValues[1].setText(percent(values.optDouble("ram")));
                     metricValues[2].setText(percent(values.optDouble("gpu")));
                     metricValues[3].setText(percent(total > 0 ? used * 100 / total : Double.NaN));
                 } else {
-                    metrics.setText("Windows metrics unavailable");
+                    metrics.setText(R.string.deck_metrics_missing);
                     for (TextView value : metricValues) value.setText("—");
                 }
                 render();
                 if (active) root.postDelayed(poll, 30_000);
             });
         }, "jarvis-deck-read").start();
+    }
+
+    private String localTime(String iso, boolean fresh) {
+        try {
+            java.util.Date time = java.util.Date.from(java.time.Instant.parse(iso));
+            String clock = android.text.format.DateFormat.getTimeFormat(activity).format(time);
+            return fresh ? clock : android.text.format.DateFormat.getDateFormat(activity).format(time) + " " + clock;
+        } catch (java.time.format.DateTimeParseException ignored) {
+            return "";
+        }
+    }
+
+    private String reason(String value) {
+        return activity.getString(switch (value) {
+            case "not-paired" -> R.string.deck_error_pair;
+            case "device-rejected" -> R.string.deck_error_credential;
+            case "not-granted" -> R.string.deck_error_grant;
+            case "not-configured", "catalog-unsupported", "invalid-worker-response" -> R.string.deck_error_update;
+            case "lockdown" -> R.string.deck_error_lockdown;
+            case "no-active-console", "desktop-unavailable", "desktop-locked" -> R.string.deck_error_desktop;
+            case "worker-disconnected" -> R.string.deck_error_worker;
+            case "catalog-timeout" -> R.string.deck_error_timeout;
+            case "network" -> R.string.deck_error_network;
+            case "rate-limited" -> R.string.deck_error_rate;
+            case "expired" -> R.string.deck_error_expired;
+            case "unconfirmed" -> R.string.deck_error_unconfirmed;
+            case "not-installed-or-unsupported", "launch-failed" -> R.string.deck_error_install;
+            default -> R.string.deck_error_action;
+        });
     }
 
     void setActive(boolean active) {
@@ -244,10 +289,11 @@ final class CommandDeckView {
     private void addAction(LinearLayout row, int index, boolean tile) {
         boolean enabled = available.contains(ACTIONS[index]);
         String label = !tile && index == 6 ? "Play" : LABELS[index];
-        Button button = control(row, label + (enabled || !tile ? "" : "\nUnavailable"),
+        String disabled = activity.getString(hostReady ? R.string.deck_tile_missing : R.string.deck_tile_disabled);
+        Button button = control(row, label + (enabled || !tile ? "" : "\n" + disabled),
                 () -> execute(index));
         button.setEnabled(enabled && !busy);
-        button.setContentDescription(LABELS[index] + (enabled ? "" : ", unavailable"));
+        button.setContentDescription(LABELS[index] + (enabled ? "" : ". " + (hostReady ? disabled : host)));
         button.setTextColor(enabled ? 0xffeef8ff : 0xffa4bac9);
         if (tile) {
             button.setCompoundDrawablesWithIntrinsicBounds(0, ICONS[index], 0, 0);
@@ -260,30 +306,38 @@ final class CommandDeckView {
         for (int index : steps) if (!available.contains(ACTIONS[index])) return;
         busy = true;
         render();
-        status.setText(steps.length == 1 ? "Sending " + LABELS[steps[0]] + " to Windows…" : "Running macro…");
+        outcome.setVisibility(View.VISIBLE);
+        outcome.setText(steps.length == 1 ? activity.getString(R.string.deck_action_sending, LABELS[steps[0]])
+                : activity.getString(R.string.deck_macro_sending));
         new Thread(() -> {
             String feedback;
             int count = 0;
             try {
                 for (int index : steps) {
                     if (!active) throw new IllegalStateException("Deck is closed.");
-                    if (!api.commandDeck(new JSONObject().put("action", ACTIONS[index])).optBoolean("ok")) {
-                        throw new IllegalStateException("Windows did not accept " + LABELS[index] + ".");
+                    JSONObject reply = api.commandDeck(new JSONObject().put("action", ACTIONS[index]));
+                    if (!reply.optBoolean("ok") || !ACTIONS[index].equals(reply.optString("action"))
+                            || !"acknowledged".equals(reply.optString("state"))) {
+                        throw new PhoneApiClient.DeckResponseException("unconfirmed");
                     }
                     count++;
                 }
-                feedback = steps.length == 1 ? "Windows accepted " + LABELS[steps[0]] : "Windows accepted both macro actions";
+                feedback = steps.length == 1 ? activity.getString(R.string.deck_action_ack, LABELS[steps[0]])
+                        : activity.getString(R.string.deck_macro_ack);
+            } catch (PhoneApiClient.DeckResponseException error) {
+                feedback = steps.length > 1 ? activity.getString(R.string.deck_macro_partial, count, steps.length,
+                        reason(error.reason)) : reason(error.reason);
             } catch (IllegalStateException error) {
                 feedback = (steps.length > 1 ? count + " of " + steps.length + " accepted. " : "") + error.getMessage();
             } catch (Exception error) {
-                feedback = "Windows outcome unavailable. Check the Windows screen before trying again.";
+                feedback = reason("unconfirmed");
             }
             String message = feedback;
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 busy = false;
                 render();
-                status.setText(message);
+                outcome.setText(message);
             });
         }, "jarvis-deck-command").start();
     }

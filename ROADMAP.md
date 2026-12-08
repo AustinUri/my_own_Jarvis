@@ -1,5 +1,26 @@
 # JARVIS roadmap
 
+## Android and Command Deck
+
+1. **Mobile first.** Keep the existing Android client and Oracle services. Use bottom navigation on compact windows and a navigation rail with a separate Business Center detail pane on expanded windows. Preserve chat, voice, dialer, Recents, pinned launcher entry, pairing, notifications, Factory Center, and MFA-protected Admin access. Check Samsung portrait and landscape, font scaling and Hebrew RTL. Lenovo tablet and PC Mode require a separate keyboard, mouse and resize acceptance pass before installation.
+2. **Mandatory Deck capabilities.** Use the same permission and device selection model for every mode and activation path. Keep the launcher, existing chat, call and notification entry points and desktop Command Center usable. Validate a capability on the target device before presenting its controls as available.
+
+| Area | Existing surface | Required next milestone |
+| --- | --- | --- |
+| JARVIS chat and calls | Native chat, user-started JARVIS voice, handset dialer | Preserve phone behavior and validate agent-initiated calls and two-way decisions. |
+| Notifications | Native settings and existing JARVIS notifications | Add permission-scoped task and call notifications with private lock-screen content. |
+| Agents and tasks | PhoneBox monitoring and Factory Center jobs | Add task details and scoped management through existing task records. Keep unauthorized remote instructions disabled. |
+| Approvals and security | Private Admin Center with mTLS and MFA | Keep step-up enforced for privileged operations and show trusted session/device state. |
+| Device selection and network monitoring | Paired identity and Oracle-backed Windows monitoring | Add a granted-device selector and read-only reachability, connection and freshness data. |
+| Remote desktop and window/multi-monitor management | Planned | Use a paired Windows session, explicit local consent, view-only default, monitor selection and an auditable end-session control. Require user authorization before interactive input. |
+| Per-app audio mixer | Planned | Read and change scoped Windows audio sessions for the selected host. Verify individual app and endpoint changes. |
+| Clipboard sync and file transfer | Planned | Use user-initiated transfers with scoped destinations, size bounds, confirmation, audit and replay protection. Preserve clipboard privacy and keep persistent automatic sync opt-in. |
+| Macro builder and scheduling | Planned | Build typed recipes from allowlisted actions with dry-run, per-step policies, explicit target devices, durable scheduling, expiration and revocation. Maintain approval controls and an emergency stop. |
+
+3. **Planner, worker and checker.** The [ManyFAI guide](https://manyfai.com/guide) could not be retrieved during review. Treat the requested role pattern as a design input until the upstream guide is available. Start with one synthetic workflow in the existing Agent Router and Skill Fabric. The planner selects allowlisted steps from the current runtime registry. The worker uses an available local model matched to the task. The checker uses independent test evidence and may reject a result. Enforce a shared deadline and token budget, trace reported usage by role, and distinguish missing usage from zero. Route improvements through Harness² baseline, held-out verification, Owner approval and rollback. Keep Claude unavailable until authentication and live model access are verified separately.
+4. **Agent handover.** Keep [AGENTS.md](AGENTS.md) authoritative. Claude already imports it through [CLAUDE.md](CLAUDE.md). Reuse task and run IDs, handoff records and worktrees. Record the write owner, Git base, changed paths and next validation step before transfer. Preserve private evidence outside Git and require explicit reassignment before a second agent writes.
+5. **Agent-initiated calls.** [AgentRing](https://github.com/mutonby/agentring) documents self-hosted relay, FCM wakeup, LiveKit and a provider adapter with experimental local voice. Adopt the separation between delivery, call state and voice processing. Extend Oracle Device Bus and the current JARVIS voice screen. Require an enrolled target, scoped initiator, expiring single-use invitation, quiet-hours/rate policy and redacted delivery evidence. Verify lock-screen delivery, user answer/decline, microphone consent, two-way voice, provider selection and an explicit confirmation for any task decision. Sensitive actions retain Admin MFA. Use no hosted voice API or duplicate app. Keep [Call4.me](https://call4.me/pricing) as a separate telephone-network candidate. Its current usage requires prepaid credits, so it stays disabled under the zero-spend policy.
+
 ## Commercial integration order
 
 **Creative Quality and Provider Benchmarking** will serve Website Factory, Creative Factory, Book Factory, Marketplace Commerce and YouTube Autopilot. Preserve the rejected Nori & Blink prototype for historical evidence and exclude its visuals from production use. Add independent review and approved-asset receipts after the Website Factory milestone, then compare local prototypes before requesting any paid provider test. [Creative production plan](docs/business/CREATIVE_QUALITY_AND_PROVIDER_BENCHMARK.md)
