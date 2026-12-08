@@ -1,8 +1,16 @@
 # JARVIS development status
 
-Updated on 7 December 2026 on `feat/jarvis-unified-core`. Local previews and receipts remain in the workspace.
+Updated on 8 December 2026 on `feat/jarvis-unified-core`. Local previews and receipts remain in the workspace.
 
 ## Resume here
+
+### Master Roadmap V4 continuation
+
+- **Verified · Phase 1 contract.** Oracle distinguishes an acknowledged Windows command from an unconfirmed delivery. Rejected commands carry allowlisted reason codes. The Samsung APK has localized recovery messages, an outcome that survives polling and timestamped last-known monitoring. The APK built and installed. Two targeted regressions passed, and independent review checked the request and UI state handling.
+- **Verified · Windows application discovery.** The Owner confirmed Steam and YouTube visibly launch from Samsung. The worker discovers Steam through the current Windows user's registration and targets Opera GX for YouTube.
+- **Verified locally · Independent playback.** The Windows GSMTC adapter listed Spotify and Opera GX separately. Spotify moved from Playing to Paused while Opera GX stayed Paused. Spotify was restored to Playing. The adapter requires exactly one matching source, rejects unsupported controls and has no global-key fallback. Windows exposes Opera GX as a browser session, so this does not establish which tab it controls.
+- **Inspected · Lockdown and recovery.** The live control is the existing Emergency Stop. It persists the stop flag, gates new Device Bus commands and uses fresh MFA for stop and Owner resume. It does not lock the Windows desktop or cancel work already delivered. Offline account recovery requires the current passphrase plus the one-time recovery code, rotates the passphrase and MFA factor and revokes existing sessions. Production Lockdown was not activated. The targeted Admin suite verified stop, resume and recovery in isolation.
+- **Next action.** Wire the tested GSMTC adapter into the existing paired Deck and expose separate Spotify and Opera GX player controls. Verify both playing simultaneously on Windows and control each from Samsung while observing both playback states. Label Opera GX as a browser session until a specific YouTube tab can be identified reliably. Keep global keys separate and defer per-app volume to Windows Core Audio. Reference B, Lenovo enrollment and commercial activation remain pending. [Specification and Reference A](docs/mobile/MASTER_CONTINUATION.md)
 
 - **Samsung Business Center and Command Deck checkpoint.** Business Center opens to a dark tenant workspace with live customer and website-approval counts, CRM quick actions and separate business areas. Markets, products, finance and legal are marked unavailable on mobile. Command Deck exposes allowlisted Windows launches, media keys, live hardware readings, editable Work and Personal profiles, a two-action macro and a read-only Monitor mode. Samsung opened Notepad from the Deck. Oracle recorded YouTube and media-key delivery and both Calculator and Notepad steps of the test macro. Media playback effects were not measured. Samsung rotated the Deck to landscape with system auto-rotate off and restored portrait on exit. The independent reviewer checked the Samsung captures against the reference. Owner acceptance, remaining remote capabilities, per-app mixer, exact app icons and Lenovo hardware testing are pending.
 
