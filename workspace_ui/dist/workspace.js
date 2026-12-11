@@ -796,7 +796,29 @@ function renderConversation(body){
       <button type="button" data-stop-speaking hidden>${t('Stop speaking','הפסקת דיבור')}</button></form></div>`
     const input=qs('input',body)
     qs('form',body).onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(text&&send('submit_text',{text}))input.value=''}
-    qs('.mic-button',body).onclick=()=>send('push_to_talk')
+    const mic=qs('.mic-button',body)
+    mic.style.touchAction='none'
+    mic.onpointerdown=e=>{
+      if(e.button!==0 || state.config.toggle_to_talk)return
+      e.preventDefault()
+      mic.setPointerCapture(e.pointerId)
+      send('voice_button',{phase:'press'})
+    }
+    mic.onpointerup=()=>{if(!state.config.toggle_to_talk)send('voice_button',{phase:'release'})}
+    mic.onlostpointercapture=()=>send('voice_button',{phase:'cancel'})
+    mic.onclick=()=>{if(state.config.toggle_to_talk)send('voice_button',{phase:'press'})}
+    mic.onkeydown=e=>{
+      if(state.config.toggle_to_talk || (e.key!==' ' && e.key!=='Enter'))return
+      e.preventDefault()
+      if(!e.repeat)send('voice_button',{phase:'press'})
+    }
+    mic.onkeyup=e=>{
+      if(!state.config.toggle_to_talk && (e.key===' ' || e.key==='Enter')){
+        e.preventDefault()
+        send('voice_button',{phase:'release'})
+      }
+    }
+    mic.onblur=()=>{if(!state.config.toggle_to_talk)send('voice_button',{phase:'cancel'})}
     qs('[data-stop-speaking]',body).onclick=()=>send('stop_speaking')
     if(window.jarvisDesktopChat && !new URLSearchParams(location.search).has('popout')){
       const mode=document.createElement('div')
@@ -825,6 +847,11 @@ function renderConversation(body){
   }
   if(qs('iframe',body))return
   qs('[data-stop-speaking]',body).hidden=state.runtime.assistantState!=='Speaking'
+  const mic=qs('.mic-button',body), recording=state.runtime.assistantState==='Listening'
+  mic.textContent=recording?'●':'◉'
+  mic.setAttribute('aria-label',recording?t('Recording','מקליט'):state.config.toggle_to_talk?t('Toggle to talk','לחצו כדי להתחיל או לעצור'):t('Hold to talk','לחצו והחזיקו כדי לדבר'))
+  mic.title=mic.getAttribute('aria-label')
+  mic.setAttribute('aria-pressed',String(recording))
   const hist=Array.isArray(state.runtime.history)?state.runtime.history:[]
   const preview=state.runtime.preview
   const bubble=(role,content)=>`<div class="bubble ${role==='user'?'you':'jarvis'}"><div class="bubble-title">${role==='user'?'YOU':'JARVIS'}</div><div dir="auto">${esc(content)}</div></div>`
@@ -832,7 +859,7 @@ function renderConversation(body){
   const last=hist.at(-1)
   const partial=preview?.id===last?.id&&last?.role==='user'?bubble('assistant',preview.text):''
   const scroll=qs('.conversation-scroll',body)
-  const html=bubbles+partial||`<div class="empty">${t('Say “Hey JARVIS” or type below.','אמרו ״היי ג׳ארוויס״ או הקלידו למטה.')}</div>`
+  const html=bubbles+partial||`<div class="empty">${t('Use the microphone or type below.','השתמשו במיקרופון או הקלידו למטה.')}</div>`
   if(scroll.chatHtml===html)return
   scroll.chatHtml=html
   scroll.innerHTML=html
@@ -859,11 +886,13 @@ function downloadHoloPrototype(){const data={format:'jarvis-hololab-v29.2',shape
 function renderCamera(body){const active=!!state.cameraStream;body.innerHTML=`<div class="camera camera-v28 holo-beta"><div class="camera-frame">${active?'<video autoplay playsinline muted></video>':'<div class="camera-off">Camera is off<br><small>Nothing is shared until you enable it.</small></div>'}${active?`<canvas class="holo-overlay ${state.holo.enabled?'active':''}"></canvas><div class="vision-badge ${state.cameraHasFrame?'live':''}">${state.cameraHasFrame?'JARVIS VISION LINKED':'CAMERA LIVE — LINKING…'}</div><div class="holo-badge">${state.holo.enabled?'HOLOLAB BETA':'VISION MODE'}</div>`:''}</div><div class="error"></div><div class="camera-controls v28"><button class="primary" data-cam="toggle">${active?'Disable camera':'Enable camera'}</button>${active?`<button data-cam="holo">${state.holo.enabled?'Exit HoloLab':'Enter HoloLab'}</button>`:''}<span class="holo-status">${state.holo.enabled?'Two-hand manipulation available.':'Ask: “Jarvis, what can you see?”'}</span></div>${active&&state.holo.enabled?`<div class="holo-console"><label>Shape<select data-holo="shape">${['cube','sphere','ring','cylinder','gauntlet'].map(x=>`<option ${x===state.holo.shape?'selected':''}>${x}</option>`).join('')}</select></label><label>Material<select data-holo="material">${['aluminium','titanium','steel','ABS','PLA','polycarbonate'].map(x=>`<option ${x.toLowerCase()===state.holo.material.toLowerCase()?'selected':''}>${x}</option>`).join('')}</select></label><label>W / Ø mm<input type="number" min="1" max="5000" data-holo="width" value="${Number(state.holo.widthMm)}"></label><label>H mm<input type="number" min="1" max="5000" data-holo="height" value="${Number(state.holo.heightMm)}"></label><label>D / T mm<input type="number" min="1" max="5000" data-holo="depth" value="${Number(state.holo.depthMm)}"></label><button data-cam="freeze">${state.holo.frozen?'Unfreeze anchor':'Freeze anchor'}</button><button data-cam="reset">Reset pose</button><button class="primary" data-cam="test">Run prototype tests</button><button data-cam="save">Save prototype JSON</button></div>`:''}${state.holo.lastTest?`<div class="holo-test">${esc(state.holo.lastTest)}</div>`:''}</div>`;const err=qs('.error',body);if(active){const v=qs('video',body);v.srcObject=state.cameraStream;const canvas=qs('.holo-overlay',body);if(canvas){startHoloRenderer(canvas);if(state.holo.enabled)startHandTracking(v,qs('.holo-status',body))}}const toggle=body.querySelector('[data-cam="toggle"]');if(toggle)toggle.onclick=async()=>{if(state.cameraStream){stopCamera();renderCamera(body);renderTop();renderContextIfVisible();return}try{const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false});state.cameraStream=stream;send('camera_enabled');renderCamera(body);const video=qs('video',body);if(video){video.srcObject=stream;const ms=Math.max(750,Number(state.config.camera_frame_interval_seconds||1.5)*1000);state.cameraTimer=setInterval(()=>captureCameraFrame(video),ms);setTimeout(()=>captureCameraFrame(video),650)}}catch(e){err.textContent=String(e);send('camera_disabled')}};const holo=body.querySelector('[data-cam="holo"]');if(holo)holo.onclick=()=>{const next=!state.holo.enabled;stopHolo();state.holo.enabled=next;state.holo.lastTest=next?'HoloLab Beta ready. Two-hand manipulation will attach when tracking is available.':'';renderCamera(body)};body.querySelectorAll('[data-holo]').forEach(el=>el.onchange=()=>{const k=el.dataset.holo;if(k==='shape')state.holo.shape=el.value.toLowerCase();else if(k==='material')state.holo.material=el.value.toLowerCase();else if(k==='width')state.holo.widthMm=clamp(Number(el.value)||100,1,5000);else if(k==='height')state.holo.heightMm=clamp(Number(el.value)||100,1,5000);else if(k==='depth')state.holo.depthMm=clamp(Number(el.value)||60,1,5000)});const freeze=body.querySelector('[data-cam="freeze"]');if(freeze)freeze.onclick=()=>{state.holo.frozen=!state.holo.frozen;renderCamera(body)};const reset=body.querySelector('[data-cam="reset"]');if(reset)reset.onclick=()=>{state.holo.x=.5;state.holo.y=.52;state.holo.scale=1;state.holo.angle=0;state.holo.tilt=0;state.holo.frozen=false;renderCamera(body)};const saveBtn=body.querySelector('[data-cam="save"]');if(saveBtn)saveBtn.onclick=downloadHoloPrototype;const test=body.querySelector('[data-cam="test"]');if(test)test.onclick=()=>{state.holo.lastTest='Running HoloLab Beta geometry + interaction tests…';send('hololab_test',{shape:state.holo.shape,material:state.holo.material,width_mm:state.holo.widthMm,height_mm:state.holo.heightMm,depth_mm:state.holo.depthMm,scale:state.holo.scale,hand_detected:state.holo.handDetected,two_hands:state.holo.twoHands,pinch:state.holo.pinch});renderCamera(body)}}
 function renderContextIfVisible(){renderWidget('context')}
 function renderSettings(body){
-  const boolKeys=['start_with_windows','auto_manage_services','briefing_enabled','briefing_include_israel','briefing_include_idf','briefing_include_champions_league','briefing_include_f1','briefing_include_ai','briefing_include_football','briefing_include_world','prefer_phone_calendar','google_calendar_fallback_enabled','briefing_include_weather','briefing_include_calendar','agent_mesh_enabled','resource_governor_enabled']
+  const boolKeys=['toggle_to_talk','start_with_windows','auto_manage_services','briefing_enabled','briefing_include_israel','briefing_include_idf','briefing_include_champions_league','briefing_include_f1','briefing_include_ai','briefing_include_football','briefing_include_world','prefer_phone_calendar','google_calendar_fallback_enabled','briefing_include_weather','briefing_include_calendar','agent_mesh_enabled','resource_governor_enabled']
   body.innerHTML=`<div class="settings settings-v281">
     <label>Address me as<input data-k="address_name" value="${attr(state.config.address_name||'sir')}"></label>
     <label>Tone<select data-k="tone_mode"><option>Respectful</option><option>Neutral</option><option>Casual</option></select></label>
     <label>Language<select data-k="language_mode"><option>Auto</option><option>English</option><option>Hebrew</option></select></label>
+    <label>Voice button<select data-k="toggle_to_talk"><option value="false">Hold to talk</option><option value="true">Toggle to talk</option></select></label>
+    <label>Windows shortcut · Ctrl+Alt+<input data-k="push_to_talk_key" value="${attr(state.config.push_to_talk_key??'Space')}" placeholder="Off"></label>
     <label>Weather location<input data-k="weather_location" placeholder="e.g. Netanya, Israel" value="${attr(state.config.weather_location||'')}"></label>
     <label>Wake threshold<input type="number" step="0.01" min="0.05" max="0.9" data-k="wake_word_threshold" value="${Number(state.config.wake_word_threshold||.15)}"></label>
     <label>Command silence (sec)<input type="number" step="0.1" min="0.8" max="4" data-k="command_silence_seconds" value="${Number(state.config.command_silence_seconds||2.2)}"></label>
@@ -895,7 +924,7 @@ function renderSettings(body){
   body.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>send(x.dataset.a))
 }
 function renderPopout(id){app.innerHTML=`<div class="popout"></div>`;const item=p(id,0,0,12,12),el=makeWidget(item);el.classList.remove('fullscreen-widget');qs('.popout').appendChild(el);qs('[data-hide]',el).onclick=()=>window.close()}
-function showPalette(){if(document.querySelector('.palette-backdrop'))return;const div=document.createElement('div');div.className='palette-backdrop';div.innerHTML=`<div class="palette"><h3>Command Palette</h3><input autofocus placeholder="Type a command…"><div class="palette-results"></div></div>`;document.body.appendChild(div);div.onclick=e=>{if(e.target===div)div.remove()};const inp=qs('input',div),res=qs('.palette-results',div),commands=[...(unified.isCommand()?[]:unified.commands()),...Object.keys(state.layouts).map(w=>({label:`Switch to ${w}`,run:()=>applyWorkspace(w)})),{label:'Push-to-talk',run:()=>send('push_to_talk')},{label:'Show Settings',run:()=>showWidget('settings')},{label:'Show Agent Activity',run:()=>showWidget('activity')},{label:'Show Camera / Vision',run:()=>showWidget('camera')},{label:'Show Sources',run:()=>showWidget('sources')},{label:'Show Daily Briefing',run:()=>showWidget('briefing')},{label:'Show Calendar',run:()=>showWidget('calendar')},{label:'Show Phone Link',run:()=>showWidget('phone')},{label:'Show Weather',run:()=>showWidget('weather')},{label:'Show Champions League',run:()=>showWidget('sports')},{label:'Show F1 Learning',run:()=>showWidget('learning')},{label:'Show Engineering Tutor',run:()=>showWidget('engineering')},{label:'Show Coding JARVIS',run:()=>showWidget('coding')},{label:'Show Agent Mesh',run:()=>showWidget('agentmesh')},{label:'Show Call History',run:()=>showWidget('calls')}];const draw=()=>{const q=inp.value.toLowerCase(),filtered=commands.filter(c=>c.label.toLowerCase().includes(q));res.innerHTML=filtered.map((c,i)=>`<button data-i="${i}">${esc(c.label)}</button>`).join('');res.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{filtered[i].run();div.remove()})};inp.oninput=draw;draw();setTimeout(()=>inp.focus(),0)}
+function showPalette(){if(document.querySelector('.palette-backdrop'))return;const div=document.createElement('div');div.className='palette-backdrop';div.innerHTML=`<div class="palette"><h3>Command Palette</h3><input autofocus placeholder="Type a command…"><div class="palette-results"></div></div>`;document.body.appendChild(div);div.onclick=e=>{if(e.target===div)div.remove()};const inp=qs('input',div),res=qs('.palette-results',div),commands=[...(unified.isCommand()?[]:unified.commands()),...Object.keys(state.layouts).map(w=>({label:`Switch to ${w}`,run:()=>applyWorkspace(w)})),{label:'Open conversation',run:()=>showWidget('conversation')},{label:'Show Settings',run:()=>showWidget('settings')},{label:'Show Agent Activity',run:()=>showWidget('activity')},{label:'Show Camera / Vision',run:()=>showWidget('camera')},{label:'Show Sources',run:()=>showWidget('sources')},{label:'Show Daily Briefing',run:()=>showWidget('briefing')},{label:'Show Calendar',run:()=>showWidget('calendar')},{label:'Show Phone Link',run:()=>showWidget('phone')},{label:'Show Weather',run:()=>showWidget('weather')},{label:'Show Champions League',run:()=>showWidget('sports')},{label:'Show F1 Learning',run:()=>showWidget('learning')},{label:'Show Engineering Tutor',run:()=>showWidget('engineering')},{label:'Show Coding JARVIS',run:()=>showWidget('coding')},{label:'Show Agent Mesh',run:()=>showWidget('agentmesh')},{label:'Show Call History',run:()=>showWidget('calls')}];const draw=()=>{const q=inp.value.toLowerCase(),filtered=commands.filter(c=>c.label.toLowerCase().includes(q));res.innerHTML=filtered.map((c,i)=>`<button data-i="${i}">${esc(c.label)}</button>`).join('');res.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{filtered[i].run();div.remove()})};inp.oninput=draw;draw();setTimeout(()=>inp.focus(),0)}
 function bindGlobalKeys(){window.onkeydown=e=>{if(e.key==='Escape'){const palette=qs('.palette-backdrop');if(palette)palette.remove();else unified.closeMenu()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();showPalette()}}}
 window.onresize=()=>positionAll()
 window.addEventListener('beforeunload',()=>{if(state.cameraStream)stopCamera()})

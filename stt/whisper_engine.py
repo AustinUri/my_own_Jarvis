@@ -90,9 +90,10 @@ class WhisperEngine:
         threshold: float | None = None,
         cancelled=None,
         on_decode=None,
+        released=None,
     ) -> str:
         wav_path = self.record_command(max_seconds=max_seconds, silence_seconds=silence_seconds,
-                                       threshold=threshold, cancelled=cancelled)
+                                       threshold=threshold, cancelled=cancelled, released=released)
         if wav_path is None:
             return ''
         try:
@@ -110,6 +111,7 @@ class WhisperEngine:
         silence_seconds: float = 1.4,
         threshold: float | None = None,
         cancelled=None,
+        released=None,
     ) -> Path | None:
         import numpy as np
         import sounddevice as sd
@@ -126,6 +128,41 @@ class WhisperEngine:
         start_timeout_blocks = int(5.0 / block_seconds)
         preroll_blocks = max(2, int(preroll_seconds / block_seconds))
         device = resolve_input_device(self.mic_name)
+        if released is not None and released():
+            return None
+
+        def finish_capture(frames):
+            if not frames:
+                return None
+            audio = np.concatenate(frames, axis=0)
+            if not self.has_speech(audio):
+                return None
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.wav') as tmp:
+                tmp_path = Path(tmp.name)
+            try:
+                with wave.open(str(tmp_path), 'wb') as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(sample_rate)
+                    wf.writeframes(audio.tobytes())
+            except Exception:
+                tmp_path.unlink(missing_ok=True)
+                raise
+            return tmp_path
+
+        if released is not None:
+            frames = []
+            with sd.InputStream(samplerate=sample_rate, channels=1, dtype='int16', blocksize=blocksize, device=device) as stream:
+                for _ in range(min(max_blocks, 300)):
+                    if cancelled and cancelled():
+                        return None
+                    if released():
+                        break
+                    data, overflow = stream.read(blocksize)
+                    if overflow:
+                        return None
+                    frames.append(data.copy())
+            return finish_capture(frames) if released() else None
 
         frames: list[np.ndarray] = []
         speech_started = False
@@ -166,21 +203,7 @@ class WhisperEngine:
                 if speech_started and len(frames) >= max_blocks:
                     break
 
-        if not frames:
-            return None
-        audio = np.concatenate(frames, axis=0)
-        if not self.has_speech(audio):
-            return None
-
-        tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.wav')
-        tmp_path = Path(tmp.name)
-        tmp.close()
-        with wave.open(str(tmp_path), 'wb') as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(sample_rate)
-            wf.writeframes(audio.tobytes())
-        return tmp_path
+        return finish_capture(frames)
 
     @staticmethod
     def has_speech(pcm) -> bool:

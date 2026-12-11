@@ -457,7 +457,7 @@ class MainWindow(QMainWindow):
         self.mic_test_button = QPushButton('Test Mic')
         self.ai_test_button = QPushButton('Test AI')
         self.wake_button = QPushButton('Disable Wake Word' if self.config.wake_word_enabled else 'Enable Wake Word')
-        self.ptt_button = QPushButton('Push-to-talk')
+        self.ptt_button = QPushButton('Toggle to talk' if self.config.toggle_to_talk else 'Hold to talk')
         self.hide_button = QPushButton('Hide to Tray')
         self.history_button = QPushButton('Clear History')
         self.settings_button = QPushButton('Settings')
@@ -607,7 +607,8 @@ class MainWindow(QMainWindow):
         self.hide_button.clicked.connect(self.hide_to_tray)
         self.history_button.clicked.connect(self._clear_history)
         self.settings_button.clicked.connect(self._open_settings)
-        self.ptt_button.clicked.connect(self._push_to_talk)
+        self.ptt_button.pressed.connect(lambda: self.orchestrator.handle_talk('legacy-ui', 'press'))
+        self.ptt_button.released.connect(self._release_talk)
 
         self.orchestrator.state_changed.connect(self._update_header_state)
         self.orchestrator.transcript_ready.connect(self._update_transcript)
@@ -649,8 +650,9 @@ class MainWindow(QMainWindow):
         self.wake_button.setText('Disable Wake Word' if self.config.wake_word_enabled else 'Enable Wake Word')
         self.header_meta.setText(self._header_meta_text())
 
-    def _push_to_talk(self) -> None:
-        self.orchestrator.process_push_to_talk()
+    def _release_talk(self) -> None:
+        if not self.config.toggle_to_talk:
+            self.orchestrator.handle_talk('legacy-ui', 'release')
 
     def _clear_history(self) -> None:
         self.log_list.clear()
@@ -694,7 +696,8 @@ class MainWindow(QMainWindow):
         self.orb_status.setText(state)
         self.status_dot.setStyleSheet(f'font-size: 24px; color: {color};')
         self.orb.set_state(state)
-        self.ptt_button.setText('Interrupt & Talk' if state == 'Speaking' and self.config.interruption_enabled else 'Push-to-talk')
+        self.ptt_button.setText('Recording…' if state == 'Listening' else
+                                'Toggle to talk' if self.config.toggle_to_talk else 'Hold to talk')
         if self.tray_icon is not None:
             self.tray_icon.setToolTip(f'Jarvis — {state}')
 

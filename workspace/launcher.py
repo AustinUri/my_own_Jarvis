@@ -166,8 +166,10 @@ class CommandRouter(QObject):
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
             except (OSError, ValueError):
                 self.publish('log', 'The workflow output folder is unavailable.')
-        elif action == 'push_to_talk':
-            self.bridge.push_to_talk.emit()
+        elif action == 'voice_button':
+            phase = message.get('phase')
+            if phase in ('press', 'release', 'cancel') and isinstance(message.get('source'), str):
+                self.orchestrator.handle_talk(message['source'], phase)
         elif action == 'stop_speaking':
             self.orchestrator.interrupt_current_reply()
         elif action == 'test_microphone':
@@ -180,6 +182,8 @@ class CommandRouter(QObject):
             self.bridge.toggle_voice.emit()
         elif action == 'toggle_wake_word':
             self.bridge.toggle_wake_word.emit()
+            self.bridge.config.save(self.bridge.config_path)
+            self.publish('config', public_config(self.bridge.config))
         elif action == 'clear_memory':
             self.bridge.clear_memory.emit()
         elif action == 'config_patch':
@@ -636,6 +640,32 @@ def main(argv: list[str] | None = None) -> int:
         app.quit()
 
     app.aboutToQuit.connect(orchestrator.shutdown)
+    if os.name == 'nt':
+        import ctypes
+
+        key_state = ctypes.windll.user32.GetAsyncKeyState
+        previous = False
+        active_key = None
+
+        def poll_talk_key():
+            nonlocal previous, active_key
+            key = config.push_to_talk_key.strip().upper()
+            key_code = (0x20 if key == 'SPACE' else ord(key)
+                        if len(key) == 1 and key in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' else 0)
+            if active_key != key:
+                orchestrator.handle_talk('keyboard', 'cancel')
+                active_key = key
+                previous = bool(key_code and key_state(key_code) & 0x8000)
+                return
+            pressed = bool(key_code and all(key_state(code) & 0x8000 for code in (0x11, 0x12, key_code)))
+            if pressed != previous:
+                if pressed or not config.toggle_to_talk:
+                    orchestrator.handle_talk('keyboard', 'press' if pressed else 'release')
+                previous = pressed
+
+        talk_timer = QTimer(app)
+        talk_timer.timeout.connect(poll_talk_key)
+        talk_timer.start(40)
     tray = WorkspaceTray(app, orchestrator, url, quit_all, service_manager=service_manager, surface_controller=surface_controller)
     if os.name == 'nt':
         log.info('Windows notification area available: %s. Tray icon shown: %s.',

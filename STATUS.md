@@ -1,8 +1,15 @@
 # JARVIS development status
 
-Updated on 11 December 2026 on `feat/jarvis-unified-core`. Local previews and receipts remain in the workspace.
+Updated on 12 December 2026 on `feat/jarvis-unified-core`. Local previews and receipts remain in the workspace.
 
 ## Resume here
+
+### P0 · Push-to-Talk
+
+- Windows Conversation defaults to hold-to-talk. Hold the microphone or **Ctrl+Alt+Space**, wait for the beep, speak, then release to submit. Settings allows Toggle-to-Talk and changing the final shortcut key to a letter, digit or Space. A blank shortcut disables global input. The upgrade turns off legacy wake listening once. The Owner can re-enable it explicitly.
+- Manual capture waits for playback and the acoustic tail, requires release within the recording limit and uses the existing speech, stale-result and echo checks. Disconnect cancels an unreleased microphone request. Manual turns never start an automatic follow-up. A fresh press can interrupt a reply. Typed-only restrictions for sensitive voice requests remain in effect.
+- The supervised desktop recovered after an idle process restart. The live dashboard command channel opened the real microphone, stayed listening through a 2.4-second hold, accepted cancellation and release, and returned to Idle without adding a conversation row. Global key delivery, spoken responses, wake word, Hebrew and mixed-language speech, extended standby and acoustic echo still need live checks.
+- Next checkpoint is Android manual capture, followed by functional-mode entry and exit policies. Uncommitted profile edits in `CommandDeckView.java` and `DeckProfiles.java` remain separate from the Audio Mixer paths below. This voice checkpoint stages neither.
 
 ### P0 · Desktop voice input integrity
 

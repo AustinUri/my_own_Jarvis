@@ -44,10 +44,6 @@ class WorkspaceTray(QObject):
         private_action.triggered.connect(self.open_private_ai)
         self.menu.addAction(private_action)
 
-        listen_action = QAction('Push-to-talk', self.menu)
-        listen_action.triggered.connect(orchestrator.process_push_to_talk)
-        self.menu.addAction(listen_action)
-
         wake_action = QAction('Toggle wake word', self.menu)
         wake_action.triggered.connect(orchestrator.toggle_wake_word)
         self.menu.addAction(wake_action)

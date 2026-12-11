@@ -32,6 +32,38 @@ class VoiceIntegrityTests(unittest.TestCase):
                 self.assertEqual(engine.transcribe_microphone_command(max_seconds=2), '')
         self.assertNotIn('initial_prompt', engine._build_transcribe_kwargs(command_mode=True))
 
+    def test_manual_capture_waits_through_pauses_and_requires_release(self):
+        engine = WhisperEngine()
+        engine.has_speech = Mock(return_value=True)
+        engine.transcribe = Mock(return_value='finished')
+        frame = np.zeros((1600, 1), dtype=np.int16)
+        with patch('sounddevice.InputStream') as stream:
+            read = stream.return_value.__enter__.return_value.read
+            read.return_value = frame, False
+            self.assertEqual(engine.transcribe_microphone_command(
+                released=lambda: read.call_count >= 28, max_seconds=4), 'finished')
+            self.assertEqual(read.call_count, 28)
+            engine.transcribe.reset_mock()
+            self.assertEqual(engine.transcribe_microphone_command(
+                released=lambda: False, max_seconds=2), '')
+            engine.transcribe.assert_not_called()
+
+    def test_manual_release_and_cancel_belong_to_capture_source(self):
+        runtime = self.runtime
+        runtime._submit_request = Mock()
+        runtime.interrupt_current_reply = Mock()
+        runtime.handle_talk('keyboard', 'press')
+        runtime.handle_talk('dashboard', 'release')
+        runtime.handle_talk('dashboard', 'cancel')
+        self.assertFalse(runtime._talk_release.is_set())
+        self.assertFalse(runtime._talk_cancel.is_set())
+        runtime.handle_talk('keyboard', 'release')
+        self.assertTrue(runtime._talk_release.is_set())
+        runtime.handle_talk('keyboard', 'cancel')
+        self.assertFalse(runtime._talk_cancel.is_set())
+        runtime._submit_request.assert_called_once()
+        runtime.interrupt_current_reply.assert_called_once()
+
     def test_echo_and_invalid_events_cannot_enter_history(self):
         runtime = self.runtime
         runtime._recent_spoken = 'The requested report is ready for you.'
@@ -44,6 +76,22 @@ class VoiceIntegrityTests(unittest.TestCase):
         runtime._capture_then_process_voice(False, runtime._voice_generation, time.monotonic() - 11)
         runtime._capture_then_process_voice(False, runtime._voice_generation - 1, time.monotonic())
         runtime.whisper.transcribe_microphone_command.assert_not_called()
+
+    def test_next_press_can_interrupt_the_previous_voice_reply(self):
+        runtime = self.runtime
+        runtime._talk_source = 'keyboard'
+        runtime._capture_voice_text = Mock(return_value='read the report')
+        runtime._submit_request = Mock()
+        runtime.speaker.stop = Mock(return_value='Speech interrupted.')
+
+        def reply(*_, **__):
+            runtime._set_state(AssistantState.SPEAKING)
+            runtime.handle_talk('keyboard', 'press')
+
+        runtime._run_pipeline = reply
+        runtime._capture_then_process_voice(False, runtime._voice_generation, time.monotonic(), True)
+        runtime.speaker.stop.assert_called_once_with(force=True)
+        self.assertEqual(runtime._talk_source, 'keyboard')
 
     def test_wake_followup_terminates_and_stale_wake_is_ignored(self):
         runtime = self.runtime

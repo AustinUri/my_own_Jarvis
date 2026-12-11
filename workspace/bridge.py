@@ -11,7 +11,6 @@ from workspace.public_config import EDITABLE, public_config
 
 class WorkspaceBridge(QObject):
     submit_text = Signal(str)
-    push_to_talk = Signal()
     test_microphone = Signal()
     test_voice = Signal()
     set_assistant_enabled = Signal(bool)
@@ -29,7 +28,6 @@ class WorkspaceBridge(QObject):
         self.publish = publish
 
         self.submit_text.connect(orchestrator.process_user_text)
-        self.push_to_talk.connect(orchestrator.process_push_to_talk)
         self.test_microphone.connect(orchestrator.test_microphone)
         self.test_voice.connect(orchestrator.test_voice)
         self.set_assistant_enabled.connect(orchestrator.set_enabled)
@@ -51,6 +49,12 @@ class WorkspaceBridge(QObject):
                 value = float(value)
             if type(value) is not type(current):
                 continue
+            if key == 'push_to_talk_key':
+                value = value.strip().upper()
+                if value not in ('', 'SPACE') and not (len(value) == 1 and value in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'):
+                    self.publish('log', 'Use a single letter, digit, Space, or leave the shortcut blank.')
+                    self.publish('config', public_config(self.config))
+                    continue
             if key == "start_with_windows" and value != current:
                 ok, message = set_autostart(value, self.app_dir)
                 self.publish("log", message)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 @dataclass
 class AppConfig:
-    config_version: int = 300
+    config_version: int = 301
 
     # AI / agent provider
     ai_provider: str = "LM Studio"
@@ -24,7 +24,9 @@ class AppConfig:
     speaker_name: str = "Default"
     voice_enabled: bool = True
     assistant_enabled: bool = True
-    wake_word_enabled: bool = True
+    wake_word_enabled: bool = False
+    toggle_to_talk: bool = False
+    push_to_talk_key: str = "Space"
     require_confirmation: bool = True
     piper_model_path: str = ""
     notes_dir: str = "notes"
@@ -239,6 +241,9 @@ class AppConfig:
                 cfg.cloud_windows_device_id = "uri-windows"
             if not str(getattr(cfg, "cloud_phone_device_id", "")).strip():
                 cfg.cloud_phone_device_id = "uri-s25"
+        if old_version < 301:
+            cfg.config_version = 301
+            cfg.wake_word_enabled = False
         if not str(cfg.searxng_base_url).strip():
             cfg.searxng_base_url = "http://localhost:8888"
         if not str(cfg.ai_base_url).strip():

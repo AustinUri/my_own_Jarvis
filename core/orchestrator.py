@@ -75,6 +75,9 @@ class Orchestrator(QObject):
         self._request_lock = threading.Lock()
         self._requests = deque()
         self._voice_generation = 0
+        self._talk_source = None
+        self._talk_release = threading.Event()
+        self._talk_cancel = threading.Event()
         self._wake_generation = 0
         self._speaker_ready_at = 0.0
         self._recent_spoken = ''
@@ -195,12 +198,22 @@ class Orchestrator(QObject):
         if text.strip():
             self._submit_request(self._run_pipeline, text.strip(), queue_if_busy=True)
 
-    def process_push_to_talk(self) -> None:
-        if not self._enabled:
-            self.log_ready.emit('Assistant is disabled.')
+    def handle_talk(self, source: str, action: str) -> None:
+        if self._talk_source == source:
+            if action == 'cancel' and not self._talk_release.is_set():
+                self._talk_cancel.set()
+            if action == 'release' or (action == 'press' and self.config.toggle_to_talk):
+                self._talk_release.set()
             return
+        if (action != 'press' or not self._enabled or self._talk_source is not None
+                or (self._busy and self._state != AssistantState.SPEAKING)):
+            return
+        self._talk_source = source
+        self._talk_release.clear()
+        self._talk_cancel.clear()
+        self.interrupt_current_reply('Microphone requested.')
         self._submit_request(self._capture_then_process_voice, False, self._voice_generation, time.monotonic(),
-                             queue_if_busy=self._state == AssistantState.SPEAKING)
+                             True, queue_if_busy=True)
 
     def test_voice(self, text: str = 'Jarvis voice test. Audio output is working.') -> None:
         self._submit_request(self._run_voice_test, text)
@@ -248,10 +261,7 @@ class Orchestrator(QObject):
 
 
     def interrupt_current_reply(self, reason: str = 'Explicit stop requested.') -> bool:
-        """Emergency/explicit stop only.
-
-        Normal text/PTT follow-ups are queued and never cancel speech in v28.1.
-        """
+        """Stop playback for an explicit interruption."""
         if self._state != AssistantState.SPEAKING:
             return False
         backend_message = self.speaker.stop(force=True)
@@ -364,10 +374,16 @@ class Orchestrator(QObject):
     def _speech_words(text: str) -> list[str]:
         return re.findall(r"[^\W_]+", text.casefold())
 
-    def _capture_voice_text(self, prompt_message: str, generation: int) -> str:
+    def _capture_voice_text(self, prompt_message: str, generation: int, manual: bool = False) -> str:
         time.sleep(max(0.0, self._speaker_ready_at - time.monotonic()))
-        if self._voice_invalid(generation):
+        cancelled = lambda: self._voice_invalid(generation) or (manual and self._talk_cancel.is_set())
+        if cancelled() or (manual and self._talk_release.is_set()):
             return ''
+        if manual:
+            self._play_wake_beep()
+            time.sleep(0.20)
+            if cancelled() or self._talk_release.is_set():
+                return ''
         self._set_state(AssistantState.LISTENING)
         self.log_ready.emit(prompt_message)
         decode_started = None
@@ -381,15 +397,16 @@ class Orchestrator(QObject):
             max_seconds=self._capture_max_seconds(),
             silence_seconds=self.config.command_silence_seconds,
             threshold=self.config.silence_threshold,
-            cancelled=lambda: self._voice_invalid(generation),
+            cancelled=cancelled,
             on_decode=on_decode,
+            released=self._talk_release.is_set if manual else None,
         )
         if decode_started is not None and time.monotonic() - decode_started >= self.VOICE_DECODE_MAX_AGE:
             self.log_ready.emit('Discarded a voice result that arrived after the recognition deadline.')
             return ''
         transcript = WAKEWORD_PREFIX_RE.sub('', transcript, count=1).strip()
         words = self._speech_words(transcript)
-        if self._voice_invalid(generation) or not words or len(transcript) > 512:
+        if cancelled() or not words or len(transcript) > 512:
             return ''
         if time.monotonic() < self._speaker_ready_at + 18:
             candidate = ' '.join(words)
@@ -402,11 +419,12 @@ class Orchestrator(QObject):
                 return ''
         return transcript
 
-    def _capture_then_process_voice(self, from_wake_word: bool, generation: int, requested_at: float) -> None:
-        if self._voice_invalid(generation) or time.monotonic() - requested_at > (2 if from_wake_word else 10):
-            self.log_ready.emit('Discarded a stale voice request.')
-            return
+    def _capture_then_process_voice(self, from_wake_word: bool, generation: int, requested_at: float,
+                                    manual: bool = False) -> None:
         try:
+            if self._voice_invalid(generation) or time.monotonic() - requested_at > (2 if from_wake_word else 10):
+                self.log_ready.emit('Discarded a stale voice request.')
+                return
             if from_wake_word:
                 self._play_wake_beep()
                 self._speaker_ready_at = max(self._speaker_ready_at, time.monotonic() + 0.20)
@@ -414,12 +432,12 @@ class Orchestrator(QObject):
                 prompt = 'Listening for your command...'
             else:
                 prompt = f'Push-to-talk recording started on {self.config.mic_name}.'
-            transcript = self._capture_voice_text(prompt, generation)
+            transcript = self._capture_voice_text(prompt, generation, manual=manual)
             if self._voice_invalid(generation):
                 return
             if not transcript:
                 self.log_ready.emit('No command was captured after listening.')
-                if self.config.voice_enabled:
+                if self.config.voice_enabled and not manual:
                     miss = self._miss_acknowledgement()
                     self.spoken_text_ready.emit(miss)
                     self._set_state(AssistantState.SPEAKING)
@@ -427,18 +445,24 @@ class Orchestrator(QObject):
                     self.log_ready.emit(backend)
                 self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
                 return
+            if manual:
+                self._talk_source = None
+                manual = False
             if self._is_stop_listening_phrase(transcript):
                 self._standby(transcript)
                 return
             self.log_ready.emit(f'Voice accepted. STT backend: {self.whisper.active_backend_label()}')
             self._refresh_conversation_session()
             self._run_pipeline(transcript, voice=True)
-            self._run_followup_loop(generation)
+            if from_wake_word:
+                self._run_followup_loop(generation)
         except Exception as exc:
             self._set_state(AssistantState.ERROR)
             self.error_raised.emit(str(exc))
             self.log_ready.emit(f'Voice input error: {exc}')
         finally:
+            if manual:
+                self._talk_source = None
             self._end_conversation_session()
             if self._state != AssistantState.ERROR:
                 self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)

@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import threading
+from uuid import uuid4
 from dataclasses import asdict
 from pathlib import Path
 from sqlite3 import Error as SQLiteError
@@ -276,6 +277,8 @@ class WorkspaceServer:
                 await websocket.close(code=1008)
                 return
             await manager.connect(websocket)
+            talk_source = f'workspace:{uuid4()}'
+            talk_requested = False
             try:
                 await websocket.send_text(json.dumps({"type": "snapshot", "payload": self.snapshot_provider()}, ensure_ascii=False, default=str))
                 if self.on_client_connected is not None:
@@ -290,10 +293,17 @@ class WorkspaceServer:
                     except json.JSONDecodeError:
                         continue
                     if isinstance(payload, dict):
+                        if payload.get('action') == 'voice_button':
+                            body = payload.get('payload')
+                            phase = body.get('phase') if isinstance(body, dict) else None
+                            talk_requested |= phase == 'press'
+                            payload = {'action': 'voice_button', 'source': talk_source, 'phase': phase}
                         self.command_handler(payload)
             except WebSocketDisconnect:
                 pass
             finally:
+                if talk_requested:
+                    self.command_handler({'action': 'voice_button', 'source': talk_source, 'phase': 'cancel'})
                 await manager.disconnect(websocket)
 
         if assets.exists():

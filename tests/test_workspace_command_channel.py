@@ -68,6 +68,17 @@ class WorkspaceCommandChannelTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/health", headers={"Host": "localhost:18931"}).status_code, 403)
         self.profiles.save.assert_not_called()
 
+    def test_voice_commands_are_scoped_to_the_socket_and_disconnect_cancels(self):
+        dispatched = Event()
+        self.commands.side_effect = lambda _: dispatched.set()
+        with self.client.websocket_connect(self.socket_url, headers={"Origin": self.origin}) as socket:
+            socket.receive_json()
+            socket.send_json({"action": "voice_button", "source": "keyboard", "payload": {"phase": "press"}})
+            self.assertTrue(dispatched.wait(2))
+        press, cancel = [args[0] for args, _ in self.commands.call_args_list]
+        self.assertTrue(press["source"].startswith("workspace:"))
+        self.assertEqual(cancel, {**press, "phase": "cancel"})
+
     def test_listing_download_preserves_binary_and_requires_local_same_origin(self):
         with TestClient(self.server.app, base_url=self.origin, client=('127.0.0.1', 49152)) as local:
             action = {'business': 'alpha', 'listing_export': 'a'*32}
