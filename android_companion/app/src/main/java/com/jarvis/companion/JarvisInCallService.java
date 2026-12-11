@@ -15,6 +15,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.telecom.Call;
@@ -241,6 +242,19 @@ public final class JarvisInCallService
     public void onCreate() {
         super.onCreate();
         instance = this;
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        IBinder binder = super.onBind(intent);
+        if (intent != null && InCallService.SERVICE_INTERFACE.equals(intent.getAction())) {
+            try {
+                DialerHealth.recordBinding(this, binder != null);
+            } catch (RuntimeException telemetryFailure) {
+                Log.w(LOG_TAG, "Could not save dialer binding diagnostics");
+            }
+        }
+        return binder;
     }
 
     @Override

@@ -27,6 +27,8 @@ public final class BootReceiver extends BroadcastReceiver {
             return;
         }
 
+        DialerHealth.check(context);
+
         SharedPreferences prefs = context.getSharedPreferences(
                 PhoneApiClient.PREFS,
                 Context.MODE_PRIVATE

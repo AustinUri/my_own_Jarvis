@@ -8,6 +8,7 @@
 | Area | Existing surface | Required next milestone |
 | --- | --- | --- |
 | JARVIS chat and calls | Native chat, user-started JARVIS voice, handset dialer | Preserve phone behavior and validate agent-initiated calls and two-way decisions. |
+| Carrier call recordings | Private import and local transcription. Two-way recording is platform-blocked with JARVIS as default on the tested Samsung. | Revisit when Samsung or Android documents a supported recording interface for a third-party default dialer. Verify consent, two-way audio and private import while JARVIS retains the role. |
 | Notifications | Native settings and existing JARVIS notifications | Add permission-scoped task and call notifications with private lock-screen content. |
 | Agents and tasks | PhoneBox monitoring and Factory Center jobs | Add task details and scoped management through existing task records. Keep unauthorized remote instructions disabled. |
 | Approvals and security | Private Admin Center with mTLS and MFA | Keep step-up enforced for privileged operations and show trusted session/device state. |

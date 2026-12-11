@@ -45,6 +45,7 @@
                 <TextView style="@style/PhoneSection" android:text="@string/phone_communications" android:accessibilityHeading="true" />
                 <Button android:id="@+id/deckVoice" style="@style/PhoneButton" android:text="@string/phone_call_jarvis" />
                 <Button android:id="@+id/phoneDialer" style="@style/PhoneButton" android:text="@string/phone_dialer" />
+                <Button android:id="@+id/dialerHealth" style="@style/PhoneButton" />
                 <Button android:id="@+id/deckNotifications" style="@style/PhoneButton" android:text="@string/phone_notifications" />
                 <TextView style="@style/PhoneSection" android:text="@string/phone_operations" android:accessibilityHeading="true" />
                 <Button android:id="@+id/phoneManagement" style="@style/PhoneButton" android:text="@string/phone_factory_center" />

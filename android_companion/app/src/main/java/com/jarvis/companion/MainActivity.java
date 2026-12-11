@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
         findViewById(R.id.deckDisplay).setOnClickListener(v -> showDeckDisplay());
         showDestination(savedInstanceState != null && savedInstanceState.getBoolean("deckOpen"));
         findViewById(R.id.phoneSettings).setOnClickListener(v -> showSettings());
+        findViewById(R.id.dialerHealth).setOnClickListener(v ->
+                startActivity(new Intent(this, CarrierCallDiagnosticsActivity.class)));
         findViewById(R.id.askButton).setOnClickListener(v -> askJarvis(askText.getText().toString()));
         askText.setOnKeyListener((view, key, event) -> {
             if ((key != KeyEvent.KEYCODE_ENTER && key != KeyEvent.KEYCODE_NUMPAD_ENTER)
@@ -155,6 +157,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.navDeck).setSelected(deck);
         TextView pairing = findViewById(R.id.deckPairing);
         pairing.setText(api.isPaired() ? R.string.phone_device_registered : R.string.jarvis_voice_unpaired);
+        ((TextView) findViewById(R.id.dialerHealth)).setText(DialerHealth.check(this));
         ScrollView screen = findViewById(R.id.homeScreen);
         screen.post(() -> screen.scrollTo(0, 0));
         if (!deck) deckFullscreen = false;

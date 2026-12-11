@@ -4,10 +4,14 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 import android.content.Intent;
+import android.telecom.TelecomManager;
 
 import org.json.JSONObject;
 
@@ -53,6 +57,17 @@ public final class JarvisForegroundService extends Service {
             );
 
     private Runnable pendingCallAnnouncement;
+    private final Runnable dialerHealthCheck = new Runnable() {
+        @Override public void run() {
+            DialerHealth.check(JarvisForegroundService.this);
+            callReactionHandler.postDelayed(this, 60_000);
+        }
+    };
+    private final BroadcastReceiver dialerChangeReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (TelecomManager.ACTION_DEFAULT_DIALER_CHANGED.equals(intent.getAction())) DialerHealth.check(context);
+        }
+    };
     private String pendingCallerName = "";
     private String pendingCallerNumber = "";
     private String lastAnnouncedCallKey = "";
@@ -94,6 +109,13 @@ public final class JarvisForegroundService extends Service {
         );
 
         createChannel();
+        IntentFilter dialerChanges = new IntentFilter(TelecomManager.ACTION_DEFAULT_DIALER_CHANGED);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(dialerChangeReceiver, dialerChanges, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(dialerChangeReceiver, dialerChanges);
+        }
+        callReactionHandler.post(dialerHealthCheck);
     }
 
     @Override
@@ -1356,6 +1378,7 @@ return out;
 
 
         callReactionHandler.removeCallbacksAndMessages(null);
+        unregisterReceiver(dialerChangeReceiver);
 
         if (callTts != null) {
             try {

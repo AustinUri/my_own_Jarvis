@@ -18,6 +18,8 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.text.DateFormat;
+import java.util.Date;
 
 public final class CarrierCallDiagnosticsActivity extends Activity {
     private LinearLayout rows;
@@ -44,16 +46,28 @@ public final class CarrierCallDiagnosticsActivity extends Activity {
         text(R.string.carrier_call_diagnostics, 24);
         text(R.string.carrier_call_settings_hint, 16);
 
+        int health = DialerHealth.check(this);
+        text(health, 18);
         int activeMode = JarvisCallRecordingCapability.currentMode(this);
         TextView mode = new TextView(this);
         mode.setText(getString(R.string.carrier_mode_current, getString(activeMode)));
         rows.addView(mode);
-        boolean samsung = JarvisCallRecordingCapability.hasSamsungPhone(this);
-        text(activeMode == R.string.carrier_mode_samsung ? R.string.carrier_mode_samsung_status
-                : samsung ? R.string.carrier_recording_jarvis_samsung : R.string.carrier_recording_jarvis_only, 16);
-        modeButton(R.string.carrier_mode_jarvis, activeMode, false);
-        if (samsung) {
-            modeButton(R.string.carrier_mode_samsung, activeMode, true);
+        long lastBinding = DialerHealth.lastBindingForInstalledVersion(this);
+        TextView binding = new TextView(this);
+        if (lastBinding > 0) {
+            binding.setText(getString(R.string.carrier_health_last_bind,
+                    DateFormat.getDateTimeInstance().format(new Date(lastBinding))));
+        } else {
+            binding.setText(R.string.carrier_health_no_bind);
+        }
+        rows.addView(binding);
+        text(R.string.carrier_recording_jarvis_only, 16);
+        if (health == R.string.carrier_health_not_default) {
+            Button restore = new Button(this);
+            restore.setAllCaps(false);
+            restore.setText(R.string.carrier_health_restore);
+            restore.setOnClickListener(view -> JarvisCallRecordingCapability.restoreDefault(this));
+            rows.addView(restore);
         }
 
         NotificationManager notifications = getSystemService(NotificationManager.class);
@@ -108,15 +122,6 @@ public final class CarrierCallDiagnosticsActivity extends Activity {
         view.setText(label);
         view.setTextSize(size);
         rows.addView(view);
-    }
-
-    private void modeButton(int label, int activeMode, boolean samsung) {
-        Button button = new Button(this);
-        button.setAllCaps(false);
-        button.setText(label);
-        button.setEnabled(label != activeMode);
-        button.setOnClickListener(view -> JarvisCallRecordingCapability.chooseMode(this, samsung));
-        rows.addView(button);
     }
 
     private void setting(int label, int status, Intent intent) {
