@@ -14,10 +14,12 @@ from .phone_pairing import validate_device_token
 router = APIRouter(prefix='/api/v1/command-deck')
 HOST = 'uri-windows'
 DEVICE = r'^[A-Za-z0-9._-]{1,64}$'
-Action = Literal['calculator', 'notepad', 'youtube', 'steam', 'play-pause', 'previous', 'next', 'mute']
+Action = Literal['calculator', 'notepad', 'youtube', 'steam', 'play-pause', 'previous', 'next', 'mute',
+                 'power-saving-status', 'power-saving-enter', 'power-saving-exit']
 ACTIONS = frozenset(get_args(Action))
 HOST_ISSUES = frozenset({'no-active-console', 'desktop-unavailable', 'desktop-locked',
-                         'not-installed-or-unsupported', 'expired', 'launch-failed'})
+                         'not-installed-or-unsupported', 'expired', 'launch-failed',
+                         'power-plan-unavailable', 'power-plan-unconfirmed', 'power-plan-changed'})
 
 
 class Command(BaseModel):
@@ -81,4 +83,8 @@ async def submit(body: Command, response: Response, device: str = Path(pattern=D
         if not isinstance(reason, str) or reason not in HOST_ISSUES:
             reason = 'action-rejected'
         raise HTTPException(409, {'reason': reason})
-    return {'ok': True, 'action': body.action, 'state': 'acknowledged'}
+    reply = {'ok': True, 'action': body.action, 'state': 'acknowledged'}
+    if body.action.startswith('power-saving-') and result.get('power') in (
+            'available', 'unavailable', 'managed', 'already-saving', 'unmanaged', 'unchanged', 'restored'):
+        reply['power'] = result['power']
+    return reply

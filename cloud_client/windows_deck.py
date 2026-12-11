@@ -82,6 +82,9 @@ def run(payload):
     finally:
         user.CloseDesktop(handle)
 
+    from cloud_client.windows_power import ACTIONS as POWER_ACTIONS, run as power_action
+    if action in POWER_ACTIONS:
+        return power_action(action)
     system = Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'System32'
     destinations = {key: path for key, path in {'calculator': system / 'calc.exe', 'notepad': system / 'notepad.exe'}.items()
                     if path.is_file()}
