@@ -1,7 +1,7 @@
 <resources>
     <string name="deck_media_global">Global Windows media</string>
     <string name="deck_host_ready">Windows online</string>
-    <string name="deck_metrics_live">Live Windows sample</string>
+    <string name="deck_metrics_live">Latest Windows sample</string>
     <string name="deck_metrics_last">Last Windows sample</string>
     <string name="deck_metrics_missing">No Windows sample yet. Check the Windows worker or refresh.</string>
     <string name="deck_error_pair">Register this phone in JARVIS Settings to use Windows controls.</string>
@@ -25,7 +25,7 @@
     <string name="deck_action_ack">Windows acknowledged %1$s.</string>
     <string name="deck_macro_ack">Windows acknowledged both macro actions.</string>
     <string name="deck_macro_partial">%1$d of %2$d acknowledged. %3$s</string>
-    <string name="phone_deck_security">Lockdown &amp; approvals</string>
+    <string name="phone_deck_security">Security &amp; approvals</string>
     <string name="phone_deck_display">Display &amp; fullscreen</string>
     <string name="phone_deck_auto">Automatic (device setting)</string>
     <string name="phone_deck_portrait">Portrait</string>

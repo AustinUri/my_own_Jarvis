@@ -1,0 +1,83 @@
+package com.jarvis.companion;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
+/** Local Deck behavior. The Windows worker and Oracle still authorize each action. */
+enum DeckMode {
+    GENERAL("General", "All current Deck controls.", 30, true, null, true),
+    GAMING("Gaming", "Steam and hardware readings. Game discovery and FPS need Windows providers.",
+            15, true, null, true, "steam"),
+    DEVELOPER("Developer", "Open Agent Monitoring. IDE, terminal and project commands need scoped Windows actions.",
+            30, false, Surface.MONITORING, true, "notepad"),
+    BUSINESS("Business", "Open the paired Business Center. PRE_LAUNCH restrictions still apply.",
+            30, false, Surface.BUSINESS, true),
+    LEARNING("Learning", "Needs an Android learning workspace with progress access.", 0, false, null, false),
+    ENTERTAINMENT("Entertainment", "YouTube and Windows media keys. Opera GX exposes a browser session.",
+            30, true, null, true, "youtube", "mute", "previous", "play-pause", "next"),
+    SYSTEM("System", "Windows resource readings, Calculator and Notepad. System management needs scoped actions.",
+            15, false, Surface.MONITORING, true, "calculator", "notepad"),
+    FOCUS("Focus", "Run a local focus timer with Windows shortcuts hidden.",
+            0, false, null, true),
+    SLEEP("Sleep", "Quiet Deck with Windows shortcuts hidden. PC power and alarms use their own settings.",
+            0, false, null, true),
+    AWAY("Away", "Open paired device monitoring. Interactive Windows commands are hidden in this mode.",
+            60, false, Surface.MONITORING, true),
+    MEETING("Meeting", "Audio Mixer for existing endpoints. Meeting, calendar and camera controls need dedicated adapters.",
+            60, true, null, true),
+    PRESENTATION("Presentation", "Needs authenticated slide and monitor controls.", 0, false, null, false),
+    MAINTENANCE("Maintenance", "Open paired diagnostics. Updates and backups need an approved maintenance workflow.",
+            60, false, Surface.MONITORING, true),
+    RECOVERY("Recovery", "Open the Owner-protected Admin Center. Recovery operations require supported runbooks.",
+            60, false, Surface.ADMIN, true),
+    PRIVACY("Privacy", "Needs runtime controls for sharing and listening.", 0, false, null, false),
+    POWER_SAVING("Power Saving", "Fewer Deck refreshes by default. Carrier calls and security stay available.",
+            120, false, null, true),
+    AGENT_CONTROL("Agent Control", "Open live agent monitoring. Remote agent changes need Owner permissions.",
+            30, false, Surface.MONITORING, true),
+    LOCKDOWN("Lockdown", "Needs the complete policy, authorized Windows locking and MFA recovery.",
+            0, false, null, false),
+    CUSTOM("Custom", "Choose the Deck shortcuts and refresh interval. Changes stay on this device.",
+            30, true, null, true, "calculator", "notepad");
+
+    enum Surface {
+        BUSINESS("Open Business Center"), MONITORING("Open Agent Monitoring"), ADMIN("Open Admin Center");
+
+        final String label;
+        Surface(String label) { this.label = label; }
+    }
+
+    final String label;
+    final String detail;
+    final int refreshSeconds;
+    final boolean mixer;
+    final Surface surface;
+    final boolean supported;
+    final Set<String> shortcuts;
+
+    DeckMode(String label, String detail, int refreshSeconds, boolean mixer, Surface surface,
+            boolean supported, String... shortcuts) {
+        this.label = label;
+        this.detail = detail;
+        this.refreshSeconds = refreshSeconds;
+        this.mixer = mixer;
+        this.surface = surface;
+        this.supported = supported;
+        this.shortcuts = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(shortcuts)));
+    }
+
+    static DeckMode fromStored(String name) {
+        if (name != null) {
+            for (DeckMode mode : values()) {
+                if (mode.name().equals(name)) return mode.supported ? mode : GENERAL;
+            }
+        }
+        return GENERAL;
+    }
+
+    boolean allowsShortcut(String shortcut) {
+        return supported && (this == GENERAL || this == CUSTOM || shortcuts.contains(shortcut));
+    }
+}

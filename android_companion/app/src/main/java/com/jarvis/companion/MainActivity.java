@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
             if (!deckOpen) normalOrientation = getResources().getConfiguration().orientation;
             showDestination(true);
         });
-        deck = new CommandDeckView(this, findViewById(R.id.deckCommands), api);
+        deck = new CommandDeckView(this, findViewById(R.id.deckCommands), api, this::openDeckSurface, null);
         deckFullscreen = savedInstanceState != null && savedInstanceState.getBoolean("deckFullscreen");
         normalOrientation = savedInstanceState == null ? systemOrientation()
                 : savedInstanceState.getInt("normalOrientation", Configuration.ORIENTATION_PORTRAIT);
@@ -360,6 +360,14 @@ public class MainActivity extends Activity {
                     }, "jarvis-connection-check").start();
                 }));
         dialog.show();
+    }
+
+    private void openDeckSurface(DeckMode.Surface surface) {
+        switch (surface) {
+            case BUSINESS -> startActivity(new Intent(this, JarvisManagementActivity.class).putExtra("crm", true));
+            case MONITORING -> startActivity(new Intent(this, JarvisMonitoringActivity.class));
+            case ADMIN -> PhoneUi.openAdminCenter(this, this::pickAdminCertificate);
+        }
     }
 
     private void showPairingDialog(Button pair, TextView connection) {

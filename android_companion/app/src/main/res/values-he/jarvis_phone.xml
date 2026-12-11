@@ -1,7 +1,7 @@
 <resources>
     <string name="deck_media_global">בקרת מדיה כללית ב־Windows</string>
     <string name="deck_host_ready">Windows מחובר</string>
-    <string name="deck_metrics_live">מדידה חיה מ־Windows</string>
+    <string name="deck_metrics_live">מדידת Windows האחרונה</string>
     <string name="deck_metrics_last">מדידה אחרונה מ־Windows</string>
     <string name="deck_metrics_missing">עדיין אין מדידה מ־Windows. יש לבדוק את תהליך JARVIS במחשב או לרענן.</string>
     <string name="deck_error_pair">יש לרשום את הטלפון בהגדרות JARVIS כדי לשלוט ב־Windows.</string>
@@ -25,7 +25,7 @@
     <string name="deck_action_ack">Windows אישר קבלת %1$s.</string>
     <string name="deck_macro_ack">Windows אישר קבלת שתי פעולות המאקרו.</string>
     <string name="deck_macro_partial">התקבל אישור על %1$d מתוך %2$d פעולות. %3$s</string>
-    <string name="phone_deck_security">נעילה ואישורים</string>
+    <string name="phone_deck_security">אבטחה ואישורים</string>
     <string name="phone_deck_display">תצוגה ומסך מלא</string>
     <string name="phone_deck_auto">אוטומטי לפי הגדרת המכשיר</string>
     <string name="phone_deck_portrait">לאורך</string>

@@ -17,6 +17,7 @@ import org.json.JSONObject;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Consumer;
 
 final class CommandDeckView {
     private static final String[] ACTIONS = {"calculator", "notepad", "youtube", "steam", "mute", "previous", "play-pause", "next"};
@@ -28,6 +29,7 @@ final class CommandDeckView {
     private final Activity activity;
     private final LinearLayout root;
     private final PhoneApiClient api;
+    private final Consumer<DeckMode.Surface> openSurface;
     private final SharedPreferences settings;
     private final TextView status;
     private final TextView outcome;
@@ -38,6 +40,11 @@ final class CommandDeckView {
     private final Button editMacroButton;
     private final Button editButtons;
     private final Button modeButton;
+    private final Button profileButton;
+    private final Button viewButton;
+    private final Button mixerButton;
+    private final Button modeSurface;
+    private final TextView modeDetail;
     private final TextView metrics;
     private final TextView[] metricValues = new TextView[4];
     private final Set<String> available = new HashSet<>();
@@ -48,11 +55,14 @@ final class CommandDeckView {
     private boolean hostReady;
     private JSONObject lastSample;
     private final Runnable poll = this::refresh;
+    private final Runnable focusTick = this::renderModeDetails;
 
-    CommandDeckView(Activity activity, LinearLayout root, PhoneApiClient api) {
+    CommandDeckView(Activity activity, LinearLayout root, PhoneApiClient api,
+                    Consumer<DeckMode.Surface> openSurface, Runnable openMixer) {
         this.activity = activity;
         this.root = root;
         this.api = api;
+        this.openSurface = openSurface;
         settings = activity.getSharedPreferences("jarvis_deck", Context.MODE_PRIVATE);
         status = line(root, host, 14);
         status.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -61,14 +71,31 @@ final class CommandDeckView {
         outcome.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
         LinearLayout bar = new LinearLayout(activity);
         root.addView(bar);
-        control(bar, "Profile", this::chooseProfile);
-        editButtons = control(bar, "Edit buttons", () -> chooseSlot());
-        control(bar, "Refresh", this::refresh);
+        profileButton = control(bar, "Profile", this::chooseProfile);
+        modeButton = control(bar, "Mode", this::chooseMode);
+        viewButton = control(bar, "View", this::chooseView);
+        modeDetail = line(root, "", 14);
+        modeDetail.setPadding(dp(4), dp(4), dp(4), dp(8));
+        LinearLayout modeOptions = new LinearLayout(activity);
+        root.addView(modeOptions);
+        control(modeOptions, "Mode settings", this::configureMode);
+        modeSurface = control(modeOptions, "", () -> {
+            if (monitorOnly()) return;
+            DeckMode current = mode();
+            if (current == DeckMode.FOCUS) focusTimer();
+            else if (current.surface != null) this.openSurface.accept(current.surface);
+        });
+        LinearLayout shortcuts = new LinearLayout(activity);
+        root.addView(shortcuts);
+        editButtons = control(shortcuts, "Edit buttons", () -> chooseSlot());
+        control(shortcuts, "Refresh", this::refresh);
+        mixerButton = openMixer == null ? null : control(shortcuts, "Audio Mixer", () -> {
+            if (!monitorOnly() && mode().mixer) openMixer.run();
+        });
         LinearLayout macros = new LinearLayout(activity);
         root.addView(macros);
         runMacroButton = control(macros, "Run macro", this::reviewMacro);
         editMacroButton = control(macros, "Edit macro", () -> chooseMacroStep(-1));
-        modeButton = control(macros, "Mode", this::chooseMode);
         grid = new LinearLayout(activity);
         grid.setOrientation(LinearLayout.VERTICAL);
         root.addView(grid);
@@ -147,7 +174,7 @@ final class CommandDeckView {
                     for (TextView value : metricValues) value.setText("—");
                 }
                 render();
-                if (active) root.postDelayed(poll, 30_000);
+                scheduleRefresh();
             });
         }, "jarvis-deck-read").start();
     }
@@ -184,8 +211,13 @@ final class CommandDeckView {
     void setActive(boolean active) {
         if (this.active == active) return;
         this.active = active;
-        if (active) refresh();
-        else root.removeCallbacks(poll);
+        if (active) {
+            renderModeDetails();
+            refresh();
+        } else {
+            root.removeCallbacks(poll);
+            root.removeCallbacks(focusTick);
+        }
     }
 
     private String percent(double value) {
@@ -210,8 +242,115 @@ final class CommandDeckView {
     }
 
     private void chooseMode() {
-        boolean monitor = settings.getBoolean("monitorMode", false);
-        new AlertDialog.Builder(activity).setTitle("Deck mode")
+        DeckMode[] modes = DeckMode.values();
+        String[] labels = new String[modes.length];
+        for (int i = 0; i < modes.length; i++) {
+            labels[i] = modes[i].label + (canActivate(modes[i]) ? "" : " · Unavailable");
+        }
+        new AlertDialog.Builder(activity).setTitle("Operational mode")
+                .setSingleChoiceItems(labels, mode().ordinal(), (dialog, which) -> {
+                    dialog.dismiss();
+                    DeckMode selected = modes[which];
+                    if (!canActivate(selected)) {
+                        String reason = selected == DeckMode.MEETING && mixerButton == null
+                                ? "Needs the Windows Audio Mixer integration." : selected.detail;
+                        new AlertDialog.Builder(activity).setTitle(selected.label).setMessage(reason)
+                                .setPositiveButton(android.R.string.ok, null).show();
+                        return;
+                    }
+                    settings.edit().putString("operationMode", selected.name()).apply();
+                    if (selected != DeckMode.FOCUS) settings.edit().remove("focusUntil").apply();
+                    render();
+                    scheduleRefresh();
+                }).show();
+    }
+
+    private DeckMode mode() {
+        DeckMode saved = DeckMode.fromStored(settings.getString("operationMode", DeckMode.GENERAL.name()));
+        return canActivate(saved) ? saved : DeckMode.GENERAL;
+    }
+
+    private boolean canActivate(DeckMode mode) {
+        return mode.supported && (mode != DeckMode.MEETING || mixerButton != null);
+    }
+
+    private void scheduleRefresh() {
+        root.removeCallbacks(poll);
+        int seconds = refreshSeconds(mode());
+        if (active && seconds > 0) root.postDelayed(poll, seconds * 1000L);
+    }
+
+    private int refreshSeconds(DeckMode current) {
+        return settings.getInt("mode-" + current.name() + "-refresh", current.refreshSeconds);
+    }
+
+    private void configureMode() {
+        DeckMode current = mode();
+        String prefix = "mode-" + current.name();
+        new AlertDialog.Builder(activity).setTitle(current.label + " settings")
+                .setItems(new String[]{"Automatic refresh", "Visible shortcuts", "Reset mode settings"}, (dialog, which) -> {
+                    if (which == 0) {
+                        int[] seconds = {15, 30, 60, 120, 0};
+                        new AlertDialog.Builder(activity).setTitle("Automatic refresh")
+                                .setItems(new String[]{"Every 15 seconds", "Every 30 seconds", "Every minute",
+                                        "Every two minutes", "Manual refresh only"}, (picker, selected) -> {
+                                    settings.edit().putInt(prefix + "-refresh", seconds[selected]).apply();
+                                    renderModeDetails();
+                                    scheduleRefresh();
+                                }).show();
+                    } else if (which == 1) {
+                        configureShortcuts(current, prefix);
+                    } else {
+                        SharedPreferences.Editor edit = settings.edit().remove(prefix + "-refresh");
+                        for (String action : ACTIONS) edit.remove(prefix + "-" + action);
+                        edit.apply();
+                        render();
+                        scheduleRefresh();
+                    }
+                }).show();
+    }
+
+    private void configureShortcuts(DeckMode current, String prefix) {
+        java.util.ArrayList<Integer> permitted = new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        for (int i = 0; i < ACTIONS.length; i++) {
+            if (current.allowsShortcut(ACTIONS[i])) {
+                permitted.add(i);
+                labels.add(LABELS[i]);
+            }
+        }
+        if (permitted.isEmpty()) {
+            new AlertDialog.Builder(activity).setMessage("This mode does not expose Windows shortcuts.")
+                    .setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        boolean[] selected = new boolean[permitted.size()];
+        for (int i = 0; i < selected.length; i++) selected[i] = showsShortcut(current, permitted.get(i));
+        new AlertDialog.Builder(activity).setTitle("Visible shortcuts")
+                .setMultiChoiceItems(labels.toArray(new String[0]), selected, (dialog, index, enabled) -> selected[index] = enabled)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    SharedPreferences.Editor edit = settings.edit();
+                    for (int i = 0; i < selected.length; i++) {
+                        edit.putBoolean(prefix + "-" + ACTIONS[permitted.get(i)], selected[i]);
+                    }
+                    edit.apply();
+                    render();
+                }).show();
+    }
+
+    private boolean showsShortcut(DeckMode mode, int index) {
+        return mode.allowsShortcut(ACTIONS[index]) && settings.getBoolean("mode-" + mode.name() + "-" + ACTIONS[index],
+                mode != DeckMode.CUSTOM || mode.shortcuts.contains(ACTIONS[index]));
+    }
+
+    private boolean monitorOnly() {
+        return settings.getBoolean("monitorMode", false);
+    }
+
+    private void chooseView() {
+        boolean monitor = monitorOnly();
+        new AlertDialog.Builder(activity).setTitle("Deck view")
                 .setSingleChoiceItems(new String[]{"Controls", "Monitor"}, monitor ? 1 : 0, (dialog, mode) -> {
                     settings.edit().putBoolean("monitorMode", mode == 1).apply();
                     dialog.dismiss();
@@ -252,7 +391,7 @@ final class CommandDeckView {
         }
         int first = macro / ACTIONS.length;
         int second = macro % ACTIONS.length;
-        if (!available.contains(ACTIONS[first]) || !available.contains(ACTIONS[second])) {
+        if (!enabled(first) || !enabled(second)) {
             status.setText("A macro action is unavailable. Edit the macro or reconnect to Windows.");
             return;
         }
@@ -263,31 +402,88 @@ final class CommandDeckView {
     }
 
     private void render() {
-        boolean monitor = settings.getBoolean("monitorMode", false);
-        runMacroButton.setVisibility(monitor ? View.GONE : View.VISIBLE);
-        editMacroButton.setVisibility(monitor ? View.GONE : View.VISIBLE);
-        editButtons.setVisibility(monitor ? View.GONE : View.VISIBLE);
+        boolean monitor = monitorOnly();
+        DeckMode mode = mode();
+        profileButton.setText("Profile\n" + (profile() == 0 ? "Work" : "Personal"));
+        modeButton.setText("Mode\n" + mode.label);
+        viewButton.setText("View\n" + (monitor ? "Monitor" : "Controls"));
+        renderModeDetails();
+        boolean hasShortcuts = false;
+        for (int i = 0; i < ACTIONS.length; i++) hasShortcuts |= showsShortcut(mode, i);
+        runMacroButton.setVisibility(!monitor && hasShortcuts ? View.VISIBLE : View.GONE);
+        editMacroButton.setVisibility(!monitor && hasShortcuts ? View.VISIBLE : View.GONE);
+        editButtons.setVisibility(!monitor && mode == DeckMode.GENERAL ? View.VISIBLE : View.GONE);
         runMacroButton.setEnabled(!busy);
         modeButton.setEnabled(!busy);
-        grid.setVisibility(monitor ? View.GONE : View.VISIBLE);
-        mediaTitle.setVisibility(monitor ? View.GONE : View.VISIBLE);
-        media.setVisibility(monitor ? View.GONE : View.VISIBLE);
+        if (mixerButton != null) mixerButton.setVisibility(!monitor && mode.mixer ? View.VISIBLE : View.GONE);
+        boolean showGrid = false;
+        boolean showMedia = false;
+        for (int i = 0; i < 4; i++) showGrid |= showsShortcut(mode, i);
+        for (int i = 4; i < ACTIONS.length; i++) showMedia |= showsShortcut(mode, i);
+        grid.setVisibility(!monitor && showGrid ? View.VISIBLE : View.GONE);
+        showMedia &= !monitor;
+        mediaTitle.setVisibility(showMedia ? View.VISIBLE : View.GONE);
+        media.setVisibility(showMedia ? View.VISIBLE : View.GONE);
         if (monitor) return;
         grid.removeAllViews();
-        line(grid, profile() == 0 ? "Work" : "Personal", 17).setTypeface(Typeface.DEFAULT_BOLD);
+        line(grid, "Windows shortcuts", 17).setTypeface(Typeface.DEFAULT_BOLD);
         int columns = activity.getResources().getConfiguration().screenWidthDp >= 560 ? 4 : 2;
-        for (int i = 0; i < 4; i += columns) {
-            LinearLayout row = new LinearLayout(activity);
-            row.setBaselineAligned(false);
-            grid.addView(row);
-            for (int j = i; j < i + columns; j++) addAction(row, slot(j), true);
+        LinearLayout row = null;
+        Set<Integer> shown = new HashSet<>();
+        for (int i = 0; i < 8; i++) {
+            int index = i < 4 ? slot(i) : i - 4;
+            if (!showsShortcut(mode, index)
+                    || (i >= 4 && (mode == DeckMode.GENERAL || shown.contains(index)))) continue;
+            if (row == null || row.getChildCount() == columns) {
+                row = new LinearLayout(activity);
+                row.setBaselineAligned(false);
+                grid.addView(row);
+            }
+            addAction(row, index, true);
+            shown.add(index);
         }
         media.removeAllViews();
-        for (int i = 4; i < ACTIONS.length; i++) addAction(media, i, false);
+        for (int i = 4; i < ACTIONS.length; i++) if (showsShortcut(mode, i)) addAction(media, i, false);
+    }
+
+    private void renderModeDetails() {
+        root.removeCallbacks(focusTick);
+        DeckMode current = mode();
+        long remaining = settings.getLong("focusUntil", 0L) - System.currentTimeMillis();
+        boolean focus = current == DeckMode.FOCUS;
+        int secondsBetweenUpdates = refreshSeconds(current);
+        String detail = current.detail + "\n" + (secondsBetweenUpdates == 0
+                ? "Manual refresh" : "Refresh every " + secondsBetweenUpdates + " seconds");
+        if (focus && remaining > 0) {
+            long seconds = (remaining + 999) / 1000;
+            detail = detail + "\n" + String.format(java.util.Locale.getDefault(), "%d:%02d remaining",
+                    seconds / 60, seconds % 60);
+            if (active) root.postDelayed(focusTick, 1000);
+        } else if (focus && settings.contains("focusUntil")) {
+            detail += "\nFocus session finished.";
+        }
+        modeDetail.setText(detail);
+        modeSurface.setVisibility(!monitorOnly() && (focus || current.surface != null) ? View.VISIBLE : View.GONE);
+        if (focus) modeSurface.setText(remaining > 0 ? "Stop timer" : "Start timer");
+        else if (current.surface != null) modeSurface.setText(current.surface.label);
+    }
+
+    private void focusTimer() {
+        if (settings.getLong("focusUntil", 0L) > System.currentTimeMillis()) {
+            settings.edit().remove("focusUntil").apply();
+            renderModeDetails();
+            return;
+        }
+        int[] minutes = {5, 15, 25, 50};
+        new AlertDialog.Builder(activity).setTitle("Focus duration")
+                .setItems(new String[]{"5 minutes", "15 minutes", "25 minutes", "50 minutes"}, (dialog, which) -> {
+                    settings.edit().putLong("focusUntil", System.currentTimeMillis() + minutes[which] * 60_000L).apply();
+                    renderModeDetails();
+                }).show();
     }
 
     private void addAction(LinearLayout row, int index, boolean tile) {
-        boolean enabled = available.contains(ACTIONS[index]);
+        boolean enabled = enabled(index);
         String label = !tile && index == 6 ? "Play" : LABELS[index];
         String disabled = activity.getString(hostReady ? R.string.deck_tile_missing : R.string.deck_tile_disabled);
         Button button = control(row, label + (enabled || !tile ? "" : "\n" + disabled),
@@ -301,9 +497,13 @@ final class CommandDeckView {
         }
     }
 
+    private boolean enabled(int index) {
+        return !monitorOnly() && showsShortcut(mode(), index) && available.contains(ACTIONS[index]);
+    }
+
     private void execute(int... steps) {
         if (busy) return;
-        for (int index : steps) if (!available.contains(ACTIONS[index])) return;
+        for (int index : steps) if (!enabled(index)) return;
         busy = true;
         render();
         outcome.setVisibility(View.VISIBLE);
