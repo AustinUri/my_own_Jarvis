@@ -280,6 +280,15 @@ public final class JarvisCallActivity
         audioStatusView.setPadding(0, dp(8), 0, 0);
         root.addView(audioStatusView, fullWidthWrap());
 
+        TextView recordingStatus = new TextView(this);
+        recordingStatus.setText(R.string.carrier_recording_unavailable);
+        recordingStatus.setTextColor(MUTED);
+        recordingStatus.setTextSize(13f);
+        recordingStatus.setGravity(Gravity.CENTER);
+        recordingStatus.setMinHeight(dp(48));
+        recordingStatus.setOnClickListener(view -> JarvisCallRecordingCapability.explain(this));
+        root.addView(recordingStatus, fullWidthWrap());
+
         FrameLayout avatar =
                 new FrameLayout(this);
 

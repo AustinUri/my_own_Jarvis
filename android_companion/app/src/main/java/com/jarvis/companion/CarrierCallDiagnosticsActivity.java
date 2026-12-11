@@ -10,7 +10,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.telecom.TelecomManager;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -45,10 +44,17 @@ public final class CarrierCallDiagnosticsActivity extends Activity {
         text(R.string.carrier_call_diagnostics, 24);
         text(R.string.carrier_call_settings_hint, 16);
 
-        TelecomManager telecom = getSystemService(TelecomManager.class);
-        boolean defaultDialer = telecom != null && getPackageName().equals(telecom.getDefaultDialerPackage());
-        setting(R.string.carrier_call_default_phone, defaultDialer ? R.string.carrier_call_on : R.string.carrier_call_off,
-                new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
+        int activeMode = JarvisCallRecordingCapability.currentMode(this);
+        TextView mode = new TextView(this);
+        mode.setText(getString(R.string.carrier_mode_current, getString(activeMode)));
+        rows.addView(mode);
+        boolean samsung = JarvisCallRecordingCapability.hasSamsungPhone(this);
+        text(activeMode == R.string.carrier_mode_samsung ? R.string.carrier_mode_samsung_status
+                : samsung ? R.string.carrier_recording_jarvis_samsung : R.string.carrier_recording_jarvis_only, 16);
+        modeButton(R.string.carrier_mode_jarvis, activeMode, false);
+        if (samsung) {
+            modeButton(R.string.carrier_mode_samsung, activeMode, true);
+        }
 
         NotificationManager notifications = getSystemService(NotificationManager.class);
         JarvisInCallService.ensureNotificationChannel(notifications);
@@ -102,6 +108,15 @@ public final class CarrierCallDiagnosticsActivity extends Activity {
         view.setText(label);
         view.setTextSize(size);
         rows.addView(view);
+    }
+
+    private void modeButton(int label, int activeMode, boolean samsung) {
+        Button button = new Button(this);
+        button.setAllCaps(false);
+        button.setText(label);
+        button.setEnabled(label != activeMode);
+        button.setOnClickListener(view -> JarvisCallRecordingCapability.chooseMode(this, samsung));
+        rows.addView(button);
     }
 
     private void setting(int label, int status, Intent intent) {

@@ -65,6 +65,8 @@ public final class CallRecordingsActivity extends Activity {
         content.addView(heading);
         status = new TextView(this);
         content.addView(status);
+        button(content, getString(R.string.carrier_mode_controls), () -> startActivity(
+                new Intent(this, CarrierCallDiagnosticsActivity.class)));
         button(content, "Import audio file", () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), PICK_AUDIO));
         button(content, "Choose automatic import folder", () -> new AlertDialog.Builder(this)
