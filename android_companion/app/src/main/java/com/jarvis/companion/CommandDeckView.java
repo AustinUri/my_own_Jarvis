@@ -95,10 +95,15 @@ final class CommandDeckView {
         LinearLayout modeOptions = new LinearLayout(activity);
         root.addView(modeOptions);
         control(modeOptions, "Mode settings", this::configureMode);
+        DeckPowerControls power = new DeckPowerControls(activity, api, message -> {
+            outcome.setVisibility(View.VISIBLE);
+            outcome.setText(message);
+        }, this::reason);
         modeSurface = control(modeOptions, "", () -> {
             if (monitorOnly()) return;
             DeckMode current = mode();
             if (current == DeckMode.FOCUS) focusTimer();
+            else if (current == DeckMode.POWER_SAVING) power.open();
             else if (current.surface != null) this.openSurface.accept(current.surface);
         });
         LinearLayout shortcuts = new LinearLayout(activity);
@@ -555,8 +560,10 @@ final class CommandDeckView {
             detail += "\nFocus session finished.";
         }
         modeDetail.setText(detail);
-        modeSurface.setVisibility(!monitorOnly() && (focus || current.surface != null) ? View.VISIBLE : View.GONE);
+        modeSurface.setVisibility(!monitorOnly() && (focus || current == DeckMode.POWER_SAVING
+                || current.surface != null) ? View.VISIBLE : View.GONE);
         if (focus) modeSurface.setText(remaining > 0 ? "Stop timer" : "Start timer");
+        else if (current == DeckMode.POWER_SAVING) modeSurface.setText("Windows power plan");
         else if (current.surface != null) modeSurface.setText(current.surface.label);
     }
 

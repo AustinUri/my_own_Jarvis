@@ -85,6 +85,6 @@ async def submit(body: Command, response: Response, device: str = Path(pattern=D
         raise HTTPException(409, {'reason': reason})
     reply = {'ok': True, 'action': body.action, 'state': 'acknowledged'}
     if body.action.startswith('power-saving-') and result.get('power') in (
-            'available', 'unavailable', 'managed', 'already-saving', 'unmanaged', 'unchanged', 'restored'):
+            'available', 'unavailable', 'managed', 'already-saving', 'unmanaged', 'changed', 'unchanged', 'restored'):
         reply['power'] = result['power']
     return reply

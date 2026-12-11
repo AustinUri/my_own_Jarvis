@@ -34,7 +34,7 @@ enum DeckMode {
     RECOVERY("Recovery", "Open the Owner-protected Admin Center. Recovery operations require supported runbooks.",
             60, false, Surface.ADMIN, true),
     PRIVACY("Privacy", "Needs runtime controls for sharing and listening.", 0, false, null, false),
-    POWER_SAVING("Power Saving", "Fewer Deck refreshes by default. Carrier calls and security stay available.",
+    POWER_SAVING("Power Saving", "Fewer Deck refreshes. Check, apply or restore the Windows power plan.",
             120, false, null, true),
     AGENT_CONTROL("Agent Control", "Open live agent monitoring. Remote agent changes need Owner permissions.",
             30, false, Surface.MONITORING, true),

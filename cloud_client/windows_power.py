@@ -39,6 +39,8 @@ def _transition(action, receipt):
     if previous and not GUID.fullmatch(previous):
         return {'ok': False, 'reason': 'power-plan-unconfirmed'}
     if action == 'power-saving-status':
+        if previous and current not in (SAVER, previous):
+            return {'ok': True, 'power': 'changed'}
         supported = SAVER in GUID.findall(_powercfg('/list'))
         return {'ok': True, 'power': 'managed' if current == SAVER and previous else
                 'already-saving' if current == SAVER else 'available' if supported else 'unavailable'}

@@ -41,6 +41,7 @@ class DeckPowerTests(unittest.TestCase):
     def test_restore_respects_a_change_made_outside_jarvis(self):
         self.apply('enter')
         self.active = PERFORMANCE
+        self.assertEqual(self.apply('status')['power'], 'changed')
         self.assertEqual(self.apply('exit')['power'], 'unchanged')
         self.assertEqual(self.active, PERFORMANCE)
 
