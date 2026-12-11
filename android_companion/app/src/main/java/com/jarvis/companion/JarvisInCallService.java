@@ -74,7 +74,7 @@ public final class JarvisInCallService
     public static final String ACTION_HANGUP =
             "com.jarvis.companion.CALL_HANGUP";
 
-    private static final String CHANNEL_ID =
+    static final String CHANNEL_ID =
             "jarvis_calls_v4";
 
     private static final int NOTIFICATION_ID =
@@ -1423,7 +1423,13 @@ public final class JarvisInCallService
             return;
         }
 
-        ensureNotificationChannel();
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) {
+            return;
+        }
+        ensureNotificationChannel(manager);
+        int state = currentState();
+        boolean ringing = state == Call.STATE_RINGING || state == Call.STATE_SIMULATED_RINGING;
 
         PendingIntent contentIntent =
                 callUiPendingIntent(
@@ -1481,10 +1487,6 @@ public final class JarvisInCallService
                         currentStateLabel()
                 )
                 .setContentIntent(contentIntent)
-                .setFullScreenIntent(
-                        contentIntent,
-                        true
-                )
                 .setPriority(
                         Notification.PRIORITY_MAX
                 )
@@ -1496,92 +1498,35 @@ public final class JarvisInCallService
             builder.setLargeIcon(photo);
         }
 
-        int state =
-                currentState();
+        boolean fullScreen = ringing && allowsFullScreenAlerts(manager);
+        if (fullScreen) {
+            builder.setFullScreenIntent(contentIntent, true);
+        }
 
-        if (Build.VERSION.SDK_INT
-                >= Build.VERSION_CODES.S) {
-
-            Person.Builder personBuilder =
-                    new Person.Builder()
-                            .setName(displayName)
-                            .setImportant(true);
-
+        if (fullScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Person.Builder personBuilder = new Person.Builder().setName(displayName).setImportant(true);
             if (photo != null) {
-                personBuilder.setIcon(
-                        Icon.createWithBitmap(photo)
-                );
+                personBuilder.setIcon(Icon.createWithBitmap(photo));
             }
-
-            Person caller =
-                    personBuilder.build();
-
-            if (state == Call.STATE_RINGING
-                    || state
-                    == Call.STATE_SIMULATED_RINGING) {
-
-                builder.setStyle(
-                        Notification.CallStyle
-                                .forIncomingCall(
-                                        caller,
-                                        rejectIntent,
-                                        answerIntent
-                                )
-                );
-
-            } else {
-
-                builder.setStyle(
-                        Notification.CallStyle
-                                .forOngoingCall(
-                                        caller,
-                                        hangupIntent
-                                )
-                );
+            builder.setStyle(Notification.CallStyle.forIncomingCall(
+                    personBuilder.build(), rejectIntent, answerIntent));
+            try {
+                manager.notify(NOTIFICATION_ID, builder.build());
+                return;
+            } catch (IllegalArgumentException rejected) {
+                // Some devices reject CallStyle outside a foreground service.
+                Log.w(LOG_TAG, "CallStyle rejected; using standard call actions");
+                builder.setStyle(null);
             }
-
+        }
+        if (ringing) {
+            builder.addAction(android.R.drawable.sym_call_outgoing, "Answer", answerIntent);
+            builder.addAction(android.R.drawable.sym_call_missed, "Decline", rejectIntent);
         } else {
-
-            if (state == Call.STATE_RINGING
-                    || state
-                    == Call.STATE_SIMULATED_RINGING) {
-
-                builder.addAction(
-                        android.R.drawable
-                                .sym_call_outgoing,
-                        "Answer",
-                        answerIntent
-                );
-
-                builder.addAction(
-                        android.R.drawable
-                                .sym_call_missed,
-                        "Reject",
-                        rejectIntent
-                );
-
-            } else {
-
-                builder.addAction(
-                        android.R.drawable
-                                .sym_call_missed,
-                        "Hang up",
-                        hangupIntent
-                );
-            }
+            builder.addAction(android.R.drawable.sym_call_missed, "Hang up", hangupIntent);
         }
 
-        NotificationManager manager =
-                getSystemService(
-                        NotificationManager.class
-                );
-
-        if (manager != null) {
-            manager.notify(
-                    NOTIFICATION_ID,
-                    builder.build()
-            );
-        }
+        manager.notify(NOTIFICATION_ID, builder.build());
     }
 
     private PendingIntent callUiPendingIntent(
@@ -1611,18 +1556,13 @@ public final class JarvisInCallService
         );
     }
 
-    private void ensureNotificationChannel() {
-        if (Build.VERSION.SDK_INT
-                < Build.VERSION_CODES.O) {
-            return;
-        }
+    static boolean allowsFullScreenAlerts(NotificationManager manager) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                || manager.canUseFullScreenIntent();
+    }
 
-        NotificationManager manager =
-                getSystemService(
-                        NotificationManager.class
-                );
-
-        if (manager == null) {
+    static void ensureNotificationChannel(NotificationManager manager) {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) {
             return;
         }
 

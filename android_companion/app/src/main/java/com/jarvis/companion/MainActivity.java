@@ -303,6 +303,11 @@ public class MainActivity extends Activity {
         replies.setOnCheckedChangeListener((view, checked) -> api.prefs().edit()
                 .putBoolean("voice_replies_enabled", checked).apply());
         settings.addView(replies);
+        Button callDiagnostics = new Button(this);
+        callDiagnostics.setText(R.string.carrier_call_diagnostics);
+        callDiagnostics.setOnClickListener(v -> startActivity(
+                new Intent(this, CarrierCallDiagnosticsActivity.class)));
+        settings.addView(callDiagnostics);
         Button androidSettings = new Button(this);
         androidSettings.setText(R.string.phone_android_settings);
         androidSettings.setOnClickListener(v -> new AlertDialog.Builder(this)

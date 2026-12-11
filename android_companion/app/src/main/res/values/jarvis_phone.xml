@@ -130,4 +130,19 @@
     <string name="phone_offline_speech_help">Install eSpeak NG for offline Hebrew playback. English uses an installed offline Android voice. Allow microphone access in app permissions.</string>
     <string name="phone_admin_network">Could not reach Oracle to look up the Admin Center. Check your connection and reopen Admin Center.</string>
     <string name="phone_admin_cert_unavailable">Android could not open the certificate installer or file picker. Use the VPN and app user certificate installer in Settings.</string>
+    <string name="carrier_call_diagnostics">Incoming call diagnostics</string>
+    <string name="carrier_call_settings_hint">Use the settings below if the call screen does not appear. On Samsung, allow pop-ups and lock-screen notifications for JARVIS calls if those options are available.</string>
+    <string name="carrier_call_default_phone">JARVIS as default Phone app</string>
+    <string name="carrier_call_notifications">App notifications</string>
+    <string name="carrier_call_channel">JARVIS calls notification category</string>
+    <string name="carrier_call_full_screen">Full-screen alerts</string>
+    <string name="carrier_call_background">Background activity</string>
+    <string name="carrier_call_dnd">Do Not Disturb</string>
+    <string name="carrier_call_high">High importance</string>
+    <string name="carrier_call_low">Below high importance</string>
+    <string name="carrier_call_on">On</string>
+    <string name="carrier_call_off">Off</string>
+    <string name="carrier_call_restricted">Restricted</string>
+    <string name="carrier_call_status">%1$s · %2$s</string>
+    <string name="carrier_call_settings_unavailable">Android could not open these settings.</string>
 </resources>

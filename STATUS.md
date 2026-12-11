@@ -1,8 +1,20 @@
 # JARVIS development status
 
-Updated on 8 December 2026 on `feat/jarvis-unified-core`. Local previews and receipts remain in the workspace.
+Updated on 11 December 2026 on `feat/jarvis-unified-core`. Local previews and receipts remain in the workspace.
 
 ## Resume here
+
+### P0 · Samsung carrier calls
+
+- Samsung held Android's default dialer role. App notifications were granted, the carrier call category was at high importance, and the background app-op allowed execution. Android still denied the full-screen intent app-op despite the manifest permission grant.
+- Samsung crashed on a test call when Android rejected a CallStyle notification posted without a full-screen intent. The revised APK uses CallStyle for authorized ringing calls and regular notification actions for denied access, rejected CallStyle and ongoing calls. No new permissions were added.
+- JARVIS → Deck → Settings → Incoming call diagnostics links to the default dialer, app notifications, the carrier call category and full-screen alerts. USB verified the diagnostic screen opened and the Owner changed the app-op to allow. The revised APK built offline and installed in place with the app-op still allowed. Five merged-manifest checks passed. The Android unit-test target has no test sources.
+- A real incoming call opened the JARVIS call activity on the revised APK and then disconnected. Full carrier acceptance remains pending. Test screen off, lit lock screen, another app open, JARVIS open, and both Wi-Fi and mobile data off with carrier service available. Verify on-screen Answer or Decline, caller identity, ringtone, missed calls and Bluetooth if a headset is available.
+
+### Paused · Audio Mixer
+
+- Resume the existing working tree on `feat/jarvis-unified-core` from the mixer base `780dd54`. The Android mixer changes are in `CommandDeckView.java`, `PhoneApiClient.java` and `AudioMixerDialog.java`. Windows and Device Bus changes are in `cloud_client/requirements.txt`, `cloud_client/windows_deck.py`, `cloud_client/windows_device.py`, `cloud_client/windows_mixer.py`, `cloud_core/app/command_deck.py`, `cloud_core/tests/test_admin.py` and `scripts/windows_media_session.ps1`.
+- Local Windows verified independent playback and session volume/mute while Spotify and YouTube in Opera GX played simultaneously. Windows identifies the Opera GX browser session; it cannot verify the active YouTube tab. The Samsung mixer request still intermittently timed out through the paired Device Bus. After carrier call acceptance, measure that round trip, verify both playback controls and both volume controls from Samsung, then capture live evidence.
 
 ### Master Roadmap V4 continuation
 

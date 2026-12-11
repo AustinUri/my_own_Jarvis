@@ -126,4 +126,19 @@
     <string name="phone_offline_speech_help">להשמעה בעברית התקינו eSpeak NG. אנגלית משתמשת בקול מקומי של Android. אשרו גישה למיקרופון בהרשאות האפליקציה.</string>
     <string name="phone_admin_network">לא ניתן להתחבר ל־Oracle כדי לאתר את מרכז הניהול. יש לבדוק את החיבור ולפתוח שוב את מרכז הניהול.</string>
     <string name="phone_admin_cert_unavailable">לא ניתן לפתוח את מתקין האישורים או את בורר הקבצים. יש להתקין אישור משתמש ל־VPN ולאפליקציות בהגדרות.</string>
+    <string name="carrier_call_diagnostics">אבחון שיחות נכנסות</string>
+    <string name="carrier_call_settings_hint">אם מסך השיחה לא מופיע, בדקו את ההגדרות הבאות. במכשירי Samsung, אפשרו חלונות קופצים והתראות במסך הנעילה עבור שיחות JARVIS, אם האפשרויות זמינות.</string>
+    <string name="carrier_call_default_phone">JARVIS כאפליקציית הטלפון המוגדרת כברירת מחדל</string>
+    <string name="carrier_call_notifications">התראות האפליקציה</string>
+    <string name="carrier_call_channel">קטגוריית התראות שיחות JARVIS</string>
+    <string name="carrier_call_full_screen">התראות במסך מלא</string>
+    <string name="carrier_call_background">פעילות ברקע</string>
+    <string name="carrier_call_dnd">נא לא להפריע</string>
+    <string name="carrier_call_high">חשיבות גבוהה</string>
+    <string name="carrier_call_low">חשיבות נמוכה או רגילה</string>
+    <string name="carrier_call_on">מופעל</string>
+    <string name="carrier_call_off">כבוי</string>
+    <string name="carrier_call_restricted">מוגבלת</string>
+    <string name="carrier_call_status">%1$s · %2$s</string>
+    <string name="carrier_call_settings_unavailable">לא ניתן לפתוח את ההגדרות במכשיר הזה.</string>
 </resources>

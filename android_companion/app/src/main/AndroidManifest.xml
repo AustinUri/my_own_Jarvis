@@ -86,6 +86,7 @@
             android:name=".JarvisDialerRoleActivity"
             android:exported="false" />
 
+        <activity android:name=".CarrierCallDiagnosticsActivity" android:exported="false" />
         <activity android:name=".JarvisContactEditorActivity" android:exported="false" />
         <activity android:name=".JarvisManagementActivity" android:exported="false" />
         <activity android:name=".JarvisMonitoringActivity" android:exported="false" />
