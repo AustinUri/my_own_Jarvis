@@ -7,6 +7,8 @@
 
 **Unified modes.** A single Mode selector owns layouts, shortcuts, preferences and confirmed entry/exit actions. Preserve Controls and Monitor as views. Sleep display-off and restoration passed from Samsung after the Oracle and worker update. Daily Windows actions require explicit schedule authorization and a foreground Deck in Controls view. Continue the remaining mode-specific actions, automation, Mixer, App Library and locked-PC work in the [mobile master roadmap](docs/mobile/MASTER_CONTINUATION.md).
 
+**Background mode scheduling · pending.** Run approved schedules through Oracle independently of the Android screen or view. Preserve scoped grants, action expiry, duplicate prevention, audit and safe restoration.
+
 **Voice acceptance.** Keep manual capture by default. Windows still needs live global-shortcut, Hebrew, mixed-language, wake-word, standby and acoustic-echo checks. On Android, keep the transcript review gate until a local speech/no-speech detector passes quiet, noisy and bilingual test cases on Samsung. Verify widget and Quick Settings launch, playback interruption and local voices. Sensitive voice-triggered requests require authenticated Owner confirmation and MFA before execution.
 
 | Area | Existing surface | Required next milestone |

@@ -9,6 +9,9 @@ import json
 import logging
 import os
 import re
+import subprocess
+import sys
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -286,6 +289,22 @@ async def process_job(
                         result['preview'] = base64.b64encode(output.getvalue()).decode('ascii')
                         data = json.loads(proof.read_text(encoding='utf-8'))
                         result['report'] = {key: data.get(key) for key in ('source_run', 'status')}
+        elif job_type == "audio_mixer":
+            sent_at = datetime.fromisoformat(job.get("created_at", ""))
+            age = (datetime.now(timezone.utc) - sent_at).total_seconds()
+            # Allow clock skew between the authenticated Oracle bus and Windows.
+            if -3 <= age < 18:
+                remaining = 18 - max(age, 0)
+                executable = Path(sys.executable).with_name("python.exe")
+                process = await asyncio.to_thread(
+                    subprocess.run, [executable, "-m", "cloud_client.windows_mixer"],
+                    input=json.dumps({"payload": payload, "deadline": time.monotonic() + remaining}),
+                    capture_output=True, text=True, timeout=remaining,
+                    creationflags=subprocess.CREATE_NO_WINDOW, check=True,
+                )
+                result.update(json.loads(process.stdout))
+            else:
+                result["reason"] = "expired"
         elif job_type == "command_deck":
             from cloud_client.windows_deck import run
             sent_at = datetime.fromisoformat(job.get("created_at", ""))
@@ -315,7 +334,15 @@ async def process_job(
             )
 
     except Exception as exc:
-        if job_type == "command_deck":
+        if job_type == "audio_mixer":
+            diagnostics = getattr(exc, "stderr", b"") or b""
+            if isinstance(diagnostics, bytes):
+                diagnostics = diagnostics.decode(errors="replace")
+            stages = re.findall(r"mixer-stage:(playback|core-audio|result)", diagnostics)
+            startup_log("worker").warning("Audio mixer failed (%s, stage %s).", type(exc).__name__,
+                                           stages[-1] if stages else "startup")
+            result["reason"] = "audio-worker-error"
+        elif job_type == "command_deck":
             startup_log("worker").warning("Deck command failed (%s).", type(exc).__name__)
             result["error"] = "Windows action unavailable."
             if isinstance(exc, OSError):
@@ -411,6 +438,7 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                 tasks = [asyncio.create_task(heartbeat(websocket))]
                 tasks.append(asyncio.create_task(monitoring_loop()))
                 learning_job = None
+                mixer_job = None
                 try:
                     async for raw in websocket:
                         try:
@@ -418,6 +446,13 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                         except (ValueError, TypeError):
                             continue
                         if isinstance(message, dict) and message.get("type") == "job":
+                            if message.get("job_type") == "audio_mixer":
+                                if mixer_job and not mixer_job.done():
+                                    await websocket.send(json.dumps({"type": "job_result", "ok": False,
+                                        "job_id": message.get("job_id"), "reason": "mixer-busy"}))
+                                else:
+                                    mixer_job = asyncio.create_task(process_job(websocket, message))
+                                continue
                             if message.get("job_type") == "controlled_learning":
                                 if learning_job and not learning_job.done():
                                     await websocket.send(json.dumps({"type": "job_result", "ok": False,
@@ -431,6 +466,10 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                             )
                     log.warning("Oracle closed the connection. Reconnecting in %s seconds.", delay)
                 finally:
+                    if mixer_job:
+                        mixer_job.cancel()
+                        with suppress(asyncio.CancelledError, WebSocketException):
+                            await mixer_job
                     if learning_job:
                         learning_job.cancel()
                         with suppress(asyncio.CancelledError, WebSocketException):

@@ -1,2 +1,4 @@
 websockets>=14,<16
 psutil>=5.9
+pycaw==20260927; sys_platform == "win32"
+pywin32==312; sys_platform == "win32"

@@ -185,6 +185,10 @@ public final class PhoneApiClient {
         return pairedRequest("/api/v1/command-deck/" + deviceId(), body, "Windows control");
     }
 
+    JSONObject audioMixer(JSONObject body) throws Exception {
+        return pairedRequest("/api/v1/command-deck/" + deviceId() + "/mixer", body, "Audio Mixer");
+    }
+
     static final class DeckResponseException extends IllegalStateException {
         final String reason;
         DeckResponseException(String reason) {
@@ -215,7 +219,7 @@ public final class PhoneApiClient {
                 .header("Accept", "application/json");
         if (body == null) request.get();
         else request.post(RequestBody.create(body.toString(), JSON));
-        try (Response response = client.newBuilder().callTimeout(15, TimeUnit.SECONDS)
+        try (Response response = client.newBuilder().callTimeout(path.endsWith("/mixer") ? 27 : 15, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(!deck)
                 .followRedirects(false).followSslRedirects(false).build().newCall(request.build()).execute()) {
             if (deck && !response.isSuccessful()) {

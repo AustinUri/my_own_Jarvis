@@ -2,7 +2,8 @@ param(
     [ValidateSet('List', 'Play', 'Pause', 'Next', 'Previous')]
     [string]$Action = 'List',
     [ValidateLength(1, 256)]
-    [string]$SourceId
+    [string]$SourceId,
+    [long]$ExpiresAt = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,6 +33,10 @@ if ($Action -eq 'List') {
         [pscustomobject]@{
             source_id = $_.SourceAppUserModelId
             playback = [string]$playback.PlaybackStatus
+            play = $playback.Controls.IsPlayEnabled
+            pause = $playback.Controls.IsPauseEnabled
+            next = $playback.Controls.IsNextEnabled
+            previous = $playback.Controls.IsPreviousEnabled
         }
     })
     ConvertTo-Json -Compress -InputObject $catalog
@@ -44,6 +49,9 @@ if ($matches.Count -ne 1) {
 }
 $session = $matches[0]
 $capabilities = $session.GetPlaybackInfo().Controls
+if ($ExpiresAt -gt 0 -and [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge $ExpiresAt) {
+    throw 'The media action expired.'
+}
 $operation = switch ($Action) {
     'Play' { if ($capabilities.IsPlayEnabled) { $session.TryPlayAsync() } }
     'Pause' { if ($capabilities.IsPauseEnabled) { $session.TryPauseAsync() } }

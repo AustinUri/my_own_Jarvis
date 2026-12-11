@@ -61,28 +61,39 @@ def opera_gx_paths():
         yield folder / 'launcher.exe'
 
 
-def run(payload):
-    if os.name != 'nt' or set(payload) != {'action'}:
-        return {'ok': False, 'reason': 'invalid-action'}
-    action = payload['action']
+def console_session_issue():
+    if os.name != 'nt':
+        return 'no-active-console'
     kernel = ctypes.windll.kernel32
     session = ctypes.c_ulong()
     if (not kernel.ProcessIdToSessionId(os.getpid(), ctypes.byref(session))
             or session.value != kernel.WTSGetActiveConsoleSessionId()):
-        return {'ok': False, 'reason': 'no-active-console'}
+        return 'no-active-console'
+
+
+def desktop_issue():
+    if issue := console_session_issue():
+        return issue
     user = ctypes.windll.user32
     user.OpenInputDesktop.restype = ctypes.c_void_p
     desktop = user.OpenInputDesktop(0, False, 0x0001)
     if not desktop:
-        return {'ok': False, 'reason': 'desktop-unavailable'}
+        return 'desktop-unavailable'
     handle = ctypes.c_void_p(desktop)
     try:
         name = ctypes.create_unicode_buffer(64)
         if not user.GetUserObjectInformationW(handle, 2, name, ctypes.sizeof(name), None) or name.value != 'Default':
-            return {'ok': False, 'reason': 'desktop-locked'}
+            return 'desktop-locked'
     finally:
         user.CloseDesktop(handle)
 
+
+def run(payload):
+    if set(payload) != {'action'}:
+        return {'ok': False, 'reason': 'invalid-action'}
+    if issue := desktop_issue():
+        return {'ok': False, 'reason': issue}
+    action = payload['action']
     if isinstance(action, str) and action in DISPLAY_POWER:
         posted = ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, DISPLAY_POWER[action])
         return {'ok': True} if posted else {'ok': False, 'reason': 'display-request-failed'}

@@ -227,6 +227,45 @@ class AdminTests(unittest.TestCase):
                     self.assertEqual(db.execute("SELECT target FROM audit WHERE event='command-deck-unconfirmed'").fetchone()[0],
                                      'youtube')
 
+    def test_audio_mixer_only_routes_typed_session_actions_for_granted_devices(self):
+        endpoint = '/api/v1/command-deck/reader/mixer'
+        auth = {'Authorization': 'Bearer fixture-device'}
+        target = 'a' * 24
+        with (patch.dict(os.environ, {'JARVIS_COMMAND_DECK_DEVICES': 'reader'}),
+              patch.object(management.device_manager, 'request', new_callable=AsyncMock) as request,
+              TestClient(main.app) as cloud):
+            self.assertEqual(cloud.get(endpoint).status_code, 401)
+            self.assertEqual(cloud.post(endpoint, headers=auth, json={
+                'action': 'volume', 'target': target, 'value': True}).status_code, 422)
+            self.assertEqual(cloud.post(endpoint, headers=auth, json={
+                'action': 'mute', 'target': target, 'value': 0}).status_code, 422)
+            self.assertEqual(cloud.post(endpoint, headers=auth, json={
+                'action': 'toggle-global', 'target': target}).status_code, 422)
+            for action in ('select-output', 'select-microphone'):
+                self.assertEqual(cloud.post(endpoint, headers=auth, json={
+                    'action': action, 'target': target, 'value': 'arbitrary device'}).status_code, 422)
+            with identity.transaction(write=True) as db:
+                db.execute('UPDATE controls SET stopped=1 WHERE id=1')
+            self.assertEqual(cloud.get(endpoint, headers=auth).status_code, 423)
+            request.assert_not_awaited()
+            with identity.transaction(write=True) as db:
+                db.execute('UPDATE controls SET stopped=0 WHERE id=1')
+            request.return_value = {'ok': True, 'volume': 72, 'muted': False}
+            reply = cloud.post(endpoint, headers=auth, json={'action': 'volume', 'target': target, 'value': 72})
+            self.assertEqual(reply.json(), {'ok': True, 'volume': 72, 'muted': False})
+            request.assert_awaited_once_with('uri-windows', 'audio_mixer',
+                                             {'action': 'volume', 'target': target, 'value': 72}, timeout=22)
+            for action in ('select-output', 'select-microphone'):
+                request.reset_mock()
+                request.return_value = {'ok': True, 'selected': target, 'internal': 'fixture'}
+                reply = cloud.post(endpoint, headers=auth, json={'action': action, 'target': target})
+                self.assertEqual(reply.json(), {'ok': True, 'selected': target})
+                request.assert_awaited_once_with('uri-windows', 'audio_mixer',
+                                                 {'action': action, 'target': target}, timeout=22)
+            request.return_value = {'ok': False, 'reason': 'endpoint-kind-mismatch'}
+            self.assertEqual(cloud.post(endpoint, headers=auth, json={
+                'action': 'select-output', 'target': target}).json(), {'detail': {'reason': 'endpoint-kind-mismatch'}})
+
     def test_recovery_rotates_factor_and_revokes_previous_sessions(self):
         self.assertEqual(self.login('founder').status_code, 200)
         new_phrase = 'different synthetic passphrase'

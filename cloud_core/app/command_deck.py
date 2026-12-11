@@ -4,7 +4,7 @@ import os
 from typing import Literal, get_args
 
 from fastapi import APIRouter, Header, HTTPException, Path, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
 
 from . import admin_identity as identity
 from .device_bus import device_manager
@@ -27,12 +27,71 @@ class Command(BaseModel):
     action: Action
 
 
+class MixerCommand(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    action: Literal['volume', 'mute', 'play', 'pause', 'next', 'previous', 'select-output', 'select-microphone']
+    target: str = Field(pattern=r'^[a-f0-9]{24}$')
+    value: StrictBool | StrictInt | None = None
+
+    @model_validator(mode='after')
+    def check_value(self):
+        if self.action == 'volume' and type(self.value) is int and 0 <= self.value <= 100:
+            return self
+        if self.action == 'mute' and type(self.value) is bool:
+            return self
+        if self.action not in ('volume', 'mute') and self.value is None:
+            return self
+        raise ValueError('Invalid mixer value.')
+
+
 def authorize(device, authorization):
     if not validate_device_token(device, authorization, allow_bootstrap=False):
         raise HTTPException(401, 'Paired device authentication required.')
     grants = {item.strip() for item in os.getenv('JARVIS_COMMAND_DECK_DEVICES', '').split(',') if item.strip()}
     if device not in grants or not os.getenv('JARVIS_ADMIN_DB'):
         raise HTTPException(403, 'Windows control is unavailable for this device.')
+
+
+async def mixer_request(device, authorization, response, payload):
+    authorize(device, authorization)
+    response.headers['Cache-Control'] = 'no-store'
+    if identity.stopped():
+        raise HTTPException(423, 'Lockdown is active.')
+    action = payload['action']
+    if action != 'list':
+        with identity.transaction(write=True) as db:
+            if not identity.throttle(db, 'audio-mixer:' + device, 90):
+                raise HTTPException(429, 'Wait before sending more audio commands.')
+            identity.audit(db, device, 'audio-mixer-requested', action)
+    try:
+        reply = await device_manager.request(HOST, 'audio_mixer', payload, timeout=22)
+    except (ConnectionError, RuntimeError, TimeoutError) as exc:
+        raise HTTPException(504, 'Windows did not confirm the mixer request.') from exc
+    if action != 'list':
+        with identity.transaction(write=True) as db:
+            identity.audit(db, device, 'audio-mixer-acknowledged' if reply.get('ok') is True
+                           else 'audio-mixer-rejected', action)
+    if reply.get('ok') is not True:
+        reason = reply.get('reason')
+        if reason not in (*HOST_ISSUES, 'audio-target-gone', 'player-not-controllable', 'audio-worker-error',
+                          'audio-control-rejected', 'media-provider-unavailable', 'player-ambiguous',
+                          'endpoint-kind-mismatch', 'endpoint-readback-failed', 'device-selection-unavailable', 'mixer-busy'):
+            reason = 'audio-worker-error'
+        raise HTTPException(409, {'reason': reason})
+    return {key: reply[key] for key in ('ok', 'rows', 'players', 'playback_available', 'volume', 'muted',
+                                           'selected', 'playback') if key in reply}
+
+
+@router.get('/{device}/mixer')
+async def mixer_state(response: Response, device: str = Path(pattern=DEVICE),
+                      authorization: str | None = Header(None)):
+    return await mixer_request(device, authorization, response, {'action': 'list'})
+
+
+@router.post('/{device}/mixer')
+async def mixer_action(body: MixerCommand, response: Response, device: str = Path(pattern=DEVICE),
+                       authorization: str | None = Header(None)):
+    return await mixer_request(device, authorization, response, body.model_dump(exclude_none=True))
 
 
 @router.get('/{device}')

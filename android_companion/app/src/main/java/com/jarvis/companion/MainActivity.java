@@ -88,7 +88,8 @@ public class MainActivity extends Activity {
             if (!deckOpen) normalOrientation = getResources().getConfiguration().orientation;
             showDestination(true);
         });
-        deck = new CommandDeckView(this, findViewById(R.id.deckCommands), api, this::openDeckSurface, null);
+        deck = new CommandDeckView(this, findViewById(R.id.deckCommands), api, this::openDeckSurface,
+                () -> new AudioMixerDialog(this, api).show());
         deckFullscreen = savedInstanceState != null && savedInstanceState.getBoolean("deckFullscreen");
         normalOrientation = savedInstanceState == null ? systemOrientation()
                 : savedInstanceState.getInt("normalOrientation", Configuration.ORIENTATION_PORTRAIT);
