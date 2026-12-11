@@ -63,6 +63,20 @@ class VoiceIntegrityTests(unittest.TestCase):
         runtime._submit_request.assert_not_called()
         self.assertFalse(runtime._is_stop_listening_phrase('Please explain how to cancel my subscription'))
 
+    def test_late_decoder_result_cannot_enter_history(self):
+        runtime = self.runtime
+        clock = Mock(return_value=100.0)
+
+        def slow_decode(**kwargs):
+            kwargs['on_decode']()
+            clock.return_value = 131.0
+            return 'A delayed but plausible transcript.'
+
+        runtime.whisper.transcribe_microphone_command = slow_decode
+        with patch('core.orchestrator.time.monotonic', clock):
+            runtime._capture_then_process_voice(False, runtime._voice_generation, 100.0)
+        self.assertEqual(runtime.agent.memory.history(), [])
+
     def test_voice_tools_require_typed_input_for_sensitive_actions(self):
         voice = RequestPolicy.from_text('Call a contact or lock Windows', voice=True)
         for tool in ('phone_call_contact', 'lock_computer', 'calendar_create_event', 'coding_commit'):

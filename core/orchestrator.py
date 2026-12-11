@@ -30,6 +30,7 @@ STOP_LISTENING_RE = re.compile(
 
 
 class Orchestrator(QObject):
+    VOICE_DECODE_MAX_AGE = 30.0
     state_changed = Signal(str)
     transcript_ready = Signal(str, str)
     response_ready = Signal(str, str)
@@ -369,13 +370,23 @@ class Orchestrator(QObject):
             return ''
         self._set_state(AssistantState.LISTENING)
         self.log_ready.emit(prompt_message)
+        decode_started = None
+
+        def on_decode():
+            nonlocal decode_started
+            decode_started = time.monotonic()
+            self._set_state(AssistantState.TRANSCRIBING)
+
         transcript = self.whisper.transcribe_microphone_command(
             max_seconds=self._capture_max_seconds(),
             silence_seconds=self.config.command_silence_seconds,
             threshold=self.config.silence_threshold,
             cancelled=lambda: self._voice_invalid(generation),
-            on_decode=lambda: self._set_state(AssistantState.TRANSCRIBING),
+            on_decode=on_decode,
         )
+        if decode_started is not None and time.monotonic() - decode_started >= self.VOICE_DECODE_MAX_AGE:
+            self.log_ready.emit('Discarded a voice result that arrived after the recognition deadline.')
+            return ''
         transcript = WAKEWORD_PREFIX_RE.sub('', transcript, count=1).strip()
         words = self._speech_words(transcript)
         if self._voice_invalid(generation) or not words or len(transcript) > 512:
