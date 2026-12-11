@@ -1,5 +1,6 @@
 package com.jarvis.companion;
 
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -13,9 +14,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.telecom.Call;
 import android.telecom.CallAudioState;
 import android.telecom.InCallService;
+import android.telecom.TelecomManager;
 import android.util.Log;
 import android.telecom.VideoProfile;
 
@@ -86,6 +89,7 @@ public final class JarvisInCallService
             new CopyOnWriteArrayList<>();
 
     private static volatile Call currentCall;
+    private Call presentedOnLockScreen;
 
     // All keypad operations and Telecom callbacks run on the main thread.
     private static final Handler dtmfHandler = new Handler(Looper.getMainLooper());
@@ -270,6 +274,9 @@ public final class JarvisInCallService
     @Override
     public void onCallRemoved(Call call) {
         if (call != null) {
+            if (call == presentedOnLockScreen) {
+                presentedOnLockScreen = null;
+            }
             if (call == dtmfTarget) {
                 stopDtmf();
             }
@@ -1419,7 +1426,8 @@ public final class JarvisInCallService
     }
 
     private void showCallNotification() {
-        if (currentCall == null) {
+        Call call = currentCall;
+        if (call == null) {
             return;
         }
 
@@ -1428,7 +1436,7 @@ public final class JarvisInCallService
             return;
         }
         ensureNotificationChannel(manager);
-        int state = currentState();
+        int state = call.getState();
         boolean ringing = state == Call.STATE_RINGING || state == Call.STATE_SIMULATED_RINGING;
 
         PendingIntent contentIntent =
@@ -1512,6 +1520,7 @@ public final class JarvisInCallService
                     personBuilder.build(), rejectIntent, answerIntent));
             try {
                 manager.notify(NOTIFICATION_ID, builder.build());
+                presentLockedIncomingCall(call, manager);
                 return;
             } catch (IllegalArgumentException rejected) {
                 // Some devices reject CallStyle outside a foreground service.
@@ -1527,33 +1536,57 @@ public final class JarvisInCallService
         }
 
         manager.notify(NOTIFICATION_ID, builder.build());
+        if (fullScreen) {
+            presentLockedIncomingCall(call, manager);
+        }
+    }
+
+    private void presentLockedIncomingCall(Call call, NotificationManager manager) {
+        if (call == presentedOnLockScreen || !manager.areNotificationsEnabled()
+                || manager.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL) {
+            return;
+        }
+        NotificationChannel channel = manager.getNotificationChannel(CHANNEL_ID);
+        if (channel == null || channel.getImportance() < NotificationManager.IMPORTANCE_HIGH) {
+            return;
+        }
+        KeyguardManager keyguard = getSystemService(KeyguardManager.class);
+        PowerManager power = getSystemService(PowerManager.class);
+        boolean lockedOrAsleep = (keyguard != null && keyguard.isKeyguardLocked())
+                || (power != null && !power.isInteractive());
+        TelecomManager telecom = getSystemService(TelecomManager.class);
+        if (!lockedOrAsleep || telecom == null || !getPackageName().equals(telecom.getDefaultDialerPackage())) {
+            return;
+        }
+
+        // Telecom authorizes background activity starts for its bound dialer UI.
+        presentedOnLockScreen = call;
+        try {
+            startActivity(callUiIntent("OPEN_LOCKED_INCOMING"));
+            Log.i(LOG_TAG, "Requested locked incoming call UI through Telecom");
+        } catch (SecurityException blocked) {
+            Log.w(LOG_TAG, "Telecom did not allow the locked incoming call UI");
+        }
     }
 
     private PendingIntent callUiPendingIntent(
             String action,
             int requestCode
     ) {
-        Intent intent =
-                new Intent(
-                        this,
-                        JarvisCallActivity.class
-                );
-
-        intent.setAction(action);
-
-        intent.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK
-                        | Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        | Intent.FLAG_ACTIVITY_CLEAR_TOP
-        );
-
         return PendingIntent.getActivity(
                 this,
                 requestCode,
-                intent,
+                callUiIntent(action),
                 PendingIntent.FLAG_UPDATE_CURRENT
                         | PendingIntent.FLAG_IMMUTABLE
         );
+    }
+
+    private Intent callUiIntent(String action) {
+        return new Intent(this, JarvisCallActivity.class)
+                .setAction(action)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        | Intent.FLAG_ACTIVITY_CLEAR_TOP);
     }
 
     static boolean allowsFullScreenAlerts(NotificationManager manager) {
