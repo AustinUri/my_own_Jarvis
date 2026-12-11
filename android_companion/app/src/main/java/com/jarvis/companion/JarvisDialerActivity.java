@@ -1874,6 +1874,10 @@ public final class JarvisDialerActivity extends Activity {
             }
         }
         if (!addCallMode && row != null && defaultDialer()) {
+            labels.add("Private recordings");
+            actions.add(() -> startActivity(new Intent(this, CallRecordingsActivity.class)
+                    .putExtra(CallRecordingsActivity.CALL_ID, row.id)
+                    .putExtra(CallRecordingsActivity.CALL_DATE, row.date)));
             labels.add("Delete this recent entry"); actions.add(() -> confirmRemove(row));
         }
         if (actions.isEmpty()) { notice("No actions are available for this caller."); return; }

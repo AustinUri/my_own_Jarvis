@@ -56,7 +56,7 @@ final class WhisperTurn {
                 listener.decoding();
                 long start = SystemClock.elapsedRealtime();
                 if (model == 0) {
-                    File asset = installModel();
+                    File asset = installModel(context);
                     if (generation.get() != job) return;
                     model = WhisperJNI.INSTANCE.nativeLoadModel(asset.getAbsolutePath());
                     if (model == 0) throw new IOException("Whisper model did not load");
@@ -119,7 +119,7 @@ final class WhisperTurn {
         }
     }
 
-    private File installModel() throws IOException {
+    static File installModel(Context context) throws IOException {
         File modelFile = new File(context.getNoBackupFilesDir(), ASSET);
         if (modelFile.length() == MODEL_BYTES) return modelFile;
         File pending = File.createTempFile("whisper-model-", ".part", context.getNoBackupFilesDir());
@@ -133,7 +133,7 @@ final class WhisperTurn {
         }
     }
 
-    private static void writeWav(File file, short[] pcm, int count) throws IOException {
+    static void writeWav(File file, short[] pcm, int count) throws IOException {
         ByteBuffer bytes = ByteBuffer.allocate(44 + count * 2).order(ByteOrder.LITTLE_ENDIAN);
         bytes.putInt(0x46464952).putInt(36 + count * 2).putInt(0x45564157)
                 .putInt(0x20746d66).putInt(16).putShort((short) 1).putShort((short) 1)

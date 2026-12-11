@@ -308,6 +308,10 @@ public class MainActivity extends Activity {
         callDiagnostics.setOnClickListener(v -> startActivity(
                 new Intent(this, CarrierCallDiagnosticsActivity.class)));
         settings.addView(callDiagnostics);
+        Button recordings = new Button(this);
+        recordings.setText("Private call recordings");
+        recordings.setOnClickListener(v -> startActivity(new Intent(this, CallRecordingsActivity.class)));
+        settings.addView(recordings);
         Button androidSettings = new Button(this);
         androidSettings.setText(R.string.phone_android_settings);
         androidSettings.setOnClickListener(v -> new AlertDialog.Builder(this)

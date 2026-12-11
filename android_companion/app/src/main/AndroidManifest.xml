@@ -87,6 +87,14 @@
             android:exported="false" />
 
         <activity android:name=".CarrierCallDiagnosticsActivity" android:exported="false" />
+        <activity android:name=".CallRecordingsActivity" android:exported="false" />
+        <activity android:name=".CallRecordingShareActivity" android:exported="true" android:label="Import into JARVIS">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
         <activity android:name=".JarvisContactEditorActivity" android:exported="false" />
         <activity android:name=".JarvisManagementActivity" android:exported="false" />
         <activity android:name=".JarvisMonitoringActivity" android:exported="false" />
