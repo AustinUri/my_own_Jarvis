@@ -15,11 +15,11 @@ router = APIRouter(prefix='/api/v1/command-deck')
 HOST = 'uri-windows'
 DEVICE = r'^[A-Za-z0-9._-]{1,64}$'
 Action = Literal['calculator', 'notepad', 'youtube', 'steam', 'play-pause', 'previous', 'next', 'mute',
-                 'power-saving-status', 'power-saving-enter', 'power-saving-exit']
+                 'power-saving-status', 'power-saving-enter', 'power-saving-exit', 'display-off', 'display-on']
 ACTIONS = frozenset(get_args(Action))
 HOST_ISSUES = frozenset({'no-active-console', 'desktop-unavailable', 'desktop-locked',
                          'not-installed-or-unsupported', 'expired', 'launch-failed',
-                         'power-plan-unavailable', 'power-plan-unconfirmed', 'power-plan-changed'})
+                         'power-plan-unavailable', 'power-plan-unconfirmed', 'power-plan-changed', 'display-request-failed'})
 
 
 class Command(BaseModel):

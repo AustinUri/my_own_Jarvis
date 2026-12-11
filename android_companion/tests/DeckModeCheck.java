@@ -5,7 +5,11 @@ import java.time.LocalDateTime;
 /** Dependency-free check for the Android Deck registry. Run with assertions enabled. */
 public final class DeckModeCheck {
     public static void main(String[] args) {
-        assert DeckMode.values().length == 19; // Eighteen requested modes plus the existing General workspace.
+        assert DeckMode.values().length == 23; // Eighteen original modes, four additions and General.
+        assert DeckMode.WORK.allowsShortcut("notepad");
+        assert DeckMode.PERSONAL.allowsShortcut("youtube");
+        assert DeckMode.CONTENT_CREATOR.allowsShortcut("steam");
+        assert DeckMode.TRADING.surface == DeckMode.Surface.MONITORING;
         assert DeckMode.fromStored("GAMING") == DeckMode.GAMING;
         assert DeckMode.fromStored("LOCKDOWN") == DeckMode.GENERAL;
         assert DeckMode.fromStored("unknown") == DeckMode.GENERAL;

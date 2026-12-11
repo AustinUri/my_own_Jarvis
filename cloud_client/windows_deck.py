@@ -7,6 +7,7 @@ import subprocess
 
 
 MEDIA = {'mute': 0xAD, 'next': 0xB0, 'previous': 0xB1, 'play-pause': 0xB3}
+DISPLAY_POWER = {'display-off': 2, 'display-on': -1}
 YOUTUBE = 'https://www.youtube.com/'
 
 
@@ -82,6 +83,9 @@ def run(payload):
     finally:
         user.CloseDesktop(handle)
 
+    if isinstance(action, str) and action in DISPLAY_POWER:
+        posted = ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, DISPLAY_POWER[action])
+        return {'ok': True} if posted else {'ok': False, 'reason': 'display-request-failed'}
     from cloud_client.windows_power import ACTIONS as POWER_ACTIONS, run as power_action
     if action in POWER_ACTIONS:
         return power_action(action)
@@ -95,7 +99,7 @@ def run(payload):
     if opera:
         destinations['youtube'] = opera
     if action == 'catalog':
-        return {'ok': True, 'actions': [*destinations, *MEDIA]}
+        return {'ok': True, 'actions': [*destinations, *MEDIA, *DISPLAY_POWER]}
     if isinstance(action, str) and action in destinations:
         if action == 'youtube':
             subprocess.Popen([destinations[action], YOUTUBE])

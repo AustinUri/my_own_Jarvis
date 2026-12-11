@@ -80,7 +80,7 @@ Verify actual launches from Samsung, not merely command acknowledgments.
 
 ### Customization
 
-Implement searchable Action Library, editable buttons, actual app icons, sizes, colors, folders, pages, drag-and-drop, profiles, custom layouts, visual Macro Builder and workflow scheduling.
+Implement searchable Action Library, editable buttons, actual app icons, sizes, colors, folders, pages, drag-and-drop, mode layouts, visual Macro Builder and workflow scheduling.
 
 Add Button must use typed actions and validated parameter forms with selectable supported targets.
 
@@ -116,9 +116,16 @@ Avoid focus stealing, unsolicited desktop interaction and unnecessary continuous
 
 ## PHASE 4 — Modes and activation
 
-Keep Work, Personal and Business profiles separate from operational modes.
+Use one Mode selector for operational behavior, application shortcuts, layout, preferences and automation. Retain Controls and Monitor as independent views. Keep Owner, Admin and Guest authentication and grants in the existing security layer.
 
-Implement all 18 operational modes:
+Preserve the existing 18 operational modes and General. Add four built-in modes:
+
+- Personal — personal shortcuts and layout.
+- Work — work layout, shortcuts and Business Center.
+- Content Creator — creator shortcuts and media controls.
+- Trading — trading shortcuts and Windows monitoring.
+
+Continue the original mode capabilities:
 
 - Gaming — game shortcuts, communications and performance.
 - Developer — coding tools, projects and agent monitoring.
@@ -127,7 +134,7 @@ Implement all 18 operational modes:
 - Entertainment — media and playback.
 - System — Windows management.
 - Focus — configurable distraction reduction.
-- Sleep — dimmed clock, quiet notifications and PC power controls.
+- Sleep — quiet Deck and confirmed Windows display off/on through the paired worker. Complete the dimmed clock, alarm and notification controls, separately authorized PC sleep, workload handling and supported Wake-on-LAN.
 - Away — remote access, alerts and approvals.
 - Meeting — supported audio/video controls.
 - Presentation — slide and monitor controls.
@@ -139,11 +146,7 @@ Implement all 18 operational modes:
 - Lockdown — security restrictions.
 - Custom — user-defined layouts and actions.
 
-Preserve existing Controls and read-only Monitor views.
-
-Modes must have meaningful layouts and behavior, not identical screens with different names.
-
-Support manual switching, optional foreground-application-based suggestions, reversible settings and explicit confirmation for impactful changes.
+Support explicit manual entry and exit actions, custom creation, editing, duplication and deletion. Migrate existing profile slots, macros, names and default behavior while retaining legacy settings for recovery. Daily schedules currently apply layout and preferences while Deck is open. Keep side effects on explicit confirmation until automation grants and recovery are verified. Add optional foreground-application-based suggestions and reversible settings as supported. Mode selection never changes authentication, grants or Owner/MFA policy.
 
 Activation methods:
 

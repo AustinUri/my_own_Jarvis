@@ -9,6 +9,10 @@ import java.time.LocalDateTime;
 /** Local Deck behavior. The Windows worker and Oracle still authorize each action. */
 enum DeckMode {
     GENERAL("General", "All current Deck controls.", 30, true, null, true),
+    PERSONAL("Personal", "Personal layout and shortcuts.", 30, true, null, true),
+    WORK("Work", "Work layout and shortcuts.", 30, true, Surface.BUSINESS, true),
+    CONTENT_CREATOR("Content Creator", "Media controls and creator shortcuts.", 30, true, null, true),
+    TRADING("Trading", "Trading layout and Windows monitoring.", 15, false, Surface.MONITORING, true),
     GAMING("Gaming", "Steam and hardware readings. Game discovery and FPS need Windows providers.",
             15, true, null, true, "steam"),
     DEVELOPER("Developer", "Open Agent Monitoring. IDE, terminal and project commands need scoped Windows actions.",
@@ -22,7 +26,7 @@ enum DeckMode {
             15, false, Surface.MONITORING, true, "calculator", "notepad"),
     FOCUS("Focus", "Run a local focus timer with Windows shortcuts hidden.",
             0, false, null, true),
-    SLEEP("Sleep", "Quiet Deck with Windows shortcuts hidden. PC power and alarms use their own settings.",
+    SLEEP("Sleep", "Quiet Deck with explicit Windows display controls.",
             0, false, null, true),
     AWAY("Away", "Open paired device monitoring. Interactive Windows commands are hidden in this mode.",
             60, false, Surface.MONITORING, true),
@@ -70,16 +74,22 @@ enum DeckMode {
     }
 
     static DeckMode fromStored(String name) {
+        DeckMode mode = definition(name, GENERAL);
+        return mode.supported ? mode : GENERAL;
+    }
+
+    static DeckMode definition(String name, DeckMode fallback) {
         if (name != null) {
             for (DeckMode mode : values()) {
-                if (mode.name().equals(name)) return mode.supported ? mode : GENERAL;
+                if (mode.name().equals(name)) return mode;
             }
         }
-        return GENERAL;
+        return fallback;
     }
 
     boolean allowsShortcut(String shortcut) {
-        return supported && (this == GENERAL || this == CUSTOM || shortcuts.contains(shortcut));
+        return supported && (this == GENERAL || this == CUSTOM || this == PERSONAL || this == WORK
+                || this == CONTENT_CREATOR || this == TRADING || shortcuts.contains(shortcut));
     }
 
     static long scheduleWindow(LocalDateTime now, int start, int end) {
