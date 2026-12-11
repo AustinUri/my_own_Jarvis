@@ -2,6 +2,7 @@ package com.jarvis.companion;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -15,6 +16,10 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -56,6 +61,17 @@ final class CommandDeckView {
     private JSONObject lastSample;
     private final Runnable poll = this::refresh;
     private final Runnable focusTick = this::renderModeDetails;
+    private DeckMode displayedMode;
+    private final Runnable scheduleTick = new Runnable() {
+        @Override public void run() {
+            if (!active) return;
+            if (mode() != displayedMode) {
+                render();
+                scheduleRefresh();
+            }
+            if (settings.contains("scheduleMode")) root.postDelayed(this, 10_000);
+        }
+    };
 
     CommandDeckView(Activity activity, LinearLayout root, PhoneApiClient api,
                     Consumer<DeckMode.Surface> openSurface, Runnable openMixer) {
@@ -212,11 +228,13 @@ final class CommandDeckView {
         if (this.active == active) return;
         this.active = active;
         if (active) {
-            renderModeDetails();
+            render();
+            scheduleTick.run();
             refresh();
         } else {
             root.removeCallbacks(poll);
             root.removeCallbacks(focusTick);
+            root.removeCallbacks(scheduleTick);
         }
     }
 
@@ -258,16 +276,30 @@ final class CommandDeckView {
                                 .setPositiveButton(android.R.string.ok, null).show();
                         return;
                     }
-                    settings.edit().putString("operationMode", selected.name()).apply();
-                    if (selected != DeckMode.FOCUS) settings.edit().remove("focusUntil").apply();
+                    SharedPreferences.Editor edit = settings.edit().putString("operationMode", selected.name());
+                    long window = scheduledWindow();
+                    if (window != Long.MIN_VALUE) edit.putLong("overrideWindow", window);
+                    if (selected != DeckMode.FOCUS) edit.remove("focusUntil");
+                    edit.apply();
                     render();
                     scheduleRefresh();
                 }).show();
     }
 
     private DeckMode mode() {
+        long window = scheduledWindow();
+        if (window != Long.MIN_VALUE && settings.getLong("overrideWindow", Long.MIN_VALUE) != window) {
+            DeckMode scheduled = DeckMode.fromStored(settings.getString("scheduleMode", ""));
+            if (canActivate(scheduled)) return scheduled;
+        }
         DeckMode saved = DeckMode.fromStored(settings.getString("operationMode", DeckMode.GENERAL.name()));
         return canActivate(saved) ? saved : DeckMode.GENERAL;
+    }
+
+    private long scheduledWindow() {
+        if (!settings.contains("scheduleMode")) return Long.MIN_VALUE;
+        return DeckMode.scheduleWindow(LocalDateTime.now(), settings.getInt("scheduleStart", -1),
+                settings.getInt("scheduleEnd", -1));
     }
 
     private boolean canActivate(DeckMode mode) {
@@ -288,7 +320,8 @@ final class CommandDeckView {
         DeckMode current = mode();
         String prefix = "mode-" + current.name();
         new AlertDialog.Builder(activity).setTitle(current.label + " settings")
-                .setItems(new String[]{"Automatic refresh", "Visible shortcuts", "Reset mode settings"}, (dialog, which) -> {
+                .setItems(new String[]{"Automatic refresh", "Visible shortcuts", "Daily mode schedule",
+                        "Reset mode settings"}, (dialog, which) -> {
                     if (which == 0) {
                         int[] seconds = {15, 30, 60, 120, 0};
                         new AlertDialog.Builder(activity).setTitle("Automatic refresh")
@@ -300,6 +333,8 @@ final class CommandDeckView {
                                 }).show();
                     } else if (which == 1) {
                         configureShortcuts(current, prefix);
+                    } else if (which == 2) {
+                        configureSchedule(current);
                     } else {
                         SharedPreferences.Editor edit = settings.edit().remove(prefix + "-refresh");
                         for (String action : ACTIONS) edit.remove(prefix + "-" + action);
@@ -308,6 +343,51 @@ final class CommandDeckView {
                         scheduleRefresh();
                     }
                 }).show();
+    }
+
+    private void configureSchedule(DeckMode target) {
+        String summary = target.label + " will become active during the chosen hours whenever Deck is open. "
+                + "The prior mode returns after the window. Choosing a mode manually overrides the current window.";
+        AlertDialog.Builder dialog = new AlertDialog.Builder(activity).setTitle("Daily mode schedule")
+                .setMessage(summary).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Set hours", (confirmation, button) -> pickScheduleStart(target));
+        if (settings.contains("scheduleMode")) {
+            dialog.setNeutralButton("Remove schedule", (confirmation, button) -> {
+                settings.edit().remove("scheduleMode").remove("scheduleStart").remove("scheduleEnd")
+                        .remove("overrideWindow").apply();
+                root.removeCallbacks(scheduleTick);
+                render();
+                scheduleRefresh();
+            });
+        }
+        dialog.show();
+    }
+
+    private void pickScheduleStart(DeckMode target) {
+        int start = settings.getInt("scheduleStart", 9 * 60);
+        boolean clock24 = android.text.format.DateFormat.is24HourFormat(activity);
+        TimePickerDialog picker = new TimePickerDialog(activity, (view, hour, minute) -> {
+            int first = hour * 60 + minute;
+            int end = settings.getInt("scheduleEnd", 17 * 60);
+            TimePickerDialog finish = new TimePickerDialog(activity, (input, endHour, endMinute) -> {
+                int last = endHour * 60 + endMinute;
+                if (first == last) {
+                    outcome.setText("Choose different start and end times.");
+                    outcome.setVisibility(View.VISIBLE);
+                    return;
+                }
+                settings.edit().putString("scheduleMode", target.name()).putInt("scheduleStart", first)
+                        .putInt("scheduleEnd", last).remove("overrideWindow").apply();
+                root.removeCallbacks(scheduleTick);
+                render();
+                scheduleRefresh();
+                scheduleTick.run();
+            }, end / 60, end % 60, clock24);
+            finish.setTitle("Schedule end");
+            finish.show();
+        }, start / 60, start % 60, clock24);
+        picker.setTitle("Schedule start");
+        picker.show();
     }
 
     private void configureShortcuts(DeckMode current, String prefix) {
@@ -404,6 +484,7 @@ final class CommandDeckView {
     private void render() {
         boolean monitor = monitorOnly();
         DeckMode mode = mode();
+        displayedMode = mode;
         profileButton.setText("Profile\n" + (profile() == 0 ? "Work" : "Personal"));
         modeButton.setText("Mode\n" + mode.label);
         viewButton.setText("View\n" + (monitor ? "Monitor" : "Controls"));
@@ -454,6 +535,17 @@ final class CommandDeckView {
         int secondsBetweenUpdates = refreshSeconds(current);
         String detail = current.detail + "\n" + (secondsBetweenUpdates == 0
                 ? "Manual refresh" : "Refresh every " + secondsBetweenUpdates + " seconds");
+        if (settings.contains("scheduleMode")) {
+            DeckMode target = DeckMode.fromStored(settings.getString("scheduleMode", ""));
+            int start = settings.getInt("scheduleStart", 0), end = settings.getInt("scheduleEnd", 0);
+            DateTimeFormatter clock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT);
+            detail += "\nDaily " + target.label + " · " + LocalTime.of(start / 60, start % 60).format(clock)
+                    + "–" + LocalTime.of(end / 60, end % 60).format(clock);
+            long window = scheduledWindow();
+            if (window != Long.MIN_VALUE && settings.getLong("overrideWindow", Long.MIN_VALUE) == window) {
+                detail += " · Overridden";
+            }
+        }
         if (focus && remaining > 0) {
             long seconds = (remaining + 999) / 1000;
             detail = detail + "\n" + String.format(java.util.Locale.getDefault(), "%d:%02d remaining",
@@ -515,6 +607,9 @@ final class CommandDeckView {
             try {
                 for (int index : steps) {
                     if (!active) throw new IllegalStateException("Deck is closed.");
+                    if (monitorOnly() || !showsShortcut(mode(), index)) {
+                        throw new IllegalStateException("The current mode no longer allows this action.");
+                    }
                     JSONObject reply = api.commandDeck(new JSONObject().put("action", ACTIONS[index]));
                     if (!reply.optBoolean("ok") || !ACTIONS[index].equals(reply.optString("action"))
                             || !"acknowledged".equals(reply.optString("state"))) {

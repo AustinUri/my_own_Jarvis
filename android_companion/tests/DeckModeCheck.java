@@ -1,5 +1,7 @@
 package com.jarvis.companion;
 
+import java.time.LocalDateTime;
+
 /** Dependency-free check for the Android Deck registry. Run with assertions enabled. */
 public final class DeckModeCheck {
     public static void main(String[] args) {
@@ -17,6 +19,14 @@ public final class DeckModeCheck {
         assert !DeckMode.PRIVACY.supported;
         assert DeckMode.BUSINESS.surface == DeckMode.Surface.BUSINESS;
         assert DeckMode.RECOVERY.surface == DeckMode.Surface.ADMIN;
+        LocalDateTime morning = LocalDateTime.of(2026, 12, 11, 7, 30);
+        long day = morning.toLocalDate().toEpochDay();
+        assert DeckMode.scheduleWindow(morning, 7 * 60, 8 * 60) == day;
+        assert DeckMode.scheduleWindow(morning, 8 * 60, 9 * 60) == Long.MIN_VALUE;
+        assert DeckMode.scheduleWindow(morning.withHour(22), 22 * 60, 8 * 60) == day;
+        assert DeckMode.scheduleWindow(morning, 22 * 60, 8 * 60) == day - 1;
+        assert DeckMode.scheduleWindow(morning.withHour(8), 22 * 60, 8 * 60) == Long.MIN_VALUE;
+        assert DeckMode.scheduleWindow(morning, 480, 480) == Long.MIN_VALUE;
         System.out.println("Deck registry checks passed.");
     }
 }

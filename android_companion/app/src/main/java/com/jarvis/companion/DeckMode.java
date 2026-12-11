@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.time.LocalDateTime;
 
 /** Local Deck behavior. The Windows worker and Oracle still authorize each action. */
 enum DeckMode {
@@ -79,5 +80,14 @@ enum DeckMode {
 
     boolean allowsShortcut(String shortcut) {
         return supported && (this == GENERAL || this == CUSTOM || shortcuts.contains(shortcut));
+    }
+
+    static long scheduleWindow(LocalDateTime now, int start, int end) {
+        if (start < 0 || start >= 1440 || end < 0 || end >= 1440 || start == end) return Long.MIN_VALUE;
+        int minute = now.getHour() * 60 + now.getMinute();
+        long day = now.toLocalDate().toEpochDay();
+        if (start < end) return minute >= start && minute < end ? day : Long.MIN_VALUE;
+        if (minute >= start) return day;
+        return minute < end ? day - 1 : Long.MIN_VALUE;
     }
 }
