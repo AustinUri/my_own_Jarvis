@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 /** Local Deck behavior. The Windows worker and Oracle still authorize each action. */
 enum DeckMode {
@@ -99,5 +100,11 @@ enum DeckMode {
         if (start < end) return minute >= start && minute < end ? day : Long.MIN_VALUE;
         if (minute >= start) return day;
         return minute < end ? day - 1 : Long.MIN_VALUE;
+    }
+
+    static boolean scheduleExitExpired(LocalDateTime now, long window, int start, int end) {
+        if (window == Long.MIN_VALUE || start < 0 || start >= 1440 || end < 0 || end >= 1440) return true;
+        return now.isAfter(LocalDate.ofEpochDay(window).plusDays(end < start ? 1 : 0)
+                .atStartOfDay().plusMinutes(end + 2L));
     }
 }

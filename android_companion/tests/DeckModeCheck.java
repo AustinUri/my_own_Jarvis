@@ -31,6 +31,9 @@ public final class DeckModeCheck {
         assert DeckMode.scheduleWindow(morning, 22 * 60, 8 * 60) == day - 1;
         assert DeckMode.scheduleWindow(morning.withHour(8), 22 * 60, 8 * 60) == Long.MIN_VALUE;
         assert DeckMode.scheduleWindow(morning, 480, 480) == Long.MIN_VALUE;
+        assert !DeckMode.scheduleExitExpired(morning.withHour(8).withMinute(1), day, 420, 480);
+        assert DeckMode.scheduleExitExpired(morning.withHour(8).withMinute(3), day, 420, 480);
+        assert !DeckMode.scheduleExitExpired(morning.withHour(8).withMinute(1), day - 1, 1320, 480);
         System.out.println("Deck registry checks passed.");
     }
 }

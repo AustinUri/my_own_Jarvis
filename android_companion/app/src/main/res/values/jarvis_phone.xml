@@ -16,6 +16,7 @@
     <string name="deck_error_rate">Too many Windows actions. Wait a few minutes before trying again.</string>
     <string name="deck_error_expired">The command expired before Windows could run it.</string>
     <string name="deck_error_unconfirmed">Windows did not confirm the action. Check the PC before trying again.</string>
+    <string name="deck_error_display_request">Windows refused the display request. Check the interactive desktop.</string>
     <string name="deck_error_install">Windows could not open this target. Check that it is installed on the PC.</string>
     <string name="deck_error_action">Windows rejected the action. Refresh the Deck and check the PC.</string>
     <string name="deck_tile_disabled">See connection status</string>

@@ -16,6 +16,7 @@
     <string name="deck_error_rate">נשלחו יותר מדי פעולות ל־Windows. יש להמתין כמה דקות לפני ניסיון נוסף.</string>
     <string name="deck_error_expired">תוקף הפעולה פג לפני ש־Windows הספיק לבצע אותה.</string>
     <string name="deck_error_unconfirmed">Windows לא אישר את הפעולה. יש לבדוק את המחשב לפני ניסיון נוסף.</string>
+    <string name="deck_error_display_request">Windows דחה את בקשת התצוגה. יש לבדוק את שולחן העבודה הפעיל.</string>
     <string name="deck_error_install">Windows לא הצליח לפתוח את היעד. יש לבדוק שהוא מותקן במחשב.</string>
     <string name="deck_error_action">Windows דחה את הפעולה. יש לרענן את לוח הפיקוד ולבדוק את המחשב.</string>
     <string name="deck_tile_disabled">יש לבדוק את מצב החיבור</string>

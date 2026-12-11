@@ -72,6 +72,7 @@ final class CommandDeckView {
                 render();
                 scheduleRefresh();
             }
+            runScheduledTransition();
             if (settings.contains("scheduleMode")) root.postDelayed(this, 10_000);
         }
     };
@@ -228,6 +229,7 @@ final class CommandDeckView {
             case "rate-limited" -> R.string.deck_error_rate;
             case "expired" -> R.string.deck_error_expired;
             case "unconfirmed" -> R.string.deck_error_unconfirmed;
+            case "display-request-failed" -> R.string.deck_error_display_request;
             case "not-installed-or-unsupported", "launch-failed" -> R.string.deck_error_install;
             default -> R.string.deck_error_action;
         });
@@ -286,6 +288,11 @@ final class CommandDeckView {
             actions.add(() -> new AlertDialog.Builder(activity).setTitle("Delete " + current.label() + "?")
                     .setMessage("This removes the custom mode, its layout and any schedule that selects it.")
                     .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Delete", (dialog, which) -> {
+                        if (current.id().equals(settings.getString("scheduleMode", ""))
+                                && settings.contains("schedulePendingExit")) {
+                            showOutcome("Finish this mode’s scheduled exit before deleting it.");
+                            return;
+                        }
                         modes.delete(current);
                         render();
                         scheduleRefresh();
@@ -325,15 +332,23 @@ final class CommandDeckView {
         }
         if (commands.isEmpty()) {
             persistMode(selected);
+            if (monitorOnly() && (!transitionAction(current, "exit").isEmpty()
+                    || !transitionAction(selected, "enter").isEmpty()))
+                showOutcome("Monitor view changed the layout. Switch to Controls to run Windows actions.");
             return;
         }
         StringBuilder summary = new StringBuilder();
         for (String command : commands) summary.append(actionLabel(command)).append('\n');
-        new AlertDialog.Builder(activity).setTitle("Switch to " + selected.label() + "?")
+        AlertDialog.Builder confirmation = new AlertDialog.Builder(activity).setTitle("Switch to " + selected.label() + "?")
                 .setMessage(summary.toString())
                 .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton("Switch layout only", (dialog, which) -> persistMode(selected))
-                .setPositiveButton("Run and switch", (dialog, which) -> runModeActions(commands, selected)).show();
+                .setPositiveButton("Run and switch", (dialog, which) -> runModeActions(commands, selected, () -> {
+                    if (commands.contains(settings.getString("schedulePendingExit", "")))
+                        settings.edit().remove("schedulePendingExit").apply();
+                }));
+        if (!commands.contains("display-off"))
+            confirmation.setNeutralButton("Switch layout only", (dialog, which) -> persistMode(selected));
+        confirmation.show();
     }
 
     private void persistMode(DeckModes.Mode selected) {
@@ -471,6 +486,10 @@ final class CommandDeckView {
     }
 
     private void runModeActions(List<String> commands, DeckModes.Mode selected) {
+        runModeActions(commands, selected, null);
+    }
+
+    private void runModeActions(List<String> commands, DeckModes.Mode selected, Runnable onAccepted) {
         if (busy || !active || monitorOnly()) return;
         for (String action : commands) {
             if (!available.contains(action)) {
@@ -506,6 +525,7 @@ final class CommandDeckView {
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 busy = false;
+                if (count == commands.size() && onAccepted != null) onAccepted.run();
                 if (count == commands.size() && selected != null) persistMode(selected);
                 else render();
                 showOutcome(result);
@@ -514,8 +534,12 @@ final class CommandDeckView {
     }
 
     private void configureSchedule(DeckModes.Mode target) {
+        if (settings.contains("schedulePendingExit")) {
+            showOutcome("Finish the current scheduled exit before editing or removing its schedule.");
+            return;
+        }
         String summary = target.label() + " will become active during the chosen hours whenever Deck is open. "
-                + "The prior mode returns after the window. Scheduled changes only apply the layout and preferences. "
+                + "The prior mode returns after the window. You can authorize the listed Windows actions after choosing hours. "
                 + "Choosing a mode manually overrides the current window.";
         AlertDialog.Builder dialog = new AlertDialog.Builder(activity).setTitle("Daily mode schedule")
                 .setMessage(summary).setNegativeButton(android.R.string.cancel, null)
@@ -523,7 +547,8 @@ final class CommandDeckView {
         if (settings.contains("scheduleMode")) {
             dialog.setNeutralButton("Remove schedule", (confirmation, button) -> {
                 settings.edit().remove("scheduleMode").remove("scheduleStart").remove("scheduleEnd")
-                        .remove("overrideWindow").apply();
+                        .remove("overrideWindow").remove("scheduleEntryAction").remove("scheduleExitAction")
+                        .remove("scheduleAttempt").apply();
                 root.removeCallbacks(scheduleTick);
                 render();
                 scheduleRefresh();
@@ -545,18 +570,84 @@ final class CommandDeckView {
                     outcome.setVisibility(View.VISIBLE);
                     return;
                 }
-                settings.edit().putString("scheduleMode", target.id()).putInt("scheduleStart", first)
-                        .putInt("scheduleEnd", last).remove("overrideWindow").apply();
-                root.removeCallbacks(scheduleTick);
-                render();
-                scheduleRefresh();
-                scheduleTick.run();
+                String entry = transitionAction(target, "enter"), exit = transitionAction(target, "exit");
+                if (entry.isEmpty() && exit.isEmpty()) saveSchedule(target, first, last, "", "");
+                else new AlertDialog.Builder(activity).setTitle("Authorize scheduled Windows actions?")
+                        .setMessage("Runs only while Deck is open in Controls view on the paired PC.\n"
+                                + "Entry: " + actionLabel(entry) + "\nExit: " + actionLabel(exit))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setNeutralButton("Layout only", (dialog, button) -> saveSchedule(target, first, last, "", ""))
+                        .setPositiveButton("Authorize schedule",
+                                (dialog, button) -> saveSchedule(target, first, last, entry, exit)).show();
             }, end / 60, end % 60, clock24);
             finish.setTitle("Schedule end");
             finish.show();
         }, start / 60, start % 60, clock24);
         picker.setTitle("Schedule start");
         picker.show();
+    }
+
+    private void saveSchedule(DeckModes.Mode target, int start, int end, String entry, String exit) {
+        settings.edit().putString("scheduleMode", target.id()).putInt("scheduleStart", start)
+                .putInt("scheduleEnd", end).putString("scheduleEntryAction", entry)
+                .putString("scheduleExitAction", exit).remove("overrideWindow").remove("scheduleAttempt").apply();
+        root.removeCallbacks(scheduleTick);
+        render();
+        scheduleRefresh();
+        scheduleTick.run();
+    }
+
+    private void runScheduledTransition() {
+        if (busy || monitorOnly() || !settings.contains("scheduleMode")) return;
+        long window = scheduledWindow();
+        long attempted = settings.getLong("scheduleAttempt", Long.MIN_VALUE);
+        boolean windowActive = window != Long.MIN_VALUE
+                && settings.getLong("overrideWindow", Long.MIN_VALUE) != window;
+        String pending = settings.getString("schedulePendingExit", "");
+        if (!pending.isEmpty() && (!windowActive || attempted != window)) {
+            int start = settings.getInt("scheduleStart", -1);
+            int end = settings.getInt("scheduleEnd", -1);
+            if (DeckMode.scheduleExitExpired(LocalDateTime.now(), attempted, start, end)) {
+                settings.edit().remove("schedulePendingExit").apply();
+                showOutcome("Scheduled exit expired. Run " + actionLabel(pending) + " manually if needed.");
+                return;
+            }
+            if (!available.contains(pending)) {
+                if (!refreshing) refresh();
+                return;
+            }
+            if (!settings.edit().remove("schedulePendingExit").commit()) {
+                showOutcome("Could not save the scheduled exit. No Windows action was sent.");
+                return;
+            }
+            runModeActions(List.of(pending), null, null);
+            return;
+        }
+        if (!windowActive || attempted == window) return;
+        DeckModes.Mode target = modes.get(settings.getString("scheduleMode", ""));
+        String entry = settings.getString("scheduleEntryAction", "");
+        String exit = settings.getString("scheduleExitAction", "");
+        if (entry.isEmpty() && exit.isEmpty()) return;
+        if ((!entry.isEmpty() && !entry.equals(transitionAction(target, "enter")))
+                || (!exit.isEmpty() && !exit.equals(transitionAction(target, "exit")))) {
+            showOutcome("Scheduled Windows actions changed. Authorize the schedule again in Mode settings.");
+            return;
+        }
+        if ((!entry.isEmpty() && !available.contains(entry)) || (!exit.isEmpty() && !available.contains(exit))) {
+            showOutcome("Scheduled Windows action unavailable. Waiting for the paired Windows worker.");
+            if (!refreshing) refresh();
+            return;
+        }
+        SharedPreferences.Editor receipt = settings.edit().putLong("scheduleAttempt", window);
+        // A lost display-off receipt can still leave a monitor dark.
+        if (!exit.isEmpty() && (entry.isEmpty() || "display-on".equals(exit))) receipt.putString("schedulePendingExit", exit);
+        if (!receipt.commit()) {
+            showOutcome("Could not save the schedule receipt. No Windows action was sent.");
+            return;
+        }
+        if (!entry.isEmpty()) runModeActions(List.of(entry), null, () -> {
+            if (!exit.isEmpty()) settings.edit().putString("schedulePendingExit", exit).apply();
+        });
     }
 
     private void configureShortcuts(DeckMode current, String prefix) {
@@ -714,6 +805,10 @@ final class CommandDeckView {
             long window = scheduledWindow();
             if (window != Long.MIN_VALUE && settings.getLong("overrideWindow", Long.MIN_VALUE) == window) {
                 detail += " · Overridden";
+            }
+            if (!settings.getString("scheduleEntryAction", "").isEmpty()
+                    || !settings.getString("scheduleExitAction", "").isEmpty()) {
+                detail += "\nWindows actions authorized · Controls view only";
             }
         }
         if (focus && remaining > 0) {

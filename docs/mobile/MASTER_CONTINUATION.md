@@ -146,7 +146,7 @@ Continue the original mode capabilities:
 - Lockdown — security restrictions.
 - Custom — user-defined layouts and actions.
 
-Support explicit manual entry and exit actions, custom creation, editing, duplication and deletion. Migrate existing profile slots, macros, names and default behavior while retaining legacy settings for recovery. Daily schedules currently apply layout and preferences while Deck is open. Keep side effects on explicit confirmation until automation grants and recovery are verified. Add optional foreground-application-based suggestions and reversible settings as supported. Mode selection never changes authentication, grants or Owner/MFA policy.
+Support explicit manual entry and exit actions, custom creation, editing, duplication and deletion. Migrate existing profile slots, macros, names and default behavior while retaining legacy settings for recovery. Daily schedules apply layout and preferences while Deck is open. Configured Windows actions require separate authorization in the schedule dialog, Controls view and the existing paired-device grant. Missed commands expire. Add optional foreground-application-based suggestions and reversible settings as supported. Mode selection never changes authentication, grants or Owner/MFA policy.
 
 Activation methods:
 
