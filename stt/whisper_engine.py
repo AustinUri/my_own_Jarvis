@@ -88,17 +88,29 @@ class WhisperEngine:
         max_seconds: float = 9.0,
         silence_seconds: float = 1.4,
         threshold: float | None = None,
-    ) -> tuple[str, str]:
-        wav_path = self.record_command(max_seconds=max_seconds, silence_seconds=silence_seconds, threshold=threshold)
-        text = self.transcribe(str(wav_path), command_mode=True)
-        return text, str(wav_path)
+        cancelled=None,
+        on_decode=None,
+    ) -> str:
+        wav_path = self.record_command(max_seconds=max_seconds, silence_seconds=silence_seconds,
+                                       threshold=threshold, cancelled=cancelled)
+        if wav_path is None:
+            return ''
+        try:
+            if cancelled and cancelled():
+                return ''
+            if on_decode:
+                on_decode()
+            return self.transcribe(str(wav_path), command_mode=True)
+        finally:
+            wav_path.unlink(missing_ok=True)
 
     def record_command(
         self,
         max_seconds: float = 9.0,
         silence_seconds: float = 1.4,
         threshold: float | None = None,
-    ) -> Path:
+        cancelled=None,
+    ) -> Path | None:
         import numpy as np
         import sounddevice as sd
 
@@ -111,7 +123,7 @@ class WhisperEngine:
         silence_blocks = max(2, int(silence_seconds / block_seconds))
         min_blocks = max(1, int(min_seconds / block_seconds))
         max_blocks = max(min_blocks + 3, int(max_seconds / block_seconds))
-        start_timeout_blocks = max(24, int(5.0 / block_seconds))
+        start_timeout_blocks = int(5.0 / block_seconds)
         preroll_blocks = max(2, int(preroll_seconds / block_seconds))
         device = resolve_input_device(self.mic_name)
 
@@ -121,8 +133,12 @@ class WhisperEngine:
         lead_in: list[np.ndarray] = []
 
         with sd.InputStream(samplerate=sample_rate, channels=1, dtype='int16', blocksize=blocksize, device=device) as stream:
-            for index in range(max_blocks):
-                data, _ = stream.read(blocksize)
+            for index in range(start_timeout_blocks + max_blocks):
+                if cancelled and cancelled():
+                    return None
+                data, overflow = stream.read(blocksize)
+                if overflow:
+                    return None
                 chunk = data.copy()
                 normalized = chunk.astype('float32') / 32768.0
                 rms = float((normalized ** 2).mean() ** 0.5)
@@ -136,7 +152,8 @@ class WhisperEngine:
                     if not speech_started:
                         speech_started = True
                         frames.extend(lead_in)
-                    frames.append(chunk)
+                    else:
+                        frames.append(chunk)
                     silent_after_speech = 0
                 else:
                     if speech_started:
@@ -144,18 +161,16 @@ class WhisperEngine:
                         silent_after_speech += 1
                         if len(frames) >= min_blocks and silent_after_speech >= silence_blocks:
                             break
-                    elif index >= start_timeout_blocks:
+                    elif index + 1 >= start_timeout_blocks:
                         break
+                if speech_started and len(frames) >= max_blocks:
+                    break
 
         if not frames:
-            frames = lead_in[-preroll_blocks:] if lead_in else []
-
-        audio = np.concatenate(frames, axis=0) if frames else np.zeros((0, 1), dtype='int16')
-
-        min_samples = int(sample_rate * min_seconds)
-        if audio.shape[0] < min_samples:
-            pad = np.zeros((min_samples - audio.shape[0], 1), dtype='int16')
-            audio = np.concatenate([audio, pad], axis=0)
+            return None
+        audio = np.concatenate(frames, axis=0)
+        if not self.has_speech(audio):
+            return None
 
         tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.wav')
         tmp_path = Path(tmp.name)
@@ -166,6 +181,13 @@ class WhisperEngine:
             wf.setframerate(sample_rate)
             wf.writeframes(audio.tobytes())
         return tmp_path
+
+    @staticmethod
+    def has_speech(pcm) -> bool:
+        from faster_whisper.vad import get_speech_timestamps
+
+        audio = pcm.reshape(-1).astype('float32') / 32768.0
+        return bool(get_speech_timestamps(audio, min_speech_duration_ms=240, speech_pad_ms=0))
 
     def transcribe(self, audio_path: str, command_mode: bool = False) -> str:
         backend = self._choose_backend()
@@ -196,9 +218,6 @@ class WhisperEngine:
             kwargs['language'] = 'en'
         elif self.language_mode == 'Hebrew':
             kwargs['language'] = 'he'
-        prompt = self._build_initial_prompt(command_mode)
-        if prompt:
-            kwargs['initial_prompt'] = prompt
         return kwargs
 
     def _transcribe_faster_whisper(self, audio_path: str, command_mode: bool) -> str:
@@ -235,23 +254,16 @@ class WhisperEngine:
                 f'whisper.cpp backend selected, but no model file was found for {self.model_name}. '
                 'Run scripts/setup_whisper_cpp_cpu.ps1 to build/download them, or switch back to faster-whisper.'
             )
-        out_base = Path(tempfile.NamedTemporaryFile(delete=False, suffix='').name)
-        out_txt = out_base.with_suffix('.txt')
-        cmd = [str(exe), '-m', str(model_file), '-f', str(audio_path), '-otxt', '-of', str(out_base), '-nt']
-        language_arg = self._language_arg()
-        if language_arg:
-            cmd.extend(['-l', language_arg])
-        if self.accent_assist_enabled:
-            prompt = self._build_initial_prompt(command_mode)
-            if prompt:
-                cmd.extend(['--prompt', prompt])
-        cmd.extend(['-t', str(max(4, (os.cpu_count() or 8) - 2))])
-        creationflags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-        subprocess.run(cmd, check=True, capture_output=True, text=True, creationflags=creationflags)
-        if out_txt.exists():
-            raw = out_txt.read_text(encoding='utf-8', errors='ignore')
-            return self._clean_whisper_cpp_text(raw)
-        return ''
+        with tempfile.TemporaryDirectory(prefix='jarvis-stt-') as folder:
+            out_base = Path(folder) / 'transcript'
+            out_txt = out_base.with_suffix('.txt')
+            cmd = [str(exe), '-m', str(model_file), '-f', str(audio_path), '-otxt', '-of', str(out_base), '-nt',
+                   '-l', self._language_arg() or 'auto', '-t', str(max(4, (os.cpu_count() or 8) - 2))]
+            if command_mode:
+                cmd.extend(['-mc', '0'])
+            creationflags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+            subprocess.run(cmd, check=True, capture_output=True, text=True, creationflags=creationflags)
+            return self._clean_whisper_cpp_text(out_txt.read_text(encoding='utf-8', errors='ignore')) if out_txt.exists() else ''
 
 
     def _clean_whisper_cpp_text(self, text: str) -> str:
@@ -337,28 +349,6 @@ class WhisperEngine:
 
     def active_backend_label(self) -> str:
         return self._backend or self._choose_backend()
-
-    def _build_initial_prompt(self, command_mode: bool) -> str | None:
-        if not self.accent_assist_enabled:
-            return None
-        # v24: the microphone is a conversational interface, not a command-only
-        # dictation box.  The old command-heavy prompt biased Whisper toward app
-        # names and could drop/warp proper nouns, scores and trailing years.
-        english = (
-            "Natural conversation with JARVIS, a desktop AI assistant. Transcribe faithfully and do not shorten the sentence. "
-            "Preserve proper nouns, website domains, dates, scores and spoken numbers/years such as 1991, 2005, 2024. "
-            "The user may ask research questions or actions such as open chess.com, Chrome, YouTube, ChatGPT, or search the web."
-        )
-        hebrew = (
-            "שיחה טבעית עם ג׳רוויס, עוזר AI למחשב. תמלל את כל המשפט בנאמנות ואל תקצר אותו. "
-            "שמור שמות, אתרי אינטרנט, תאריכים, תוצאות ומספרים או שנים כגון 1991, 2005, 2024. "
-            "המשתמש יכול לשאול שאלות מחקר או לבקש פעולות במחשב."
-        )
-        if self.language_mode == 'English':
-            return english
-        if self.language_mode == 'Hebrew':
-            return hebrew
-        return f'{english} {hebrew}' if command_mode else english
 
     def _repair_transcript(self, text: str, command_mode: bool) -> str:
         repaired = self._normalize_whitespace(text)

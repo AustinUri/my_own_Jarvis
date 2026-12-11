@@ -4,6 +4,16 @@ Updated on 11 December 2026 on `feat/jarvis-unified-core`. Local previews and re
 
 ## Resume here
 
+### P0 · Desktop voice input integrity
+
+- Both reported YOU fragments came from Whisper's initial prompt. The old capture path could pad silence and decode it as a command. The workspace also sent arrival-briefing speech directly to the speaker outside the capture scheduler. Previously saved turns were preserved.
+- Both Whisper backends now decode desktop voice without the instruction prompt, and local Silero must find speech before decoding. The recorder rejects overflow and clears its temporary audio. The wake listen loop waits for the beep and output tail, queues briefing speech through the same scheduler, drops stale wake and push-to-talk work and suppresses likely echoes of recent JARVIS speech. Standby closes the follow-up session. Diagnostics no longer enter conversation history. Voice turns may converse and use a limited set of read-only tools. Actions and private tools require typed input.
+- Seven targeted voice and shared-conversation tests passed. Real offline Silero rejected silence and deterministic noise. A synthetic English clip passed capture and Whisper with both clauses intact across a 1.1-second pause. The native desktop accepted a push-to-talk turn, then showed no new YOU rows during a 55-second idle observation. Live wake-word activation, Hebrew and mixed-language recognition, and acoustic echo acceptance need further handset-independent desktop testing.
+
+### Paused · Command Deck redesign
+
+- The pre-existing Audio Mixer work and the in-progress Deck edits stay uncommitted in the same feature checkout. `CommandDeckView.java` now starts separating Profile, operational Mode and View. `cloud_client/windows_deck.py` and `cloud_client/windows_mixer.py` separate interactive desktop checks from signed-in Core Audio access. The worker loaded the separation and the unlocked query returned real rows. The locked Samsung-to-Windows test and the Deck acceptance matrix remain pending. Resume at the attached 18-mode specification and existing Lenovo constraints.
+
 ### P0 · Samsung carrier calls
 
 - Samsung held Android's default dialer role. App notifications were granted, the carrier call category was at high importance, and the background app-op allowed execution. Android still denied the full-screen intent app-op despite the manifest permission grant.

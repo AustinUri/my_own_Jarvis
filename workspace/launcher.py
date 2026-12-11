@@ -520,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
                 if isinstance(data.get('f1_learning'), dict): publish('f1_lesson', data.get('f1_learning'))
                 if config.briefing_announce_voice and config.voice_enabled:
                     try:
-                        orchestrator.speaker.speak('Good day, sir. Your daily briefing is ready. Which section would you like first?')
+                        orchestrator.announce('Good day, sir. Your daily briefing is ready. Which section would you like first?')
                     except Exception:
                         pass
             except Exception as exc:

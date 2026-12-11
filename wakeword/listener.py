@@ -4,7 +4,7 @@ import re
 import threading
 import time
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from core.audio_utils import resolve_input_device
@@ -14,6 +14,7 @@ from core.audio_utils import resolve_input_device
 class WakeWordEvent:
     phrase: str = "Hey Jarvis"
     score: float = 0.0
+    detected_at: float = field(default_factory=time.monotonic)
 
 
 class WakeWordListener:
@@ -43,15 +44,15 @@ class WakeWordListener:
             return
         self._on_detect = on_detect
         self._on_log = on_log
-        self._stop_event.clear()
+        self._stop_event = threading.Event()
         self._running = True
-        self._thread = threading.Thread(target=self._worker, daemon=True)
+        self._thread = threading.Thread(target=self._worker, args=(self._stop_event,), daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
         self._stop_event.set()
         thread = self._thread
-        if thread and thread.is_alive():
+        if thread and thread.is_alive() and thread is not threading.current_thread():
             thread.join(timeout=2.0)
         self._thread = None
         self._running = False
@@ -102,7 +103,7 @@ class WakeWordListener:
                 self._log(f'Wake model repair could not remove {candidate}: {repair_exc}')
         return deleted
 
-    def _worker(self) -> None:
+    def _worker(self, stop_event: threading.Event) -> None:
         try:
             import numpy as np
             import sounddevice as sd
@@ -110,7 +111,8 @@ class WakeWordListener:
             from openwakeword.model import Model
         except Exception as exc:
             self._log(f"Wake word setup failed: {exc}")
-            self._running = False
+            if self._stop_event is stop_event:
+                self._running = False
             return
 
         try:
@@ -160,7 +162,7 @@ class WakeWordListener:
 
             def callback(indata, frames, time_info, status):
                 nonlocal consecutive_loose_hits, best_recent_score, last_debug_at
-                if self._stop_event.is_set():
+                if stop_event.is_set():
                     raise sd.CallbackStop()
                 if status:
                     self._log(f'Wake stream status: {status}')
@@ -201,9 +203,11 @@ class WakeWordListener:
                     self._cooldown_until = time.time() + 1.2
                     consecutive_loose_hits = 0
                     best_recent_score = 0.0
-                    if self._on_detect is not None:
+                    if not stop_event.is_set() and self._on_detect is not None:
                         self._on_detect(WakeWordEvent(phrase='Hey Jarvis', score=best_score))
 
+            if stop_event.is_set():
+                return
             with sd.InputStream(
                 samplerate=16000,
                 channels=1,
@@ -216,9 +220,10 @@ class WakeWordListener:
                     f'Wake word listener armed at threshold {self.threshold:.2f} '
                     f'(extra sensitive mode on). Say "Hey Jarvis".'
                 )
-                while not self._stop_event.is_set():
+                while not stop_event.is_set():
                     time.sleep(0.1)
         except Exception as exc:
             self._log(f"Wake word listener failed: {exc}")
         finally:
-            self._running = False
+            if self._stop_event is stop_event:
+                self._running = False

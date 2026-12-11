@@ -5,6 +5,7 @@ import re
 import threading
 import time
 from collections import deque
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -19,7 +20,7 @@ from tts.speaker import Speaker
 from wakeword.listener import WakeWordEvent, WakeWordListener
 
 WAKEWORD_PREFIX_RE = re.compile(
-    r"^\s*(?:hey\s+jarvis|jarvis|wake\s+up\s+jarvis|היי\s+ג[׳']?רוויס|ג[׳']?רוויס)\s*[,，:;\-]?\s*",
+    r"^\s*(?:hey\s+jarvis|jarvis|wake\s+up\s+jarvis|היי\s+ג[׳']?רוויס|ג[׳']?רוויס)(?!\w)\s*[,，:;\-]?\s*",
     re.IGNORECASE,
 )
 STOP_LISTENING_RE = re.compile(
@@ -72,6 +73,10 @@ class Orchestrator(QObject):
         self._agent_lock = threading.RLock()
         self._request_lock = threading.Lock()
         self._requests = deque()
+        self._voice_generation = 0
+        self._wake_generation = 0
+        self._speaker_ready_at = 0.0
+        self._recent_spoken = ''
         self._enabled = config.assistant_enabled
         self._state = AssistantState.IDLE if config.assistant_enabled else AssistantState.DISABLED
         self._conversation_active = False
@@ -94,10 +99,14 @@ class Orchestrator(QObject):
         return self.agent.process_private(project, question)
 
     def shutdown(self) -> None:
+        self._enabled = False
+        self._voice_generation += 1
         self._end_conversation_session()
         self._stop_wake_word_listener()
 
     def reload_runtime_config(self) -> None:
+        self._voice_generation += 1
+        self._end_conversation_session()
         self.whisper.model_name = self.config.stt_model_name
         self.whisper.silence_threshold = self.config.silence_threshold
         self.whisper.mic_name = self.config.mic_name
@@ -149,6 +158,8 @@ class Orchestrator(QObject):
         return phrases or ['Hey Jarvis']
 
     def set_enabled(self, enabled: bool) -> None:
+        if enabled != self._enabled:
+            self._voice_generation += 1
         self._enabled = enabled
         self.config.assistant_enabled = enabled
         if not enabled:
@@ -170,6 +181,9 @@ class Orchestrator(QObject):
             self._start_wake_word_listener()
             self.log_ready.emit('Wake word enabled.')
         else:
+            if self._conversation_source == 'wake':
+                self._voice_generation += 1
+                self._end_conversation_session()
             self._stop_wake_word_listener()
             self.log_ready.emit('Wake word disabled.')
 
@@ -184,11 +198,15 @@ class Orchestrator(QObject):
         if not self._enabled:
             self.log_ready.emit('Assistant is disabled.')
             return
-        self._submit_request(self._capture_then_process_voice, False,
+        self._submit_request(self._capture_then_process_voice, False, self._voice_generation, time.monotonic(),
                              queue_if_busy=self._state == AssistantState.SPEAKING)
 
     def test_voice(self, text: str = 'Jarvis voice test. Audio output is working.') -> None:
         self._submit_request(self._run_voice_test, text)
+
+    def announce(self, text: str) -> None:
+        if self._enabled:
+            self._submit_request(self._run_voice_test, text, queue_if_busy=True)
 
     def test_microphone(self) -> None:
         if not self._enabled:
@@ -201,7 +219,8 @@ class Orchestrator(QObject):
             if self._busy:
                 if queue_if_busy:
                     request = (run, args)
-                    if run != self._capture_then_process_voice or request not in self._requests:
+                    if run != self._capture_then_process_voice or not any(
+                            pending == run and params[1] == args[1] for pending, params in self._requests):
                         self._requests.append(request)
                     self.log_ready.emit('Follow-up queued.')
                 else:
@@ -223,6 +242,7 @@ class Orchestrator(QObject):
                     self._busy = False
                     break
                 run, args = self._requests.popleft()
+        time.sleep(max(0.0, self._speaker_ready_at - time.monotonic()))
         self._start_wake_word_listener()
 
 
@@ -246,13 +266,15 @@ class Orchestrator(QObject):
         self.wake_listener.threshold = self.config.wake_word_threshold
         self.wake_listener.mic_name = self.config.mic_name
         self.wake_listener.vad_threshold = self.config.wake_vad_threshold
+        generation = self._wake_generation
         phrases = ', '.join(self._configured_wake_phrases())
         self.log_ready.emit(f'Wake runtime armed. Preferred phrases: {phrases}.')
         if len(self._configured_wake_phrases()) > 1:
             self.log_ready.emit('Primary hotword detection is still strongest on “Hey Jarvis”. Extra phrases are groundwork for later tuning.')
-        self.wake_listener.start(self._on_wake_word_detected, self.log_ready.emit)
+        self.wake_listener.start(lambda event: self._on_wake_word_detected(event, generation), self.log_ready.emit)
 
     def _stop_wake_word_listener(self) -> None:
+        self._wake_generation += 1
         if self.wake_listener.running:
             self.wake_listener.stop()
 
@@ -304,7 +326,7 @@ class Orchestrator(QObject):
         lowered = transcript.strip().lower()
         if not lowered:
             return False
-        return bool(STOP_LISTENING_RE.search(lowered))
+        return bool(STOP_LISTENING_RE.fullmatch(lowered.strip(' .,!?:;…')))
 
     def _idle_acknowledgement(self) -> str:
         return 'Going back to standby, sir.' if self.config.tone_mode == 'Respectful' else 'Going back to standby.'
@@ -312,20 +334,18 @@ class Orchestrator(QObject):
     def _miss_acknowledgement(self) -> str:
         return 'Sir, I did not catch that.' if self.config.tone_mode == 'Respectful' else "I didn't catch that."
 
-    def _on_wake_word_detected(self, event: WakeWordEvent) -> None:
-        if not self._enabled or self._busy:
+    def _on_wake_word_detected(self, event: WakeWordEvent, generation: int) -> None:
+        if (generation != self._wake_generation or not self.config.wake_word_enabled
+                or not self._enabled or self._busy or event.detected_at < self._speaker_ready_at
+                or not 0 <= time.monotonic() - event.detected_at < 2):
             return
         self.log_ready.emit(f'Wake word detected ({event.score:.2f}). Listening now.')
-        self._submit_request(self._capture_then_process_voice, True)
+        self._submit_request(self._capture_then_process_voice, True, self._voice_generation, event.detected_at)
 
     def _play_wake_beep(self) -> None:
         try:
             import winsound
 
-            try:
-                winsound.MessageBeep(winsound.MB_ICONASTERISK)
-            except Exception:
-                pass
             winsound.Beep(740, 120)
             winsound.Beep(980, 140)
             winsound.Beep(1220, 160)
@@ -336,52 +356,85 @@ class Orchestrator(QObject):
             except Exception:
                 pass
 
-    def _capture_voice_text(self, prompt_message: str) -> tuple[str, str]:
+    def _voice_invalid(self, generation: int) -> bool:
+        return not self._enabled or generation != self._voice_generation
+
+    @staticmethod
+    def _speech_words(text: str) -> list[str]:
+        return re.findall(r"[^\W_]+", text.casefold())
+
+    def _capture_voice_text(self, prompt_message: str, generation: int) -> str:
+        time.sleep(max(0.0, self._speaker_ready_at - time.monotonic()))
+        if self._voice_invalid(generation):
+            return ''
         self._set_state(AssistantState.LISTENING)
         self.log_ready.emit(prompt_message)
-        transcript, wav_path = self.whisper.transcribe_microphone_command(
+        transcript = self.whisper.transcribe_microphone_command(
             max_seconds=self._capture_max_seconds(),
             silence_seconds=self.config.command_silence_seconds,
             threshold=self.config.silence_threshold,
+            cancelled=lambda: self._voice_invalid(generation),
+            on_decode=lambda: self._set_state(AssistantState.TRANSCRIBING),
         )
-        cleaned = WAKEWORD_PREFIX_RE.sub('', transcript).strip()
-        transcript = cleaned or transcript.strip()
-        return transcript, wav_path
+        transcript = WAKEWORD_PREFIX_RE.sub('', transcript, count=1).strip()
+        words = self._speech_words(transcript)
+        if self._voice_invalid(generation) or not words or len(transcript) > 512:
+            return ''
+        if time.monotonic() < self._speaker_ready_at + 18:
+            candidate = ' '.join(words)
+            spoken_words = self._speech_words(self._recent_spoken)
+            spoken = ' '.join(spoken_words)
+            match = SequenceMatcher(None, words, spoken_words, autojunk=False).find_longest_match()
+            if (candidate == spoken or (len(words) >= 3 and f' {candidate} ' in f' {spoken} ')
+                    or (len(words) >= 5 and match.size >= 0.8 * len(words))):
+                self.log_ready.emit('Discarded a possible speaker echo.')
+                return ''
+        return transcript
 
-    def _capture_then_process_voice(self, from_wake_word: bool) -> None:
+    def _capture_then_process_voice(self, from_wake_word: bool, generation: int, requested_at: float) -> None:
+        if self._voice_invalid(generation) or time.monotonic() - requested_at > (2 if from_wake_word else 10):
+            self.log_ready.emit('Discarded a stale voice request.')
+            return
         try:
             if from_wake_word:
                 self._play_wake_beep()
+                self._speaker_ready_at = max(self._speaker_ready_at, time.monotonic() + 0.20)
                 self._begin_conversation_session('wake')
                 prompt = 'Listening for your command...'
             else:
                 prompt = f'Push-to-talk recording started on {self.config.mic_name}.'
-            transcript, wav_path = self._capture_voice_text(prompt)
+            transcript = self._capture_voice_text(prompt, generation)
+            if self._voice_invalid(generation):
+                return
             if not transcript:
                 self.log_ready.emit('No command was captured after listening.')
                 if self.config.voice_enabled:
                     miss = self._miss_acknowledgement()
                     self.spoken_text_ready.emit(miss)
                     self._set_state(AssistantState.SPEAKING)
-                    backend = self.speaker.speak(miss)
+                    backend = self._play_voice(miss)
                     self.log_ready.emit(backend)
                 self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
                 return
             if self._is_stop_listening_phrase(transcript):
                 self._standby(transcript)
                 return
-            self.log_ready.emit(f'Voice captured from {wav_path}. STT backend: {self.whisper.active_backend_label()}')
+            self.log_ready.emit(f'Voice accepted. STT backend: {self.whisper.active_backend_label()}')
             self._refresh_conversation_session()
-            self._run_pipeline(transcript)
-            self._run_followup_loop()
+            self._run_pipeline(transcript, voice=True)
+            self._run_followup_loop(generation)
         except Exception as exc:
             self._set_state(AssistantState.ERROR)
             self.error_raised.emit(str(exc))
             self.log_ready.emit(f'Voice input error: {exc}')
         finally:
             self._end_conversation_session()
+            if self._state != AssistantState.ERROR:
+                self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
 
     def _standby(self, transcript: str) -> None:
+        self._voice_generation += 1
+        self._end_conversation_session()
         ack = self._idle_acknowledgement()
         with self._agent_lock:
             turn = self.agent.memory.start(transcript)
@@ -391,14 +444,16 @@ class Orchestrator(QObject):
         self.response_ready.emit(ack, 'en')
         self._speak_reply(ack)
 
-    def _run_followup_loop(self) -> None:
-        while self._conversation_should_continue():
+    def _run_followup_loop(self, generation: int) -> None:
+        while self._conversation_should_continue() and not self._voice_invalid(generation):
             with self._request_lock:
                 if self._requests:
                     break
             remaining = max(0, int(round(self._conversation_deadline - time.monotonic())))
             self.log_ready.emit(f'Conversation mode: listening for follow-up ({remaining}s left).')
-            transcript, wav_path = self._capture_voice_text('Conversation mode is active. Listening for your follow-up...')
+            transcript = self._capture_voice_text('Conversation mode is active. Listening for your follow-up...', generation)
+            if self._voice_invalid(generation) or not self._conversation_should_continue():
+                break
             if not transcript:
                 self.log_ready.emit('Conversation follow-up timed out.')
                 break
@@ -407,34 +462,31 @@ class Orchestrator(QObject):
                 break
             self._conversation_turns_left -= 1
             self._refresh_conversation_session()
-            self.log_ready.emit(f'Follow-up captured from {wav_path}. Turns left: {self._conversation_turns_left}')
-            self._run_pipeline(transcript)
+            self.log_ready.emit(f'Follow-up accepted. Turns left: {self._conversation_turns_left}')
+            self._run_pipeline(transcript, voice=True)
 
     def _run_microphone_test(self) -> None:
         try:
             self._set_state(AssistantState.LISTENING)
             self.log_ready.emit(f'Microphone test started on {self.config.mic_name}. Speak now.')
-            transcript, wav_path = self.whisper.transcribe_microphone_command(max_seconds=5.0, silence_seconds=1.0, threshold=self.config.silence_threshold)
-            language = self.agent.detect_language(transcript or '')
-            self.transcript_ready.emit(transcript or '[nothing heard]', language)
-            self.log_ready.emit(f'Mic test audio saved as {wav_path}.')
+            transcript = self._capture_voice_text('Microphone test. Speak now.', self._voice_generation)
             if transcript:
                 response = 'Sir, microphone test completed.' if self.config.tone_mode == 'Respectful' else 'Microphone test completed.'
                 spoken = 'Sir, microphone looks good.' if self.config.tone_mode == 'Respectful' else 'Microphone looks good.'
-                self.response_ready.emit(response, 'en')
+                self.log_ready.emit(response)
                 self.spoken_text_ready.emit(spoken)
                 self._set_state(AssistantState.SPEAKING)
-                backend = self.speaker.speak(spoken)
+                backend = self._play_voice(spoken)
                 self.log_ready.emit(backend)
             else:
                 response = 'Sir, microphone test heard nothing.' if self.config.tone_mode == 'Respectful' else 'Microphone test heard nothing.'
                 spoken = "Sir, I could not hear anything from the microphone." if self.config.tone_mode == 'Respectful' else "I couldn't hear anything from the microphone."
-                self.response_ready.emit(response, 'en')
+                self.log_ready.emit(response)
                 self.log_ready.emit('Mic test heard nothing.')
                 if self.config.voice_enabled:
                     self.spoken_text_ready.emit(spoken)
                     self._set_state(AssistantState.SPEAKING)
-                    backend = self.speaker.speak(spoken)
+                    backend = self._play_voice(spoken)
                     self.log_ready.emit(backend)
         except Exception as exc:
             self._set_state(AssistantState.ERROR)
@@ -447,23 +499,32 @@ class Orchestrator(QObject):
         try:
             self.spoken_text_ready.emit(text)
             self._set_state(AssistantState.SPEAKING)
-            backend = self.speaker.speak(text)
+            backend = self._play_voice(text)
             self.log_ready.emit(backend)
             if backend.startswith('TTS failed'):
                 self.error_raised.emit(backend)
         finally:
             self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
 
+    def _play_voice(self, text: str) -> str:
+        play = self.config.voice_enabled and bool(text.strip())
+        try:
+            return self.speaker.speak(text)
+        finally:
+            if play:
+                self._recent_spoken = text
+                self._speaker_ready_at = time.monotonic() + 0.35
+
     def _speak_reply(self, text: str) -> None:
         self.spoken_text_ready.emit(text)
         self._set_state(AssistantState.SPEAKING)
-        backend = self.speaker.speak(text)
+        backend = self._play_voice(text)
         self.log_ready.emit(backend if self.config.voice_enabled else 'Voice reply skipped.')
         if backend.startswith('TTS failed'):
             self.error_raised.emit(backend)
         self._set_state(AssistantState.IDLE if self._enabled else AssistantState.DISABLED)
 
-    def _run_pipeline(self, text: str) -> None:
+    def _run_pipeline(self, text: str, *, voice: bool = False) -> None:
         try:
             language = self.agent.detect_language(text)
             self._set_state(AssistantState.TRANSCRIBING)
@@ -476,7 +537,7 @@ class Orchestrator(QObject):
                 # rejects the user's foreground conversation merely because VRAM is high.
                 self.log_ready.emit(resource_state.reason)
             with self._agent_lock:
-                reply = self.agent.process(text, on_start=self.conversation_changed.emit,
+                reply = self.agent.process(text, voice=voice, on_start=self.conversation_changed.emit,
                                            on_preview=self.conversation_preview.emit)
             self.conversation_changed.emit()
             self.log_ready.emit(f'Intent: {reply.intent}')

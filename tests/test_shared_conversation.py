@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -35,7 +36,7 @@ class SharedConversationTests(unittest.TestCase):
     def test_typed_followups_during_interrupted_voice_keep_context_and_order(self):
         with TemporaryDirectory() as folder, patch('core.orchestrator.ToolRegistry'):
             runtime = Orchestrator(Path(folder), AppConfig(wake_word_enabled=False))
-            runtime._capture_voice_text = Mock(return_value=('check the blue lantern', 'synthetic.wav'))
+            runtime._capture_voice_text = Mock(return_value='check the blue lantern')
             prior_context = []
 
             def reply(text, **_):
@@ -53,9 +54,11 @@ class SharedConversationTests(unittest.TestCase):
                 return 'Spoken with synthetic speaker.'
 
             runtime.agent._process = reply
-            runtime.speaker = Mock(speak=Mock(side_effect=speak))
+            runtime.speaker = Mock(speak=Mock(side_effect=speak), stop=Mock(return_value='Speech interrupted.'))
+            self.addCleanup(runtime.agent.memory._db.close)
             runtime._busy = True
-            runtime._run_requests(runtime._capture_then_process_voice, (False,))
+            runtime._run_requests(runtime._capture_then_process_voice,
+                                  (False, runtime._voice_generation, time.monotonic()))
             self.assertEqual([m['content'] for m in runtime.agent.memory.history() if m['role'] == 'user'],
                              ['check the blue lantern', 'repeat', 'repeat'])
             self.assertEqual(prior_context[1], ['check the blue lantern', 'Answer: check the blue lantern'])

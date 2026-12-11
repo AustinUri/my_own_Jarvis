@@ -108,18 +108,21 @@ class JarvisAgent:
             raise ProviderError("The vision model returned an empty response.")
         return content
 
-    def process(self, user_text: str, *, workstation: bool = True, on_start=None, on_preview=None) -> AssistantReply:
+    def process(self, user_text: str, *, workstation: bool = True, voice: bool = False, on_start=None, on_preview=None) -> AssistantReply:
         turn = self.memory.start(user_text)
         if on_start:
             on_start()
         preview = (lambda value: on_preview(turn, value)) if on_preview else None
-        reply = self._process(user_text, workstation=workstation, on_preview=preview)
+        reply = self._process(user_text, workstation=workstation, on_preview=preview, voice=voice)
         self.memory.finish(turn, reply.gui_text)
         return reply
 
-    def _process(self, user_text: str, *, workstation: bool, on_preview) -> AssistantReply:
+    def _process(self, user_text: str, *, workstation: bool, on_preview, voice: bool = False) -> AssistantReply:
         language = self.detect_language(user_text)
         workflow = workstation_workflow(user_text) if workstation and isinstance(self.tools, ToolRegistry) else None
+        local_episode = requests_local_episode(user_text)
+        if voice and (workflow or local_episode):
+            return self._voice_confirmation(user_text, language)
         if workflow:
             from core.capabilities.orchestration import run
 
@@ -138,16 +141,22 @@ class JarvisAgent:
             text += f"\nTrace: {result['trace_path']}"
             return AssistantReply(user_language=language, intent=workflow, gui_text=text, spoken_text=spoken,
                                   raw_user_text=user_text, tool_trace=[step['adapter'] for step in result['steps']])
-        if requests_local_episode(user_text):
+        if local_episode:
             return self._local_episode(user_text, language)
-        policy = RequestPolicy.from_text(user_text)
+        policy = RequestPolicy.from_text(user_text, voice=voice)
         try:
             return self._run_agent_loop(user_text, language, policy, on_preview)
         except ProviderError as exc:
             if on_preview:
                 on_preview('')
             self.log(f"AI provider unavailable; degraded local fallback used. {exc}")
-            return self._run_fallback(user_text, language)
+            return self._run_fallback(user_text, language, policy)
+
+    @staticmethod
+    def _voice_confirmation(user_text: str, language: str) -> AssistantReply:
+        spoken = "הקלד את הבקשה ב-JARVIS כדי לאשר את הפעולה." if language == "he" else RequestPolicy.voice_denial
+        return AssistantReply(user_language=language, intent="voice-confirmation", gui_text=spoken,
+                              spoken_text=spoken, raw_user_text=user_text)
 
     def _local_episode(self, user_text: str, language: str) -> AssistantReply:
         from subprocess import SubprocessError
@@ -240,11 +249,13 @@ class JarvisAgent:
 
         raise ProviderError("Jarvis reached the maximum tool-call rounds without a final answer.")
 
-    def _run_fallback(self, user_text: str, language: str) -> AssistantReply:
+    def _run_fallback(self, user_text: str, language: str, policy: RequestPolicy | None = None) -> AssistantReply:
         personal = self._fallback._personal_domain_reply(user_text, language)
         base = personal or self._fallback._fallback_reply(user_text, language)
         if base.tool is None:
             return self._fallback._apply_personality(base)
+        if policy is not None and policy.voice and not policy.authorize(base.tool.name)[0]:
+            return self._voice_confirmation(user_text, language)
         result = self.tools.run(base.tool)
         if isinstance(result, WebAnswer):
             gui = result.to_gui_text()

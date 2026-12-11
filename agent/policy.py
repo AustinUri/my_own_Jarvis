@@ -39,21 +39,28 @@ UI_MUTATING_TOOLS = {
 }
 
 PRIVATE_WEB_BLOCK_TOOLS = {"answer_web_question", "search_web"}
+VOICE_TOOLS = frozenset({"tell_time", "tell_date", "calculate", "system_status"})
 
 
 @dataclass(slots=True)
 class RequestPolicy:
     explicit_action: bool
     personal_private: bool
+    voice: bool = False
+
+    voice_denial = "Type the request in JARVIS to confirm actions or access private tools."
 
     @classmethod
-    def from_text(cls, text: str) -> "RequestPolicy":
+    def from_text(cls, text: str, *, voice: bool = False) -> "RequestPolicy":
         return cls(
             explicit_action=bool(EXPLICIT_ACTION_RE.search(text)),
             personal_private=bool(PERSONAL_PRIVATE_RE.search(text)),
+            voice=voice,
         )
 
     def authorize(self, tool_name: str, auto_open_explicit_only: bool = True) -> tuple[bool, str]:
+        if self.voice and tool_name not in VOICE_TOOLS:
+            return False, self.voice_denial
         if self.personal_private and tool_name in PRIVATE_WEB_BLOCK_TOOLS:
             return False, "This request concerns the user's private/personal data, so public web search is not an appropriate substitute."
         if auto_open_explicit_only and tool_name in UI_MUTATING_TOOLS and tool_name not in {"answer_web_question"}:
