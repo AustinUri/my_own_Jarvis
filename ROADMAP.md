@@ -5,6 +5,8 @@
 1. **Mobile first.** Keep the existing Android client and Oracle services. Use bottom navigation on compact windows and a navigation rail with a separate Business Center detail pane on expanded windows. Preserve chat, voice, dialer, Recents, pinned launcher entry, pairing, notifications, Factory Center, and MFA-protected Admin access. Check Samsung portrait and landscape, font scaling and Hebrew RTL. Lenovo tablet and PC Mode require a separate keyboard, mouse and resize acceptance pass before installation.
 2. **Mandatory Deck capabilities.** Use the same permission and device selection model for every mode and activation path. Keep the launcher, existing chat, call and notification entry points and desktop Command Center usable. Validate a capability on the target device before presenting its controls as available.
 
+**Voice acceptance.** Keep manual capture by default. Windows still needs live global-shortcut, Hebrew, mixed-language, wake-word, standby and acoustic-echo checks. On Android, keep the transcript review gate until a local speech/no-speech detector passes quiet, noisy and bilingual test cases on Samsung. Verify widget and Quick Settings launch, playback interruption and local voices. Sensitive voice-triggered requests require authenticated Owner confirmation and MFA before execution.
+
 | Area | Existing surface | Required next milestone |
 | --- | --- | --- |
 | JARVIS chat and calls | Native chat, user-started JARVIS voice, handset dialer | Preserve phone behavior and validate agent-initiated calls and two-way decisions. |

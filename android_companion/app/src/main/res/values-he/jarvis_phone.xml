@@ -94,6 +94,15 @@
     <string name="phone_speech_settings">דיבור והרשאות</string>
     <string name="phone_type_reply">הקלדת תשובה</string>
     <string name="phone_language_format">שפה · %1$s</string>
+    <string name="phone_voice_mixed">משולב · זיהוי אוטומטי</string>
+    <string name="phone_voice_android_english">אנגלית · זיהוי מקומי של Android</string>
+    <string name="phone_voice_hold">לחצו והחזיקו כדי לדבר</string>
+    <string name="phone_voice_toggle">לחצו להתחלה ולעצירה</string>
+    <string name="phone_voice_release">סיום הקלטה</string>
+    <string name="phone_voice_starting">המתינו לצפצוף…</string>
+    <string name="phone_voice_shortcut">קול של JARVIS</string>
+    <string name="phone_voice_review">בדקו את התמלול ואז לחצו על שליחה.</string>
+    <string name="phone_voice_draft_retained">הטיוטה נשמרה. שלחו או נקו אותה לפני הקלטה נוספת.</string>
     <string name="phone_ready">מוכנים לשיחה</string>
     <string name="phone_incoming_ready">פתחו את JARVIS באמצעות ״מענה״ והתחילו להאזין כשתהיו מוכנים.</string>
     <string name="phone_incoming_title">שיחה נכנסת מ־JARVIS</string>

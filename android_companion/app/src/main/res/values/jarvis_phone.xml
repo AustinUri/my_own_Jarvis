@@ -61,7 +61,18 @@
     <string-array name="jarvis_voice_languages">
         <item>English</item>
         <item>עברית</item>
+        <item>@string/phone_voice_mixed</item>
+        <item>@string/phone_voice_android_english</item>
     </string-array>
+    <string name="phone_voice_mixed">Mixed · auto-detect</string>
+    <string name="phone_voice_android_english">English · Android offline</string>
+    <string name="phone_voice_hold">Hold to talk</string>
+    <string name="phone_voice_toggle">Toggle to talk</string>
+    <string name="phone_voice_release">Finish recording</string>
+    <string name="phone_voice_starting">Wait for the beep…</string>
+    <string name="phone_voice_shortcut">JARVIS voice</string>
+    <string name="phone_voice_review">Review the transcript, then tap Send.</string>
+    <string name="phone_voice_draft_retained">Your draft was kept. Send or clear it before recording again.</string>
     <string name="jarvis_voice_language">Conversation language</string>
     <string name="jarvis_voice_start">Start voice conversation</string>
     <string name="jarvis_voice_end">End voice conversation</string>
@@ -71,7 +82,7 @@
     <string name="jarvis_voice_tts_missing">Install the selected offline voice in Android text-to-speech settings.</string>
     <string name="jarvis_voice_listening">Listening…</string>
     <string name="jarvis_voice_waiting">%1$s\n\nWaiting for Oracle…</string>
-    <string name="jarvis_voice_no_speech">No speech detected. Start a voice conversation to try again.</string>
+    <string name="jarvis_voice_no_speech">No speech captured. Try again and finish within the recording limit.</string>
     <string name="jarvis_voice_oracle_failed">Oracle could not answer. Check your connection and try again.</string>
     <string name="jarvis_recent_contact">Open contact profile for %1$s</string>
     <string name="jarvis_recent_contact_unavailable">No unique saved contact for this number.</string>

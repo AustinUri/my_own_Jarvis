@@ -3,11 +3,14 @@ package com.jarvis.companion;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,6 +26,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.view.View;
+import android.view.MotionEvent;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -33,6 +37,12 @@ import java.util.Locale;
 public final class JarvisVoiceActivity extends Activity {
     static final String INVITE_ID = "voice_invite_id";
     private static final int MICROPHONE = 3401;
+
+    static PendingIntent launchPendingIntent(Context context) {
+        Intent intent = new Intent(context, JarvisVoiceActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+    }
 
     private PhoneApiClient api;
     private TextView status, answer, metrics;
@@ -47,6 +57,11 @@ public final class JarvisVoiceActivity extends Activity {
     private SpeechRecognizer recognizer;
     private String language, activeLanguage;
     private boolean visible, ttsReady, muted, speaking, listening, busy, probing;
+    private boolean recordingRequested;
+    private boolean toggleTalk;
+    private String pendingRecognition;
+    private ToneGenerator startTone;
+    private long audioReadyAt;
     private boolean ownsAudio, speaker;
     private int turn;
     private int capture;
@@ -72,11 +87,29 @@ public final class JarvisVoiceActivity extends Activity {
         languageButton = findViewById(R.id.callLanguage);
         listenButton = findViewById(R.id.callListen);
         audio = getSystemService(AudioManager.class);
-        language = api.prefs().getBoolean("voice_hebrew", "he".equals(Locale.getDefault().getLanguage()))
-                ? "he-IL" : "en-US";
+        language = api.prefs().getString("voice_input_language",
+                api.prefs().getBoolean("voice_hebrew", "he".equals(Locale.getDefault().getLanguage()))
+                        ? "he-IL" : "en-US");
+        toggleTalk = api.prefs().getBoolean("voice_toggle_talk", false);
         if (invite != null) ((TextView) findViewById(R.id.callTitle)).setText(R.string.phone_incoming_title);
         languageButton.setOnClickListener(v -> chooseLanguage());
-        listenButton.setOnClickListener(v -> requestListening());
+        listenButton.setOnClickListener(v -> {
+            if (recordingRequested) releaseListening();
+            else requestListening();
+        });
+        listenButton.setOnTouchListener((view, event) -> {
+            if (toggleTalk) return false;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN -> requestListening();
+                case MotionEvent.ACTION_UP -> releaseListening();
+                case MotionEvent.ACTION_CANCEL -> {
+                    if (!recordingRequested) return true;
+                    discardRecognizer();
+                    showState(R.string.phone_ready, VoiceWaveform.IDLE);
+                }
+            }
+            return true;
+        });
         findViewById(R.id.callSettings).setOnClickListener(v -> openSettings());
         findViewById(R.id.callSend).setOnClickListener(v -> {
             String text = input.getText().toString().trim();
@@ -84,7 +117,7 @@ public final class JarvisVoiceActivity extends Activity {
             discardRecognizer();
             input.setText("");
             sttMs = 0;
-            submit(text, false);
+            submit(text);
         });
         findViewById(R.id.callHangup).setOnClickListener(v -> finish());
         muteButton.setOnClickListener(v -> toggleMute());
@@ -123,20 +156,25 @@ public final class JarvisVoiceActivity extends Activity {
         discardRecognizer();
         new AlertDialog.Builder(this).setTitle(R.string.jarvis_voice_language)
                 .setItems(R.array.jarvis_voice_languages, (dialog, choice) -> {
-                    language = choice == 1 ? "he-IL" : "en-US";
-                    api.prefs().edit().putBoolean("voice_hebrew", choice == 1).apply();
+                    language = new String[]{"en-US", "he-IL", "auto", "android-en"}[choice];
+                    api.prefs().edit().putString("voice_input_language", language).apply();
                     updateLanguage();
                     showState(R.string.phone_ready, VoiceWaveform.IDLE);
                 }).show();
     }
 
     private void updateLanguage() {
-        languageButton.setText(getString(R.string.phone_language_format,
-                language.startsWith("he") ? "עברית" : "English"));
+        String label = switch (language) {
+            case "he-IL" -> "עברית";
+            case "auto" -> getString(R.string.phone_voice_mixed);
+            case "android-en" -> getString(R.string.phone_voice_android_english);
+            default -> "English";
+        };
+        languageButton.setText(getString(R.string.phone_language_format, label));
     }
 
     private void requestListening() {
-        if (busy || speaking || probing || listening) return;
+        if (busy || probing || listening || recordingRequested) return;
         if (!api.isPaired()) {
             showState(R.string.jarvis_voice_unpaired, VoiceWaveform.IDLE);
             return;
@@ -145,26 +183,69 @@ public final class JarvisVoiceActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MICROPHONE);
             return;
         }
-        beginRecognition();
+        if (speaking) {
+            speaking = false;
+            ++turn;
+            if (tts != null) tts.stop();
+            if (hebrewTts != null) hebrewTts.stop();
+            audioReadyAt = SystemClock.elapsedRealtime() + 350;
+        }
+        recordingRequested = true;
+        int attempt = ++capture;
+        if (startTone == null) {
+            try { startTone = new ToneGenerator(AudioManager.STREAM_MUSIC, 45); }
+            catch (RuntimeException ignored) { }
+        }
+        showState(R.string.phone_voice_starting, VoiceWaveform.IDLE);
+        status.postDelayed(() -> {
+            if (!visible || !recordingRequested || capture != attempt) return;
+            if (startTone != null) startTone.startTone(ToneGenerator.TONE_PROP_BEEP, 120);
+            status.postDelayed(() -> {
+                if (!visible || !recordingRequested || capture != attempt) return;
+                beginRecognition();
+            }, 350);
+        }, Math.max(0, audioReadyAt - SystemClock.elapsedRealtime()));
+    }
+
+    private void releaseListening() {
+        if (!recordingRequested) return;
+        recordingRequested = false;
+        if (pendingRecognition != null) {
+            String transcript = pendingRecognition;
+            pendingRecognition = null;
+            reviewTranscript(transcript);
+        } else if (!listening) {
+            discardRecognizer();
+            showState(R.string.phone_ready, VoiceWaveform.IDLE);
+        } else if ("android-en".equals(language)) {
+            try { recognizer.stopListening(); }
+            catch (RuntimeException failure) {
+                discardRecognizer();
+                showState(R.string.phone_recognition_failed, VoiceWaveform.IDLE);
+            }
+        } else {
+            whisper.release();
+        }
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code != MICROPHONE || results.length == 0) return;
-        if (results[0] == PackageManager.PERMISSION_GRANTED) beginRecognition();
+        if (results[0] == PackageManager.PERMISSION_GRANTED) showState(R.string.phone_ready, VoiceWaveform.IDLE);
         else showState(R.string.phone_microphone_denied, VoiceWaveform.IDLE);
     }
 
     private void beginRecognition() {
         muted = false;
         updateMute();
-        if (language.startsWith("he")) listenWithWhisper();
-        else prepareLocal(false);
+        if ("android-en".equals(language)) prepareLocal(false);
+        else listenWithWhisper();
     }
 
     private void listenWithWhisper() {
         if (!visible || muted) return;
         if (!claimAudio()) {
+            recordingRequested = false;
             showState(R.string.phone_audio_busy, VoiceWaveform.IDLE);
             return;
         }
@@ -172,7 +253,8 @@ public final class JarvisVoiceActivity extends Activity {
         int attempt = ++capture;
         listening = true;
         showState(R.string.jarvis_voice_listening, VoiceWaveform.LISTENING);
-        whisper.start(new WhisperTurn.Listener() {
+        String modelLanguage = language.startsWith("he") ? "he" : "auto".equals(language) ? "auto" : "en";
+        whisper.start(modelLanguage, new WhisperTurn.Listener() {
             @Override public void level(float rms) {
                 runOnUiThread(() -> {
                     if (visible && listening && attempt == capture) waveform.updateLevel(rms);
@@ -187,13 +269,13 @@ public final class JarvisVoiceActivity extends Activity {
             @Override public void finished(String transcript, long inferenceMs, boolean failed) {
                 runOnUiThread(() -> {
                     if (!visible || !listening || attempt != capture) return;
-                    listening = false;
+                    listening = recordingRequested = false;
                     if (failed || transcript.isEmpty()) {
                         showState(failed ? R.string.phone_whisper_failed : R.string.jarvis_voice_no_speech,
                                 VoiceWaveform.IDLE);
                     } else {
                         sttMs = inferenceMs;
-                        submit(transcript, true);
+                        reviewTranscript(transcript);
                     }
                 });
             }
@@ -202,11 +284,15 @@ public final class JarvisVoiceActivity extends Activity {
 
     private void prepareLocal(boolean download) {
         if (busy || speaking || probing) return;
+        boolean requested = recordingRequested;
         discardRecognizer();
+        recordingRequested = requested;
+        activeLanguage = "en-US";
         boolean hasLocalEngine = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this);
         boolean canManageProviderPacks = download && Build.VERSION.SDK_INT >= 33
                 && SpeechRecognizer.isRecognitionAvailable(this);
         if (!hasLocalEngine && !canManageProviderPacks) {
+            recordingRequested = false;
             showState(R.string.phone_no_local_engine, VoiceWaveform.IDLE);
             return;
         }
@@ -217,7 +303,6 @@ public final class JarvisVoiceActivity extends Activity {
                     : SpeechRecognizer.createSpeechRecognizer(this);
             int packReady = hasLocalEngine ? R.string.phone_pack_ready : R.string.phone_provider_pack_ready;
             recognizer = selected;
-            activeLanguage = language;
             bindRecognition(selected);
             if (Build.VERSION.SDK_INT < 33) {
                 if (download) showState(R.string.phone_manage_speech_pack, VoiceWaveform.IDLE);
@@ -226,23 +311,30 @@ public final class JarvisVoiceActivity extends Activity {
             }
             probing = true;
             showState(R.string.phone_checking_pack, VoiceWaveform.IDLE);
-            selected.checkRecognitionSupport(recognitionIntent(language), getMainExecutor(),
+            selected.checkRecognitionSupport(recognitionIntent("en-US"), getMainExecutor(),
                     new RecognitionSupportCallback() {
                         @Override public void onSupportResult(RecognitionSupport support) {
                             if (recognizer != selected) return;
                             probing = false;
-                            String installed = SpeechLanguage.match(language, support.getInstalledOnDeviceLanguages());
+                            String installed = SpeechLanguage.match("en-US", support.getInstalledOnDeviceLanguages());
                             if (installed != null) {
                                 activeLanguage = installed;
                                 if (download) showState(packReady, VoiceWaveform.IDLE);
                                 else listen();
-                            } else if (SpeechLanguage.match(language, support.getPendingOnDeviceLanguages()) != null) {
+                            } else if (SpeechLanguage.match("en-US", support.getPendingOnDeviceLanguages()) != null) {
+                                recordingRequested = false;
                                 showState(R.string.phone_pack_pending, VoiceWaveform.IDLE);
                             } else {
-                                String offered = SpeechLanguage.match(language, support.getSupportedOnDeviceLanguages());
-                                if (offered == null) showState(R.string.phone_unsupported_pack, VoiceWaveform.IDLE);
+                                String offered = SpeechLanguage.match("en-US", support.getSupportedOnDeviceLanguages());
+                                if (offered == null) {
+                                    recordingRequested = false;
+                                    showState(R.string.phone_unsupported_pack, VoiceWaveform.IDLE);
+                                }
                                 else if (download) downloadPack(selected, offered, packReady);
-                                else showState(R.string.phone_pack_missing, VoiceWaveform.IDLE);
+                                else {
+                                    recordingRequested = false;
+                                    showState(R.string.phone_pack_missing, VoiceWaveform.IDLE);
+                                }
                             }
                         }
 
@@ -250,9 +342,12 @@ public final class JarvisVoiceActivity extends Activity {
                             if (recognizer != selected) return;
                             probing = false;
                             if (error == SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT) {
-                                if (download) downloadPack(selected, language, packReady);
+                                if (download) downloadPack(selected, "en-US", packReady);
                                 else listen();
-                            } else showState(recognitionError(error), VoiceWaveform.IDLE);
+                            } else {
+                                recordingRequested = false;
+                                showState(recognitionError(error), VoiceWaveform.IDLE);
+                            }
                         }
                     });
         } catch (RuntimeException failure) {
@@ -309,6 +404,7 @@ public final class JarvisVoiceActivity extends Activity {
             @Override public void onError(int error) {
                 if (recognizer != selected || !listening) return;
                 listening = false;
+                recordingRequested = false;
                 showState(recognitionError(error), VoiceWaveform.IDLE);
             }
             @Override public void onResults(Bundle result) {
@@ -316,10 +412,16 @@ public final class JarvisVoiceActivity extends Activity {
                 listening = false;
                 List<String> matches = result.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (matches == null || matches.isEmpty() || matches.get(0).trim().isEmpty()) {
+                    recordingRequested = false;
                     showState(R.string.jarvis_voice_no_speech, VoiceWaveform.IDLE);
                 } else {
                     sttMs = listeningStarted == 0 ? 0 : SystemClock.elapsedRealtime() - listeningStarted;
-                    submit(matches.get(0).trim(), true);
+                    String transcript = VoiceEndpoint.acceptedTranscript(matches.get(0), "en");
+                    if (transcript.isEmpty()) {
+                        recordingRequested = false;
+                        showState(R.string.jarvis_voice_no_speech, VoiceWaveform.IDLE);
+                    } else if (recordingRequested) pendingRecognition = transcript;
+                    else reviewTranscript(transcript);
                 }
             }
         });
@@ -336,8 +438,9 @@ public final class JarvisVoiceActivity extends Activity {
     }
 
     private void listen() {
-        if (!visible || muted || recognizer == null) return;
+        if (!visible || muted || !recordingRequested || recognizer == null) return;
         if (!claimAudio()) {
+            recordingRequested = false;
             showState(R.string.phone_audio_busy, VoiceWaveform.IDLE);
             return;
         }
@@ -346,13 +449,29 @@ public final class JarvisVoiceActivity extends Activity {
         showState(R.string.jarvis_voice_listening, VoiceWaveform.LISTENING);
         try {
             recognizer.startListening(recognitionIntent(activeLanguage));
+            int attempt = capture;
+            status.postDelayed(() -> {
+                if (!visible || capture != attempt || (!recordingRequested && !listening)) return;
+                discardRecognizer();
+                showState(R.string.jarvis_voice_no_speech, VoiceWaveform.IDLE);
+            }, 15_000);
         } catch (RuntimeException failure) {
             discardRecognizer();
             showState(R.string.phone_recognition_failed, VoiceWaveform.IDLE);
         }
     }
 
-    private void submit(String transcript, boolean continueListening) {
+    private void reviewTranscript(String transcript) {
+        recordingRequested = false;
+        if (!input.getText().toString().trim().isEmpty()) {
+            showState(R.string.phone_voice_draft_retained, VoiceWaveform.IDLE);
+            return;
+        }
+        input.setText(transcript);
+        showState(R.string.phone_voice_review, VoiceWaveform.IDLE);
+    }
+
+    private void submit(String transcript) {
         if (!api.isPaired()) {
             showState(R.string.jarvis_voice_unpaired, VoiceWaveform.IDLE);
             return;
@@ -389,7 +508,7 @@ public final class JarvisVoiceActivity extends Activity {
                     showState(replyError, VoiceWaveform.IDLE);
                     return;
                 }
-                answer.setText(result);
+                answer.setText(transcript + "\n\n" + result);
                 String tag = JarvisSpeechLocale.containsHebrew(result) ? "he-IL" : "en-US";
                 TextToSpeech output = tag.startsWith("he") && hebrewTtsReady ? hebrewTts : tts;
                 Voice voice = offlineVoice(output, tag);
@@ -399,12 +518,11 @@ public final class JarvisVoiceActivity extends Activity {
                 }
                 if (voice == null || !claimAudio() || output.setVoice(voice) != TextToSpeech.SUCCESS) {
                     showState(R.string.jarvis_voice_tts_missing, VoiceWaveform.IDLE);
-                    if (continueListening && !muted) resumeAfterReply(request);
                     return;
                 }
                 speaking = true;
                 showState(R.string.phone_speaking, VoiceWaveform.SPEAKING);
-                String id = request + (continueListening ? ":listen" : ":typed");
+                String id = request + ":reply";
                 playbackRequested = SystemClock.elapsedRealtime();
                 if (output.speak(result, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) spoken(id, false);
             });
@@ -429,22 +547,14 @@ public final class JarvisVoiceActivity extends Activity {
     private void spoken(String id, boolean success) {
         if (!visible || !speaking || !id.startsWith(turn + ":")) return;
         speaking = false;
-        if (id.endsWith(":listen") && !muted) resumeAfterReply(turn);
-        else showState(success ? (muted ? R.string.phone_muted : R.string.phone_ready)
+        audioReadyAt = SystemClock.elapsedRealtime() + 350;
+        showState(success ? (muted ? R.string.phone_muted : R.string.phone_ready)
                 : R.string.jarvis_voice_tts_missing, VoiceWaveform.IDLE);
-    }
-
-    private void resumeAfterReply(int request) {
-        status.postDelayed(() -> {
-            if (!visible || request != turn || muted || busy || speaking || listening) return;
-            if (language.startsWith("he")) listenWithWhisper();
-            else if (recognizer != null) listen();
-        }, 250);
     }
 
     private void toggleMute() {
         muted = !muted;
-        if (muted && listening) discardRecognizer();
+        if (muted && (recordingRequested || listening)) discardRecognizer();
         updateMute();
         if (!speaking && !busy) showState(muted ? R.string.phone_muted : R.string.phone_ready, VoiceWaveform.IDLE);
     }
@@ -494,17 +604,23 @@ public final class JarvisVoiceActivity extends Activity {
     private void showState(int message, int wave) {
         status.setText(message);
         waveform.showState(wave);
+        listenButton.setText(recordingRequested ? R.string.phone_voice_release
+                : toggleTalk ? R.string.phone_voice_toggle : R.string.phone_voice_hold);
     }
 
     private void openSettings() {
         new AlertDialog.Builder(this).setTitle(R.string.phone_speech_settings)
                 .setMessage(R.string.phone_offline_speech_help)
-                .setNeutralButton(R.string.phone_device_settings, (d, w) -> startActivity(new Intent(Settings.ACTION_SETTINGS)))
+                .setNeutralButton(toggleTalk ? R.string.phone_voice_hold : R.string.phone_voice_toggle, (d, w) -> {
+                    discardRecognizer();
+                    toggleTalk = !toggleTalk;
+                    api.prefs().edit().putBoolean("voice_toggle_talk", toggleTalk).apply();
+                    showState(R.string.phone_ready, VoiceWaveform.IDLE);
+                })
                 .setPositiveButton(R.string.phone_permissions, (d, w) -> startActivity(
                         new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 Uri.parse("package:" + getPackageName()))))
-                .setNegativeButton(language.startsWith("en") ? R.string.phone_download_speech : android.R.string.cancel,
-                        (d, w) -> { if (language.startsWith("en")) prepareLocal(true); }).show();
+                .setNegativeButton(R.string.phone_download_speech, (d, w) -> prepareLocal(true)).show();
     }
 
     private void discardRecognizer() {
@@ -512,6 +628,8 @@ public final class JarvisVoiceActivity extends Activity {
         SpeechRecognizer previous = recognizer;
         recognizer = null;
         listening = probing = false;
+        recordingRequested = false;
+        pendingRecognition = null;
         if (previous != null) previous.destroy();
         if (whisper != null) whisper.cancel();
     }
@@ -546,6 +664,7 @@ public final class JarvisVoiceActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (whisper != null) whisper.close();
+        if (startTone != null) startTone.release();
         if (hebrewTts != null) hebrewTts.shutdown();
         if (tts != null) tts.shutdown();
         tts = null;

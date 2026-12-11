@@ -20,6 +20,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 final class WhisperTurn {
     private static final String ASSET = "ggml-small-q5_1.bin";
@@ -37,12 +38,14 @@ final class WhisperTurn {
     private final Context context;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicInteger generation = new AtomicInteger();
+    private final AtomicBoolean released = new AtomicBoolean();
     private long model;
 
     WhisperTurn(Context context) { this.context = context.getApplicationContext(); }
 
-    void start(Listener listener) {
+    void start(String language, Listener listener) {
         int job = generation.incrementAndGet();
+        released.set(false);
         worker.execute(() -> {
             File clip = null;
             try {
@@ -64,11 +67,12 @@ final class WhisperTurn {
                 clip = File.createTempFile("voice-turn-", ".wav", context.getCacheDir());
                 writeWav(clip, pcm, length);
                 int threads = Math.min(4, Runtime.getRuntime().availableProcessors());
-                String raw = WhisperJNI.INSTANCE.nativeTranscribe(model, clip.getAbsolutePath(), "he", false, threads);
+                String raw = WhisperJNI.INSTANCE.nativeTranscribe(model, clip.getAbsolutePath(), language, false, threads);
+                long elapsed = SystemClock.elapsedRealtime() - start;
                 JSONObject result = new JSONObject(raw);
                 if (result.has("error")) throw new IOException("Whisper could not decode the turn");
-                String text = VoiceEndpoint.acceptedHebrew(result.optString("text"));
-                if (generation.get() == job) listener.finished(text, SystemClock.elapsedRealtime() - start, false);
+                String text = VoiceEndpoint.acceptedTranscript(result.optString("text"), language);
+                if (generation.get() == job) listener.finished(elapsed <= 30_000 ? text : "", elapsed, false);
             } catch (Exception | LinkageError failure) {
                 if (generation.get() == job) listener.finished("", 0, true);
             } finally {
@@ -78,6 +82,8 @@ final class WhisperTurn {
     }
 
     void cancel() { generation.incrementAndGet(); }
+
+    void release() { released.set(true); }
 
     void close() {
         cancel();
@@ -94,11 +100,11 @@ final class WhisperTurn {
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(minimum, FRAME * 8));
         try {
             if (record.getState() != AudioRecord.STATE_INITIALIZED) throw new IOException("Microphone unavailable");
-            if (generation.get() != job) return 0;
+            if (generation.get() != job || released.get()) return 0;
             record.startRecording();
             VoiceEndpoint endpoint = new VoiceEndpoint();
             int destination = 0;
-            while (destination + FRAME <= pcm.length && generation.get() == job) {
+            while (destination + FRAME <= pcm.length && generation.get() == job && !released.get()) {
                 int read = record.read(pcm, destination, FRAME, AudioRecord.READ_BLOCKING);
                 if (read <= 0) throw new IOException("Microphone read failed");
                 double power = 0;
@@ -110,9 +116,9 @@ final class WhisperTurn {
                 destination += read;
                 int frameCount = destination / FRAME;
                 if (frameCount % 4 == 0) listener.level((float) (4 * Math.log10(Math.max(1, rms)) - 5));
-                if (endpoint.accept(rms)) return endpoint.hasSpeech() ? destination : 0;
+                endpoint.observe(rms);
             }
-            return endpoint.hasSpeech() ? destination : 0;
+            return released.get() && endpoint.hasSpeech() ? destination : 0;
         } finally {
             if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) record.stop();
             record.release();

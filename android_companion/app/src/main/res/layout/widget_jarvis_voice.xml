@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/voiceWidgetButton"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#111F30" android:drawableStart="@drawable/ic_jarvis_microphone"
+    android:drawablePadding="8dp" android:gravity="center"
+    android:paddingHorizontal="8dp" android:text="@string/phone_voice_shortcut"
+    android:textColor="#C9F8FF" android:textSize="14sp" />
