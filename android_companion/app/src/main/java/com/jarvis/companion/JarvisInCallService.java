@@ -6,6 +6,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Person;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Icon;
@@ -79,6 +81,7 @@ public final class JarvisInCallService
 
     static final String CHANNEL_ID =
             "jarvis_calls_v4";
+    static final String FULL_SCREEN_WHILE_UNLOCKED = "full_screen_while_unlocked";
 
     private static final int NOTIFICATION_ID =
             2301;
@@ -89,7 +92,7 @@ public final class JarvisInCallService
             new CopyOnWriteArrayList<>();
 
     private static volatile Call currentCall;
-    private Call presentedOnLockScreen;
+    private Call presentedIncomingCall;
 
     // All keypad operations and Telecom callbacks run on the main thread.
     private static final Handler dtmfHandler = new Handler(Looper.getMainLooper());
@@ -274,8 +277,8 @@ public final class JarvisInCallService
     @Override
     public void onCallRemoved(Call call) {
         if (call != null) {
-            if (call == presentedOnLockScreen) {
-                presentedOnLockScreen = null;
+            if (call == presentedIncomingCall) {
+                presentedIncomingCall = null;
             }
             if (call == dtmfTarget) {
                 stopDtmf();
@@ -1520,7 +1523,7 @@ public final class JarvisInCallService
                     personBuilder.build(), rejectIntent, answerIntent));
             try {
                 manager.notify(NOTIFICATION_ID, builder.build());
-                presentLockedIncomingCall(call, manager);
+                presentIncomingCall(call, manager);
                 return;
             } catch (IllegalArgumentException rejected) {
                 // Some devices reject CallStyle outside a foreground service.
@@ -1537,12 +1540,16 @@ public final class JarvisInCallService
 
         manager.notify(NOTIFICATION_ID, builder.build());
         if (fullScreen) {
-            presentLockedIncomingCall(call, manager);
+            presentIncomingCall(call, manager);
         }
     }
 
-    private void presentLockedIncomingCall(Call call, NotificationManager manager) {
-        if (call == presentedOnLockScreen || !manager.areNotificationsEnabled()
+    static SharedPreferences presentationSettings(Context context) {
+        return context.getSharedPreferences("carrier_call_presentation", Context.MODE_PRIVATE);
+    }
+
+    private void presentIncomingCall(Call call, NotificationManager manager) {
+        if (call == presentedIncomingCall || !manager.areNotificationsEnabled()
                 || manager.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL) {
             return;
         }
@@ -1555,17 +1562,19 @@ public final class JarvisInCallService
         boolean lockedOrAsleep = (keyguard != null && keyguard.isKeyguardLocked())
                 || (power != null && !power.isInteractive());
         TelecomManager telecom = getSystemService(TelecomManager.class);
-        if (!lockedOrAsleep || telecom == null || !getPackageName().equals(telecom.getDefaultDialerPackage())) {
+        boolean fullScreenWhileUnlocked = presentationSettings(this).getBoolean(FULL_SCREEN_WHILE_UNLOCKED, true);
+        if ((!lockedOrAsleep && !fullScreenWhileUnlocked)
+                || telecom == null || !getPackageName().equals(telecom.getDefaultDialerPackage())) {
             return;
         }
 
         // Telecom authorizes background activity starts for its bound dialer UI.
-        presentedOnLockScreen = call;
+        presentedIncomingCall = call;
         try {
-            startActivity(callUiIntent("OPEN_LOCKED_INCOMING"));
-            Log.i(LOG_TAG, "Requested locked incoming call UI through Telecom");
+            startActivity(callUiIntent("OPEN_INCOMING"));
+            Log.i(LOG_TAG, "Requested incoming call UI through Telecom; locked=" + lockedOrAsleep);
         } catch (SecurityException blocked) {
-            Log.w(LOG_TAG, "Telecom did not allow the locked incoming call UI");
+            Log.w(LOG_TAG, "Telecom did not allow the incoming call UI");
         }
     }
 

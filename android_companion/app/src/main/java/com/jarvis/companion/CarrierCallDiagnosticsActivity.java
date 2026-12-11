@@ -16,6 +16,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -69,6 +70,15 @@ public final class CarrierCallDiagnosticsActivity extends Activity {
                     ? R.string.carrier_call_on : R.string.carrier_call_off,
                     new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri()));
         }
+
+        Switch fullScreenUnlocked = new Switch(this);
+        fullScreenUnlocked.setText(R.string.carrier_call_full_screen_unlocked);
+        fullScreenUnlocked.setChecked(JarvisInCallService.presentationSettings(this)
+                .getBoolean(JarvisInCallService.FULL_SCREEN_WHILE_UNLOCKED, true));
+        fullScreenUnlocked.setOnCheckedChangeListener((view, enabled) ->
+                JarvisInCallService.presentationSettings(this).edit()
+                        .putBoolean(JarvisInCallService.FULL_SCREEN_WHILE_UNLOCKED, enabled).apply());
+        rows.addView(fullScreenUnlocked);
 
         ActivityManager activity = getSystemService(ActivityManager.class);
         if (activity != null && activity.isBackgroundRestricted()) {

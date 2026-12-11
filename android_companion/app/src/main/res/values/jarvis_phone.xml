@@ -136,6 +136,7 @@
     <string name="carrier_call_notifications">App notifications</string>
     <string name="carrier_call_channel">JARVIS calls notification category</string>
     <string name="carrier_call_full_screen">Full-screen alerts</string>
+    <string name="carrier_call_full_screen_unlocked">Full screen while using other apps</string>
     <string name="carrier_call_background">Background activity</string>
     <string name="carrier_call_dnd">Do Not Disturb</string>
     <string name="carrier_call_high">High importance</string>

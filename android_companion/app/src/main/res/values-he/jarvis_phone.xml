@@ -132,6 +132,7 @@
     <string name="carrier_call_notifications">התראות האפליקציה</string>
     <string name="carrier_call_channel">קטגוריית התראות שיחות JARVIS</string>
     <string name="carrier_call_full_screen">התראות במסך מלא</string>
+    <string name="carrier_call_full_screen_unlocked">מסך מלא בעת שימוש באפליקציות אחרות</string>
     <string name="carrier_call_background">פעילות ברקע</string>
     <string name="carrier_call_dnd">נא לא להפריע</string>
     <string name="carrier_call_high">חשיבות גבוהה</string>
