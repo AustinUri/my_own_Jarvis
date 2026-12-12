@@ -12,6 +12,7 @@ from core.capabilities.youtube_autopilot import pilot
 class YouTubePilotTests(unittest.TestCase):
     def test_explicit_workstation_route_is_local_and_profiles_are_distinct(self):
         self.assertEqual(workstation_workflow(pilot.REQUEST), 'youtube-pilot')
+        self.assertEqual(workstation_workflow(pilot.REQUEST + ' about sorting JSON keys'), 'youtube-pilot')
         self.assertIsNone(workstation_workflow('Upload the YouTube Factory pilot'))
         steps = runtime_plan('youtube-pilot', pilot.REQUEST)
         self.assertEqual([step.name for step in steps], ['script', 'narration', 'captions', 'render', 'verify'])
@@ -35,6 +36,11 @@ class YouTubePilotTests(unittest.TestCase):
             self.assertEqual(evidence['exit_code'], 0)
             self.assertEqual(json.loads(evidence['stdout']), json.loads(evidence['input']))
             self.assertEqual(script['scenes'][0]['heading'], 'Tutorial step 0')
+            sorted_script = pilot.reel.read(pilot.script(job, {}, sort_keys=True))
+            sorted_example = pilot.reel.read(job / 'example-proof.json')
+            self.assertIn('--sort-keys', sorted_script['scenes'][1]['code'])
+            self.assertEqual(list(json.loads(sorted_example['stdout'])), ['alpaca', 'moose', 'zebra'])
+            self.assertEqual(json.loads(sorted_example['stdout']), json.loads(sorted_example['input']))
 
     def test_caption_copy_uses_script_only_when_whisper_confirms_the_scene(self):
         with TemporaryDirectory() as work:

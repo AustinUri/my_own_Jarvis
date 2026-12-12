@@ -633,7 +633,7 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                 if workstation_workflow(request) != 'youtube-pilot':
                     raise ValueError('Use the registered offline AI Tech Academy pilot request.')
                 if step.adapter == 'youtube-pilot-script':
-                    result = pilot.script(job, entry)
+                    result = pilot.script(job, entry, sort_keys='about sorting json keys' in request.casefold())
                 elif step.adapter == 'youtube-pilot-captions':
                     result = pilot.captions(root, job, context, entry)
                 elif step.adapter == 'youtube-pilot-render':

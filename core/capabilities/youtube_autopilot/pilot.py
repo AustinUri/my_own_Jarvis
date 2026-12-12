@@ -18,12 +18,16 @@ SOURCE = 'https://docs.python.org/3/library/json.html#command-line-interface'
 INPUT = '{"task":"render","checks":["audio","captions"],"ready":true}'
 
 
-def script(job, receipt):
+def script(job, receipt, *, sort_keys=False):
     command = [sys.executable, '-I', '-m', 'json.tool']
-    completed = subprocess.run(command, input=INPUT, capture_output=True, encoding='utf-8', timeout=10, check=True)
+    input_text = '{"zebra":3,"alpaca":1,"moose":2}' if sort_keys else INPUT
+    options = ['--sort-keys'] if sort_keys else []
+    display_command = ' '.join(['python', '-m', 'json.tool', *options])
+    completed = subprocess.run([*command, *options], input=input_text, capture_output=True,
+                               encoding='utf-8', timeout=10, check=True)
     output = completed.stdout.strip()
-    reel.write(job / 'example-proof.json', {'source': SOURCE, 'command': 'python -m json.tool',
-                                            'input': INPUT, 'stdout': output, 'exit_code': completed.returncode})
+    reel.write(job / 'example-proof.json', {'source': SOURCE, 'command': display_command,
+                                            'input': input_text, 'stdout': output, 'exit_code': completed.returncode})
 
     def validate(data):
         def line(value, maximum):
@@ -42,20 +46,27 @@ def script(job, receipt):
             raise ValueError('Give the four beats distinct headings.')
         return data
 
+    demonstration = (
+        'The verified demonstration runs python -m json.tool --sort-keys input.json. '
+        'It prints the same keys in alphabetical order, with their original values, without changing the file. '
+        'The on-screen example uses three animal names as keys: show their original order, then the sorted order. '
+        if sort_keys else
+        'The verified demonstration runs python -m json.tool input.json and prints the JSON with '
+        'indentation. The sample data contains a task, a list of checks and a boolean. '
+    )
     data = structured(
         'Write an original private English tutorial short for adult Python beginners. '
         'Return JSON with title (max 42), description (max 200), scenes (four distinct headings max 35 '
-        'and narration max 110 characters, 6 to 17 words each). Sequence: show unreadable input; '
+        'and narration max 110 characters, 6 to 17 words each). Sequence: show the raw input; '
         'show the command; show indented output; note the original file is unmodified. '
-        'The verified demonstration runs python -m json.tool input.json and prints the JSON with '
-        'indentation. The sample data contains a task, a list of checks and a boolean. '
+        + demonstration +
         'Explain what the visible command does without spelling it aloud. Use ordinary spoken words '
         'while the exact command and data are shown on screen. '
         'Only explain these verified facts. No links, promotions, claims about speed or extra commands.',
         validate, receipt, job, 'youtube-tutorial', tokens=430, timeout=100,
     )
     for scene, label, code in zip(data['scenes'], ('Input', 'Command', 'Output', 'Local file'),
-                                  (INPUT, 'python -m json.tool input.json', output,
+                                  (input_text, display_command + ' input.json', output,
                                    'input.json  →  formatted output'), strict=True):
         scene.update(label=label, code=code)
     return reel.write(job / 'script.json', data)

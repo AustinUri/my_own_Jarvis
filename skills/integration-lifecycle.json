@@ -1,5 +1,65 @@
 [
   {
+    "id": "synvia-open-higgsfield",
+    "name": "Open-Higgsfield (Synvia)",
+    "kind": "candidate",
+    "stages": ["received", "reviewed"],
+    "evaluation_pool": "media-factory",
+    "capability": "Local stable-diffusion.cpp and Wan2GP routes, HTTP API, CLI/MCP, and separate provider-backed studios",
+    "missing": "No local runtime verification. First benchmark a pinned licensed model with no keys and no egress on Windows; only consider a narrow loopback adapter afterward.",
+    "dependencies": "FastAPI app, FFmpeg, an exact local engine and model, available VRAM, artifact rights and local isolation",
+    "priority": 1,
+    "source": "https://github.com/synvia-corp/Open-Higgsfield/tree/0d3ca015337493acf3c98c91d45332ab0de646cd"
+  },
+  {
+    "id": "wide-trace-open-higgsfield",
+    "name": "Open-Higgsfield (wide-trace)",
+    "kind": "candidate",
+    "stages": ["received", "reviewed"],
+    "evaluation_pool": "media-factory",
+    "capability": "Hosted generation client with model settings, assets and a run gallery",
+    "missing": "Code license unverified at the inspected revision. Keep blocked from copying, installing and executing.",
+    "dependencies": "External generation key and Vercel Blob uploads",
+    "priority": 4,
+    "source": "https://github.com/wide-trace/open-higgsfield/tree/b16a0efe4d7e2707b56f8ccb02387fd2a9d2eddf"
+  },
+  {
+    "id": "higgsfield-official-cli",
+    "name": "Higgsfield CLI",
+    "kind": "candidate",
+    "stages": ["received", "reviewed"],
+    "evaluation_pool": "media-factory",
+    "capability": "CLI for hosted generation, asset management and marketing workflows",
+    "missing": "Optional hosted provider only. Requires separate cost, retention, entitlement and exact model and output rights approval.",
+    "dependencies": "Higgsfield account and service access for hosted generation",
+    "priority": 4,
+    "source": "https://github.com/higgsfield-ai/cli/tree/fd21e7cb550b5835cc00c6b4abfea0c02fe77ff2"
+  },
+  {
+    "id": "higgsfield-official-skills",
+    "name": "Higgsfield Skills",
+    "kind": "instruction",
+    "stages": ["received", "reviewed"],
+    "evaluation_pool": "media-factory",
+    "capability": "Reference workflows for thumbnails, Faceless Video, explainers, branding and ads",
+    "missing": "No local execution path established. Keep as a reviewed source; do not enable the hosted skill installer.",
+    "dependencies": "Higgsfield CLI authentication for documented hosted production workflows",
+    "priority": 4,
+    "source": "https://github.com/higgsfield-ai/skills/tree/27000402070db19d958789d05b3b52b6f4718d7c"
+  },
+  {
+    "id": "higgsfield-distributed-training",
+    "name": "Higgsfield distributed training",
+    "kind": "candidate",
+    "stages": ["received", "reviewed", "rejected"],
+    "evaluation_pool": "media-factory",
+    "capability": "Distributed GPU orchestration and model training",
+    "missing": "No media inference adapter in scope; retain source as evaluated and excluded.",
+    "dependencies": "Distributed training infrastructure",
+    "priority": 4,
+    "source": "https://github.com/higgsfield-ai/higgsfield/tree/5d133a4ce023d6dd82fdbf9e3b9f6f0b66190fde"
+  },
+  {
     "id": "harness2",
     "name": "Harness² Controlled Learning",
     "kind": "executable",

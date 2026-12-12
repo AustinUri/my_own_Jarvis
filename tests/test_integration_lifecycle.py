@@ -10,6 +10,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class IntegrationLifecycleTests(unittest.TestCase):
+    def test_media_evaluation_pool_does_not_register_unexecuted_providers(self):
+        pool = [row for row in load_rows(ROOT) if row.get('evaluation_pool') == 'media-factory']
+        self.assertEqual({row['id'] for row in pool}, {
+            'synvia-open-higgsfield', 'wide-trace-open-higgsfield', 'higgsfield-official-cli',
+            'higgsfield-official-skills', 'higgsfield-distributed-training',
+        })
+        for row in pool:
+            self.assertIn('reviewed', row['stages'])
+            self.assertFalse({'registered', 'runtime-tested', 'verified'} & set(row['stages']))
+            self.assertRegex(row['source'], r'/tree/[0-9a-f]{40}$')
+
     def test_handoff_intake_does_not_promote_opaque_sources(self):
         data = source_intake(ROOT)
         rows = data['sources']

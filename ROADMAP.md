@@ -97,6 +97,10 @@ The adapter now verifies public Short, Reel and TikTok references and accepts no
 
 The [mobile product specification and Reference A](docs/mobile/MASTER_CONTINUATION.md) extend the existing roadmap. [STATUS.md](STATUS.md#resume-here) records the current acceptance evidence and next action.
 
+### Media Factory provider evaluation
+
+Keep the [five pinned Higgsfield repositories](docs/business/PROVIDER_INTEGRATION_MATRIX.md#mandatory-media-factory-evaluation-pool) in the mandatory pool. Prioritize an isolated Synvia local test when the Windows GPU has room, then compare with the verified ComfyUI image adapter and the existing JARVIS renderer. Use the existing Agent Router and Skill Fabric. Advance an adapter only after keyless offline execution, exact license and asset review, reproducible performance and independent quality checks. Leave wide-trace code untouched until its license is clarified. Paid and hosted capabilities remain disabled.
+
 ### Parallel revenue track · PRE_LAUNCH
 
 1. **Website Factory.** Finish bilingual browser QA, rendered-site review and tenant-scoped artifact and export authorization. Rehearse retention and measure time per accepted handoff. Use the existing launch proof and delivery package.

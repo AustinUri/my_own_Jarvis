@@ -6,6 +6,8 @@ Lifecycle reconciled on 2 December 2026. Paths are relative to the JARVIS checko
 
 [The lifecycle manifest](skills/integration-lifecycle.json) records reviewed integration decisions. **Skills & Activity → Integration lifecycle** displays those decisions, the pinned source where known, dependencies, gaps, and linked local evidence. [The harvest lock](skills/harvest-lock.json) supplies received-only records for any source with no reviewed lifecycle entry. The historical count of 157 is an instruction catalog count.
 
+The [mandatory Media Factory evaluation pool](docs/business/PROVIDER_INTEGRATION_MATRIX.md#mandatory-media-factory-evaluation-pool) contains five pinned Higgsfield repositories. Synvia is the priority for a future isolated local benchmark. The pool entries record source review only. The existing ComfyUI and JARVIS media adapters remain the executable local paths.
+
 | Stage | Meaning |
 | --- | --- |
 | Received | A repository, guide, request, or local capability is recorded. |
