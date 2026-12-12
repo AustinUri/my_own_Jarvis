@@ -17,3 +17,10 @@
 - **Behavior:** Refresh retries the inventory in place and keeps search and category. Prior results are labeled while a scan is pending or unavailable. Missing catalog payloads preserve the prior list. Permission denial or Emergency Stop clears it. An unconfirmed launch asks the user to check the PC before trying again.
 - **Verification:** Offline `:app:assembleDebug` and `git diff --check` passed. Gradle used one worker and emitted an existing deprecation notice.
 - **OWNER_ACCEPTANCE_PENDING:** In Samsung App Library, search and switch category, attempt Refresh after a timeout, verify the prior-result label and then confirm refresh restores the list without clearing search. Live launch and focus checks remain separate. No ADB, device change, deployment, merge or paid service occurred.
+
+## CODX-DECK-MACROS-2026-12-12 · cancellation follow-up
+
+- **Owner:** Codex. **Base:** `6c06cf8`. The active macro claim covers `CommandDeckView.java`, both `jarvis_phone.xml` locales and this handoff.
+- **Behavior:** Closing Deck invalidates later steps of the current macro, even after reopening. A request already sent may finish. Every stopped sequence reports the acknowledged step count, including transport failures. The macro editor, navigation and cancellation feedback have Hebrew string resources.
+- **Verification:** Both JVM checks, `git diff --check` and the isolated offline Android build passed. The final APK packages the pre-existing native voice libraries and stays in the ignored build directory.
+- **OWNER_ACCEPTANCE_PENDING:** Test closing and reopening Deck while a step is waiting, a network interruption after one acknowledged step, and Hebrew portrait and landscape. No ADB or external runtime operation occurred.

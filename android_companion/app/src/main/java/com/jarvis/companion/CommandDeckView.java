@@ -66,6 +66,7 @@ final class CommandDeckView {
     private boolean busy;
     private boolean refreshing;
     private volatile boolean active;
+    private volatile long deckSession;
     private String host = "Checking Windows…";
     private boolean hostReady;
     private JSONObject lastSample;
@@ -142,8 +143,8 @@ final class CommandDeckView {
         root.addView(appPins);
         LinearLayout macros = new LinearLayout(activity);
         root.addView(macros);
-        runMacroButton = control(macros, "Run macro", this::reviewMacro);
-        editMacroButton = control(macros, "Edit macro", this::editMacro);
+        runMacroButton = control(macros, activity.getString(R.string.deck_macro_run), this::reviewMacro);
+        editMacroButton = control(macros, activity.getString(R.string.deck_macro_edit), this::editMacro);
         grid = new LinearLayout(activity);
         grid.setOrientation(LinearLayout.VERTICAL);
         root.addView(grid);
@@ -253,12 +254,15 @@ final class CommandDeckView {
             case "unconfirmed" -> R.string.deck_error_unconfirmed;
             case "display-request-failed" -> R.string.deck_error_display_request;
             case "not-installed-or-unsupported", "launch-failed" -> R.string.deck_error_install;
+            case "deck-closed" -> R.string.deck_error_closed;
+            case "mode-changed" -> R.string.deck_error_mode_changed;
             default -> R.string.deck_error_action;
         });
     }
 
     void setActive(boolean active) {
         if (this.active == active) return;
+        if (!active) deckSession++;
         this.active = active;
         if (active) {
             render();
@@ -797,15 +801,15 @@ final class CommandDeckView {
         String[] names = new String[steps.size()];
         for (int i = 0; i < steps.size(); i++) names[i] = (i + 1) + ". " + LABELS[steps.get(i)];
         AlertDialog.Builder editor = new AlertDialog.Builder(activity)
-                .setTitle("Edit macro (" + steps.size() + "/" + DeckMacro.MAX_STEPS + ")")
+                .setTitle(activity.getString(R.string.deck_macro_editor_title, steps.size(), DeckMacro.MAX_STEPS))
                 .setItems(names, (dialog, index) -> editMacroAction(key, steps, allowed, index))
-                .setPositiveButton("Save", (dialog, which) ->
+                .setPositiveButton(R.string.deck_macro_save, (dialog, which) ->
                         settings.edit().putString(key, DeckMacro.encode(steps, ACTIONS)).apply())
                 .setNegativeButton(android.R.string.cancel, null);
         if (steps.size() < DeckMacro.MAX_STEPS && !allowed.isEmpty()) {
-            editor.setNeutralButton("Add action", (dialog, which) -> {
+            editor.setNeutralButton(R.string.deck_macro_add_action, (dialog, which) -> {
                 String[] labels = allowed.stream().map(action -> LABELS[action]).toArray(String[]::new);
-                new AlertDialog.Builder(activity).setTitle("Choose a Windows action")
+                new AlertDialog.Builder(activity).setTitle(R.string.deck_macro_choose_action)
                         .setItems(labels, (picker, action) -> {
                             steps.add(allowed.get(action));
                             showMacroEditor(key, steps, allowed);
@@ -820,14 +824,14 @@ final class CommandDeckView {
         List<String> choices = new ArrayList<>();
         List<Runnable> changes = new ArrayList<>();
         if (index > 0) {
-            choices.add("Move earlier");
+            choices.add(activity.getString(R.string.deck_macro_move_earlier));
             changes.add(() -> java.util.Collections.swap(steps, index, index - 1));
         }
         if (index + 1 < steps.size()) {
-            choices.add("Move later");
+            choices.add(activity.getString(R.string.deck_macro_move_later));
             changes.add(() -> java.util.Collections.swap(steps, index, index + 1));
         }
-        choices.add("Remove action");
+        choices.add(activity.getString(R.string.deck_macro_remove_action));
         changes.add(() -> steps.remove(index));
         new AlertDialog.Builder(activity).setTitle(LABELS[steps.get(index)])
                 .setItems(choices.toArray(new String[0]), (dialog, choice) -> {
@@ -848,17 +852,17 @@ final class CommandDeckView {
         StringBuilder review = new StringBuilder();
         for (int index : steps) {
             if (!enabled(index)) {
-                status.setText(LABELS[index] + " is unavailable in this mode or on Windows.");
+                status.setText(activity.getString(R.string.deck_macro_action_unavailable, LABELS[index]));
                 return;
             }
             if (review.length() > 0) review.append('\n');
             review.append(LABELS[index]);
         }
-        new AlertDialog.Builder(activity).setTitle("Run this Windows macro?")
+        new AlertDialog.Builder(activity).setTitle(R.string.deck_macro_confirm)
                 .setMessage(review)
-                .setPositiveButton("Run", (dialog, which) -> {
+                .setPositiveButton(R.string.deck_macro_execute, (dialog, which) -> {
                     if (id.equals(selection().id())) execute(steps);
-                    else status.setText("Mode changed. Review the macro again.");
+                    else status.setText(R.string.deck_macro_review_again);
                 }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
@@ -996,6 +1000,7 @@ final class CommandDeckView {
         if (busy) return;
         for (int index : steps) if (!enabled(index)) return;
         String modeId = selection().id();
+        long session = deckSession;
         busy = true;
         render();
         outcome.setVisibility(View.VISIBLE);
@@ -1006,9 +1011,11 @@ final class CommandDeckView {
             int count = 0;
             try {
                 for (int index : steps) {
-                    if (!active) throw new IllegalStateException("Deck is closed.");
+                    if (!active || deckSession != session) {
+                        throw new PhoneApiClient.DeckResponseException("deck-closed");
+                    }
                     if (!modeId.equals(selection().id()) || monitorOnly() || !showsShortcut(mode(), index)) {
-                        throw new IllegalStateException("The current mode no longer allows this action.");
+                        throw new PhoneApiClient.DeckResponseException("mode-changed");
                     }
                     JSONObject reply = api.commandDeck(new JSONObject().put("action", ACTIONS[index]));
                     if (!reply.optBoolean("ok") || !ACTIONS[index].equals(reply.optString("action"))
@@ -1019,13 +1026,12 @@ final class CommandDeckView {
                 }
                 feedback = steps.length == 1 ? activity.getString(R.string.deck_action_ack, LABELS[steps[0]])
                         : activity.getString(R.string.deck_macro_ack, steps.length);
-            } catch (PhoneApiClient.DeckResponseException error) {
-                feedback = steps.length > 1 ? activity.getString(R.string.deck_macro_partial, count, steps.length,
-                        reason(error.reason)) : reason(error.reason);
-            } catch (IllegalStateException error) {
-                feedback = (steps.length > 1 ? count + " of " + steps.length + " accepted. " : "") + error.getMessage();
             } catch (Exception error) {
-                feedback = reason("unconfirmed");
+                String reasonCode = error instanceof PhoneApiClient.DeckResponseException response
+                        ? response.reason : "unconfirmed";
+                String detail = reason(reasonCode);
+                feedback = steps.length > 1
+                        ? activity.getString(R.string.deck_macro_partial, count, steps.length, detail) : detail;
             }
             String message = feedback;
             activity.runOnUiThread(() -> {
