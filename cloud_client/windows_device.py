@@ -313,6 +313,7 @@ async def process_job(
             if action in ("apps-catalog", "app-launch", "app-focus"):
                 remaining = (15 if action == "apps-catalog" else 8) - max(age, 0)
                 if age < -3 or remaining <= 0:
+                    startup_log("worker").warning("App Library request expired at dispatch (age %.1fs).", age)
                     result["reason"] = "expired"
                 else:
                     executable = Path(sys.executable).with_name("python.exe")
@@ -381,6 +382,11 @@ async def heartbeat(websocket):
     while True:
         await asyncio.sleep(30)
         await websocket.send("ping")
+
+
+async def run_serial_jobs(websocket, jobs):
+    while True:
+        await process_job(websocket, await jobs.get())
 
 
 async def monitoring_loop():
@@ -452,7 +458,8 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                     raise ValueError("Unexpected Device Bus handshake.")
                 log.info("Oracle Device Bus handshake passed.")
                 delay = retry_seconds
-                tasks = [asyncio.create_task(heartbeat(websocket))]
+                jobs = asyncio.Queue(maxsize=16)
+                tasks = [asyncio.create_task(heartbeat(websocket)), asyncio.create_task(run_serial_jobs(websocket, jobs))]
                 tasks.append(asyncio.create_task(monitoring_loop()))
                 learning_job = None
                 mixer_job = None
@@ -487,10 +494,11 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                                 else:
                                     learning_job = asyncio.create_task(process_job(websocket, message))
                                 continue
-                            await process_job(
-                                websocket,
-                                message,
-                            )
+                            try:
+                                jobs.put_nowait(message)
+                            except asyncio.QueueFull:
+                                await websocket.send(json.dumps({"type": "job_result", "ok": False,
+                                    "job_id": message.get("job_id"), "reason": "worker-busy"}))
                     log.warning("Oracle closed the connection. Reconnecting in %s seconds.", delay)
                 finally:
                     if apps_job:

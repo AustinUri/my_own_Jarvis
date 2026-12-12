@@ -11,12 +11,15 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 from cloud_client.windows_deck import desktop_issue, installed_executable, steam_paths
+from core.windows_startup import state_directory
 
 PACKAGED = re.compile(r'[A-Za-z0-9.-]+_[A-Za-z0-9]+![A-Za-z0-9._-]+')
 GAME_URI = re.compile(r'steam://rungameid/([1-9][0-9]{0,9})')
+CATALOG_TTL = 60
 BLOCKED = frozenset({
     'cmd.exe', 'powershell.exe', 'pwsh.exe', 'wscript.exe', 'cscript.exe', 'mshta.exe', 'rundll32.exe',
     'reg.exe', 'regedit.exe', 'regsvr32.exe', 'msiexec.exe', 'control.exe', 'schtasks.exe',
@@ -33,6 +36,10 @@ def local_exe(value):
     return installed_executable([path], {path.name.casefold()})
 
 
+def app_key(kind, target):
+    return sha256(f'{kind}:{str(target).casefold()}'.encode()).hexdigest()[:24]
+
+
 def steam_games(steam):
     root = steam.parent
     libraries = [root]
@@ -44,8 +51,11 @@ def steam_games(steam):
                 libraries.append(path.resolve())
     for library in dict.fromkeys(libraries):
         for manifest in (library / 'steamapps').glob('appmanifest_*.acf'):
-            data = dict(re.findall(r'"(appid|name|StateFlags|installdir)"\s*"([^"\r\n]+)"',
-                                   manifest.read_text(encoding='utf-8-sig', errors='replace')))
+            try:
+                data = dict(re.findall(r'"(appid|name|StateFlags|installdir)"\s*"([^"\r\n]+)"',
+                                       manifest.read_text(encoding='utf-8-sig', errors='replace')))
+            except OSError:
+                continue
             ident = data.get('appid', '')
             folder = data.get('installdir', '')
             flags = data.get('StateFlags', '')
@@ -63,11 +73,12 @@ def inventory():
     from win32com.client import Dispatch
 
     steam = installed_executable(steam_paths(), {'steam.exe'})
-    games = {ident: (name, folder) for ident, name, folder in steam_games(steam)} if steam else {}
+    games = {ident: (name, folder) for ident, name, folder in steam_games(steam)
+             if name.casefold() != 'steamworks common redistributables'} if steam else {}
     entries = {}
 
     def add(kind, target, name, shell_path, folder=None):
-        opaque = sha256(f'{kind}:{str(target).casefold()}'.encode()).hexdigest()[:24]
+        opaque = app_key(kind, target)
         entries.setdefault(opaque, (kind, target, name[:100], shell_path, folder))
 
     for item in Dispatch('Shell.Application').NameSpace('shell:AppsFolder').Items():
@@ -176,7 +187,40 @@ def focus(kind, target, folder):
         win32gui.SetForegroundWindow(hwnd)
     except Exception:
         pass
-    return {'ok': True} if win32gui.GetForegroundWindow() in windows else {'ok': False, 'reason': 'app-focus-denied'}
+    # Foreground activation may be delivered on the target window's input queue.
+    for _ in range(6):
+        if win32gui.GetForegroundWindow() in windows:
+            return {'ok': True}
+        time.sleep(0.05)
+    try:
+        win32gui.FlashWindowEx(hwnd, 2, 3, 0)
+    except Exception:
+        return {'ok': False, 'reason': 'app-focus-denied'}
+    return {'ok': False, 'reason': 'app-focus-attention'}
+
+
+def read_catalog(path, now):
+    try:
+        age = now - path.stat().st_mtime
+        if 0 <= age < CATALOG_TTL:
+            value = json.loads(path.read_text(encoding='utf-8'))
+            if isinstance(value, list):
+                return value
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def write_catalog(path, items):
+    pending = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, encoding='utf-8', mode='w', delete=False) as file:
+            pending = Path(file.name)
+            json.dump(items, file, ensure_ascii=True)
+        pending.replace(path)
+    except OSError:
+        if pending is not None:
+            pending.unlink(missing_ok=True)
 
 
 def run(payload, deadline=None):
@@ -188,14 +232,33 @@ def run(payload, deadline=None):
         return {'ok': False, 'reason': 'invalid-action'}
     if issue := desktop_issue():
         return {'ok': False, 'reason': issue}
+    if action == 'apps-catalog':
+        cache = state_directory() / 'deck-app-catalog-v1.json'
+        if (cached := read_catalog(cache, time.time())) is not None:
+            return {'ok': True, 'apps': cached}
+    else:
+        # Steam manifests can resolve a game without waiting on the Windows Shell.
+        steam = installed_executable(steam_paths(), {'steam.exe'})
+        for ident, name, folder in steam_games(steam) if steam else ():
+            if name.casefold() == 'steamworks common redistributables' or app_key('game', ident) != payload['target']:
+                continue
+            if deadline is not None and time.monotonic() >= deadline:
+                return {'ok': False, 'reason': 'expired'}
+            if action == 'app-focus':
+                return focus('game', ident, folder)
+            subprocess.Popen([steam, '--', f'steam://rungameid/{ident}'], cwd=steam.parent,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {'ok': True}
     pythoncom.CoInitialize()
     try:
         entries, steam = inventory()
         if action == 'apps-catalog':
-            return {'ok': True, 'apps': [
+            items = [
                 {'id': ident, 'name': name, 'kind': kind, 'icon': shell_icon(source)}
                 for ident, (kind, _, name, source, _) in sorted(entries.items(), key=lambda item: item[1][2].casefold())
-            ]}
+            ]
+            write_catalog(cache, items)
+            return {'ok': True, 'apps': items}
         if deadline is not None and time.monotonic() >= deadline:
             return {'ok': False, 'reason': 'expired'}
         item = entries.get(payload['target'])
@@ -205,10 +268,11 @@ def run(payload, deadline=None):
         if action == 'app-focus':
             return focus(kind, target, folder)
         if kind == 'game':
-            subprocess.Popen([steam, '-applaunch', target])
-        elif kind == 'packaged':
+            return {'ok': False, 'reason': 'app-not-discovered'}
+        if kind == 'packaged':
             explorer = Path(os.environ['SystemRoot']) / 'explorer.exe'
-            subprocess.Popen([explorer, 'shell:AppsFolder\\' + target])
+            subprocess.Popen([explorer, 'shell:AppsFolder\\' + target], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else:
             os.startfile(target)
         return {'ok': True}

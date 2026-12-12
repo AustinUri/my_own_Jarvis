@@ -128,7 +128,7 @@ async def request_apps(device, authorization, response, payload):
     if result.get('ok') is not True:
         reason = result.get('reason')
         if reason not in (*HOST_ISSUES, 'app-not-discovered', 'app-window-not-found', 'app-focus-denied',
-                          'app-worker-busy', 'app-scan-timeout'):
+                          'app-worker-busy', 'app-scan-timeout', 'app-focus-attention'):
             reason = 'apps-worker-error'
         raise HTTPException(409, {'reason': reason})
     return result

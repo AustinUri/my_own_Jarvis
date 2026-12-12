@@ -276,6 +276,7 @@ final class DeckAppLibrary {
                     case "app-not-discovered" -> "This app is no longer installed or registered. Reopen App Library.";
                     case "app-window-not-found" -> "This app has no open window. Choose Launch.";
                     case "app-focus-denied" -> "Windows kept another window in front.";
+                    case "app-focus-attention" -> "Windows kept another window in front. Check the flashing taskbar icon.";
                     case "lockdown" -> "Emergency Stop is active.";
                     case "expired" -> "The application request expired.";
                     case "app-scan-timeout" -> "Windows did not finish checking installed applications. Try again.";

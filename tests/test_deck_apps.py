@@ -11,6 +11,17 @@ from cloud_core.app import command_deck, main
 
 
 class AppLibraryTests(unittest.TestCase):
+    def test_catalog_cache_rejects_expired_or_damaged_inventory(self):
+        with TemporaryDirectory() as location:
+            cache = Path(location) / 'catalog.json'
+            rows = [{'id': 'a'*24, 'name': 'Synthetic app'}]
+            windows_apps.write_catalog(cache, rows)
+            now = cache.stat().st_mtime
+            self.assertEqual(windows_apps.read_catalog(cache, now + 1), rows)
+            self.assertIsNone(windows_apps.read_catalog(cache, now + windows_apps.CATALOG_TTL))
+            cache.write_text('not JSON')
+            self.assertIsNone(windows_apps.read_catalog(cache, cache.stat().st_mtime))
+
     def test_steam_manifest_requires_an_installed_local_game(self):
         with TemporaryDirectory() as location:
             root = Path(location)
