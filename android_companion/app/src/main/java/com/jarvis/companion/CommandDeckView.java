@@ -43,6 +43,10 @@ final class CommandDeckView {
     private final DeckAppLibrary appLibrary;
     private final LinearLayout appPins;
     private final Button appLibraryButton;
+    private final Button remotePcButton;
+    private final Button gamingSteam;
+    private final Button gamingDiscord;
+    private final Button gamingMonitoring;
     private final TextView status;
     private final TextView outcome;
     private final LinearLayout grid;
@@ -122,10 +126,17 @@ final class CommandDeckView {
             if (!monitorOnly() && mode().mixer) openMixer.run();
         });
         appLibrary = new DeckAppLibrary(activity, api, modes, settings,
-                this::allowsApps, this::render, this::showOutcome);
+                this::allowsApps, this::render, this::showOutcome, this::runCatalogAction);
         LinearLayout library = new LinearLayout(activity);
         root.addView(library);
         appLibraryButton = control(library, "App Library", appLibrary::show);
+        control(library, "Actions", appLibrary::showDefaults);
+        remotePcButton = control(library, "Remote PC", () -> runCatalogAction(DeckAction.REMOTE_PC));
+        LinearLayout gaming = new LinearLayout(activity);
+        root.addView(gaming);
+        gamingSteam = control(gaming, "Installed Steam games", appLibrary::showGames);
+        gamingDiscord = control(gaming, "Discord", () -> runCatalogAction(DeckAction.DISCORD));
+        gamingMonitoring = control(gaming, "Monitoring", () -> runCatalogAction(DeckAction.MONITORING));
         appPins = new LinearLayout(activity);
         appPins.setOrientation(LinearLayout.VERTICAL);
         root.addView(appPins);
@@ -707,6 +718,46 @@ final class CommandDeckView {
         };
     }
 
+    private void runCatalogAction(DeckAction action) {
+        if (monitorOnly()) return;
+        if (action.pending != null) {
+            new AlertDialog.Builder(activity).setTitle(action.label + " · Unavailable")
+                    .setMessage(action.pending).setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        switch (action) {
+            case APP_LIBRARY -> appLibrary.show();
+            case AUDIO_MIXER -> {
+                if (mixerButton != null && mode().mixer) mixerButton.performClick();
+                else showOutcome("The Audio Mixer is unavailable in this mode.");
+            }
+            case MONITORING, AGENTS -> openSurface.accept(DeckMode.Surface.MONITORING);
+            case ADD_BUTTON -> appLibrary.show();
+            case YOUTUBE, STEAM, NOTEPAD -> {
+                int index = action == DeckAction.YOUTUBE ? 2 : action == DeckAction.STEAM ? 3 : 1;
+                if (enabled(index)) execute(index);
+                else if (allowsApps() && action != DeckAction.YOUTUBE)
+                    appLibrary.launchNamed(action == DeckAction.STEAM ? "Steam" : "Notepad");
+                else showOutcome(action.label + " is unavailable in this mode or on the paired Windows host.");
+            }
+            case SPOTIFY, DISCORD, OPERA, VS_CODE, CODEX -> {
+                if (!allowsApps()) {
+                    showOutcome("This mode limits Windows application launches.");
+                    return;
+                }
+                switch (action) {
+                    case SPOTIFY -> appLibrary.launchNamed("Spotify");
+                    case DISCORD -> appLibrary.launchNamed("Discord");
+                    case OPERA -> appLibrary.launchNamed("Opera GX");
+                    case VS_CODE -> appLibrary.launchNamed("Visual Studio Code", "VS Code");
+                    case CODEX -> appLibrary.launchNamed("Codex");
+                    default -> { }
+                }
+            }
+            default -> { }
+        }
+    }
+
     private void chooseView() {
         boolean monitor = monitorOnly();
         new AlertDialog.Builder(activity).setTitle("Deck view")
@@ -775,6 +826,11 @@ final class CommandDeckView {
         runMacroButton.setEnabled(!busy);
         modeButton.setEnabled(!busy);
         appLibraryButton.setVisibility(monitor ? View.GONE : View.VISIBLE);
+        remotePcButton.setVisibility(allowsApps() ? View.VISIBLE : View.GONE);
+        gamingSteam.setVisibility(!monitor && mode == DeckMode.GAMING ? View.VISIBLE : View.GONE);
+        gamingDiscord.setVisibility(!monitor && mode == DeckMode.GAMING ? View.VISIBLE : View.GONE);
+        gamingMonitoring.setVisibility(!monitor && mode == DeckMode.GAMING ? View.VISIBLE : View.GONE);
+        ((View) appLibraryButton.getParent()).setVisibility(monitor ? View.GONE : View.VISIBLE);
         appPins.setVisibility(monitor ? View.GONE : View.VISIBLE);
         if (!monitor) appLibrary.renderPins(appPins, selection().id());
         if (mixerButton != null) mixerButton.setVisibility(!monitor && mode.mixer ? View.VISIBLE : View.GONE);

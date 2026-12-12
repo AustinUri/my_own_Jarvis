@@ -6,6 +6,9 @@ import java.time.LocalDateTime;
 public final class DeckModeCheck {
     public static void main(String[] args) {
         assert DeckMode.values().length == 23; // Eighteen original modes, four additions and General.
+        assert DeckAction.values().length == 24;
+        assert DeckAction.APP_LIBRARY.pending == null;
+        assert DeckAction.REMOTE_PC.pending != null;
         assert DeckMode.WORK.allowsShortcut("notepad");
         assert DeckMode.PERSONAL.allowsShortcut("youtube");
         assert DeckMode.CONTENT_CREATOR.allowsShortcut("steam");

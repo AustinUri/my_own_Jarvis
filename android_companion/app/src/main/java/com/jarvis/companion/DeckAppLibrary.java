@@ -41,6 +41,7 @@ final class DeckAppLibrary {
     private final BooleanSupplier canLaunch;
     private final Runnable pinsChanged;
     private final Consumer<String> notifyDeck;
+    private final Consumer<DeckAction> activateDefault;
     private JSONArray items = new JSONArray();
     private Dialog dialog;
     private LinearLayout rows;
@@ -51,7 +52,8 @@ final class DeckAppLibrary {
     private boolean busy;
 
     DeckAppLibrary(Activity activity, PhoneApiClient api, DeckModes modes, SharedPreferences settings,
-                   BooleanSupplier canLaunch, Runnable pinsChanged, Consumer<String> notifyDeck) {
+                   BooleanSupplier canLaunch, Runnable pinsChanged, Consumer<String> notifyDeck,
+                   Consumer<DeckAction> activateDefault) {
         this.activity = activity;
         this.api = api;
         this.modes = modes;
@@ -59,6 +61,62 @@ final class DeckAppLibrary {
         this.canLaunch = canLaunch;
         this.pinsChanged = pinsChanged;
         this.notifyDeck = notifyDeck;
+        this.activateDefault = activateDefault;
+    }
+
+    void showGames() {
+        category = 2;
+        show();
+    }
+
+    void showDefaults() {
+        DeckAction[] actions = DeckAction.values();
+        String[] names = java.util.Arrays.stream(actions)
+                .map(action -> action.label + (action.pending == null ? "" : " · Unavailable"))
+                .toArray(String[]::new);
+        new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Deck actions").setItems(names, (dialog, index) -> {
+                    DeckAction action = actions[index];
+                    if (action.pending != null || action == DeckAction.ADD_BUTTON) {
+                        activateDefault.accept(action);
+                        return;
+                    }
+                    new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
+                            .setTitle(action.label).setItems(new String[]{"Run", "Pin to mode"}, (menu, choice) -> {
+                                if (choice == 0) activateDefault.accept(action);
+                                else {
+                                    try {
+                                        choosePinMode(new JSONObject().put("id", action.name())
+                                                .put("kind", "deck-action").put("name", action.label));
+                                    } catch (JSONException error) { report("Could not save the Deck action."); }
+                                }
+                            }).setNegativeButton(android.R.string.cancel, null).show();
+                }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    void launchNamed(String... acceptable) {
+        exchange(null, reply -> {
+            if (!canLaunch.getAsBoolean()) {
+                report("This mode limits Windows application launches.");
+                return;
+            }
+            JSONArray catalog = reply.optJSONArray("apps");
+            JSONObject selected = null;
+            if (catalog != null) for (int i = 0; i < catalog.length(); i++) {
+                JSONObject item = catalog.optJSONObject(i);
+                if (item == null || "game".equals(item.optString("kind"))) continue;
+                for (String name : acceptable) {
+                    if (!name.equalsIgnoreCase(item.optString("name"))) continue;
+                    if (selected != null) {
+                        report("Multiple Windows apps match. Choose the intended app from App Library.");
+                        return;
+                    }
+                    selected = item;
+                }
+            }
+            if (selected == null) report("Windows did not discover " + acceptable[0] + ". Check App Library.");
+            else command(selected, "app-launch");
+        });
     }
 
     void show() {
@@ -154,19 +212,36 @@ final class DeckAppLibrary {
         JSONArray pins = pins(mode);
         if (pins.length() == 0) return;
         text(container, "Pinned apps", 17).setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout pair = null;
         for (int i = 0; i < pins.length(); i++) {
             JSONObject item = pins.optJSONObject(i);
-            if (item != null) addRow(container, item, () -> actions(item, mode));
+            if (item == null) continue;
+            if (item.optBoolean("wide")) {
+                pair = null;
+                addRow(container, item, () -> actions(item, mode));
+            } else {
+                if (pair == null || pair.getChildCount() == 2) {
+                    pair = new LinearLayout(activity);
+                    pair.setWeightSum(2);
+                    container.addView(pair, new LinearLayout.LayoutParams(-1, -2));
+                }
+                addRow(pair, item, () -> actions(item, mode), true);
+            }
         }
     }
 
     private void addRow(LinearLayout container, JSONObject item, Runnable action) {
+        addRow(container, item, action, false);
+    }
+
+    private void addRow(LinearLayout container, JSONObject item, Runnable action, boolean half) {
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(12), 0, dp(8), 0);
         row.setBackground(background(SURFACE, BORDER));
-        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
-        size.setMargins(0, dp(4), 0, dp(4));
+        LinearLayout.LayoutParams size = half ? new LinearLayout.LayoutParams(0, -2, 1)
+                : new LinearLayout.LayoutParams(-1, -2);
+        size.setMargins(half ? dp(3) : 0, dp(4), half ? dp(3) : 0, dp(4));
         container.addView(row, size);
         String encoded = item.optString("icon");
         if (!encoded.isEmpty() && encoded.length() <= 8192) {
@@ -184,8 +259,19 @@ final class DeckAppLibrary {
     }
 
     private void actions(JSONObject item, String pinnedMode) {
+        if ("deck-action".equals(item.optString("kind"))) {
+            try {
+                DeckAction action = DeckAction.valueOf(item.optString("id"));
+                new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
+                        .setTitle(item.optString("name")).setItems(new String[]{"Run", "Edit button"}, (d, which) -> {
+                            if (which == 0) activateDefault.accept(action);
+                            else editPinned(item, pinnedMode);
+                        }).setNegativeButton(android.R.string.cancel, null).show();
+            } catch (IllegalArgumentException invalid) { report("This button’s action is unavailable."); }
+            return;
+        }
         String[] labels = pinnedMode == null ? new String[]{"Launch", "Focus window", "Pin to mode"}
-                : new String[]{"Launch", "Focus window", "Rename button", "Remove pin"};
+                : new String[]{"Launch", "Focus window", "Edit button"};
         new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle(item.optString("name")).setItems(labels, (view, choice) -> {
                     if (choice <= 1) {
@@ -195,9 +281,44 @@ final class DeckAppLibrary {
                         }
                         command(item, choice == 0 ? "app-launch" : "app-focus");
                     } else if (pinnedMode == null) choosePinMode(item);
-                    else if (choice == 2) renamePin(item, pinnedMode);
-                    else savePin(item, pinnedMode, true);
+                    else editPinned(item, pinnedMode);
                 }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void editPinned(JSONObject item, String mode) {
+        String resize = item.optBoolean("wide") ? "Use half width" : "Use full width";
+        new AlertDialog.Builder(activity, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(item.optString("name")).setItems(
+                        new String[]{"Rename button", resize, "Move earlier", "Move later", "Remove pin"}, (d, which) -> {
+                            switch (which) {
+                                case 0 -> renamePin(item, mode);
+                                case 1 -> {
+                                    try {
+                                        savePin(new JSONObject(item.toString()).put("wide", !item.optBoolean("wide")), mode, false);
+                                    } catch (JSONException error) { report("Could not resize the button."); }
+                                }
+                                case 2 -> movePin(item, mode, -1);
+                                case 3 -> movePin(item, mode, 1);
+                                case 4 -> savePin(item, mode, true);
+                                default -> { }
+                            }
+                        }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void movePin(JSONObject item, String mode, int offset) {
+        JSONArray previous = pins(mode);
+        for (int i = 0; i < previous.length(); i++) {
+            JSONObject pin = previous.optJSONObject(i);
+            if (pin == null || !pin.optString("id").equals(item.optString("id"))) continue;
+            int target = i + offset;
+            if (target < 0 || target >= previous.length()) return;
+            try {
+                previous.put(i, previous.get(target));
+                previous.put(target, pin);
+                storePins(mode, previous);
+            } catch (JSONException error) { report("Could not move the button."); }
+            return;
+        }
     }
 
     private void choosePinMode(JSONObject item) {
@@ -243,9 +364,13 @@ final class DeckAppLibrary {
             } else next.put(pin);
         }
         if (!remove && !replaced) next.put(item);
-        settings.edit().putString(DeckModes.key(mode, "appPins"), next.toString()).apply();
-        pinsChanged.run();
+        storePins(mode, next);
         report(remove ? "Removed from " + modes.get(mode).label() : "Pinned to " + modes.get(mode).label());
+    }
+
+    private void storePins(String mode, JSONArray items) {
+        settings.edit().putString(DeckModes.key(mode, "appPins"), items.toString()).apply();
+        pinsChanged.run();
     }
 
     private void command(JSONObject item, String action) {
