@@ -109,6 +109,12 @@ def _runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
         return (RuntimeStep('story', 'story'), RuntimeStep('render', 'render', ('story',)),
                 RuntimeStep('verify', 'video-audit', ('render',)),
                 RuntimeStep('cover', 'images', ('story', 'verify')))
+    if workflow == 'youtube-pilot':
+        return (RuntimeStep('script', 'youtube-pilot-script'),
+                RuntimeStep('narration', 'reel-voice', ('script',)),
+                RuntimeStep('captions', 'reel-captions', ('narration',)),
+                RuntimeStep('render', 'youtube-pilot-render', ('script', 'narration', 'captions')),
+                RuntimeStep('verify', 'youtube-pilot-review', ('render', 'script', 'captions')))
     if workflow == 'reel':
         return (RuntimeStep('script', 'reel-script'),
                 RuntimeStep('visuals', 'reel-visuals', ('script',)),

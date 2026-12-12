@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "channels": {
+    "nori-blink": {"name": "Nori & Blink", "category": "original children's animation", "made_for_kids": true, "approval": "prototype-visuals-rejected"},
+    "little-explorers": {"name": "Little Explorers", "category": "children's education", "made_for_kids": true, "approval": "research"},
+    "curiosity-lab": {"name": "Curiosity Lab", "category": "general-audience science, space and technology", "made_for_kids": false, "approval": "research"},
+    "story-universe": {"name": "Story Universe", "category": "original general-audience fiction", "made_for_kids": false, "approval": "research"},
+    "ai-tech-academy": {"name": "AI & Tech Academy", "category": "software and AI tutorials for adult beginners", "made_for_kids": false, "approval": "offline-pilot"}
+  }
+}

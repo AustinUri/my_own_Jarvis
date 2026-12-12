@@ -1,0 +1,103 @@
+"""Build the reviewed software pilot with the existing local Media Factory."""
+
+from difflib import SequenceMatcher
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from .. import reel_factory as reel
+from ..workflow_inputs import structured
+
+
+REQUEST = 'create an offline youtube factory pilot for ai tech academy'
+CHANNEL = 'ai-tech-academy'
+PROFILES = Path(__file__).with_name('channel_profiles.json')
+SOURCE = 'https://docs.python.org/3/library/json.html#command-line-interface'
+INPUT = '{"task":"render","checks":["audio","captions"],"ready":true}'
+
+
+def script(job, receipt):
+    command = [sys.executable, '-I', '-m', 'json.tool']
+    completed = subprocess.run(command, input=INPUT, capture_output=True, encoding='utf-8', timeout=10, check=True)
+    output = completed.stdout.strip()
+    reel.write(job / 'example-proof.json', {'source': SOURCE, 'command': 'python -m json.tool',
+                                            'input': INPUT, 'stdout': output, 'exit_code': completed.returncode})
+
+    def validate(data):
+        def line(value, maximum):
+            return isinstance(value, str) and 5 <= len(value) <= maximum and value.isprintable() and '://' not in value
+
+        if (set(data) != {'title', 'description', 'scenes'} or not line(data['title'], 42)
+                or not line(data['description'], 200) or len(data['scenes']) != 4):
+            raise ValueError('Use a short title, one description and exactly four scenes.')
+        for scene in data['scenes']:
+            if (set(scene) != {'heading', 'narration'} or not line(scene['heading'], 35)
+                    or not line(scene['narration'], 110) or not 6 <= len(scene['narration'].split()) <= 17):
+                raise ValueError('Each scene needs a heading and a narration of 6 to 17 words.')
+        if len({scene['heading'].casefold() for scene in data['scenes']}) != 4:
+            raise ValueError('Give the four beats distinct headings.')
+        return data
+
+    data = structured(
+        'Write an original private English tutorial short for adult Python beginners. '
+        'Return JSON with title (max 42), description (max 200), scenes (four distinct headings max 35 '
+        'and narration max 110 characters, 6 to 17 words each). Sequence: show unreadable input; '
+        'show the command; show indented output; note the original file is unmodified. '
+        'The verified demonstration runs python -m json.tool input.json and prints the JSON with '
+        'indentation. The sample data contains a task, a list of checks and a boolean. '
+        'Use ordinary spoken words while the exact command and data are shown on screen. '
+        'Only explain these verified facts. No links, promotions, claims about speed or extra commands.',
+        validate, receipt, job, 'youtube-tutorial', tokens=430, timeout=100,
+    )
+    for scene, label, code in zip(data['scenes'], ('Input', 'Command', 'Output', 'Local file'),
+                                  (INPUT, 'python -m json.tool input.json', output,
+                                   'input.json  →  formatted output'), strict=True):
+        scene.update(label=label, code=code)
+    return reel.write(job / 'script.json', data)
+
+
+def render(root, job, context):
+    deps = root / 'var' / 'reel-deps'
+    if not (deps / 'node_modules' / '@remotion' / 'renderer' / 'package.json').is_file():
+        raise ValueError('The offline tutorial requires the existing local Reel Factory dependencies.')
+    data = reel.read(context['script'])
+    timeline = reel.read(context['narration'].with_name('narration-timeline.json'))
+    captions = reel.read(context['captions'])
+    public = job / 'tutorial-media'
+    public.mkdir()
+    shutil.copyfile(context['narration'], public / 'voice.wav')
+    props = reel.write(job / 'reel-props.json', {
+        'tutorial': True, 'title': data['title'],
+        'scenes': [{**scene, **timing} for scene, timing in zip(data['scenes'], timeline, strict=True)],
+        'durationMs': timeline[-1]['end'], 'audio': 'voice.wav', 'captions': captions,
+    })
+    output = job / 'youtube-pilot.mp4'
+    reel.execute(['node', reel.RENDERER / 'render.cjs', deps, public, props, output], job / 'render.log', 240)
+    return output
+
+
+def review(job, context):
+    proof = reel.read(reel.verify(context['render'], job))
+    script_data = reel.read(context['script'])
+    captions = reel.read(context['captions'])
+    expected = ' '.join(scene['narration'] for scene in script_data['scenes'])
+    actual = ' '.join(caption['text'] for caption in captions)
+    clean = lambda text: re.sub(r'\W+', ' ', text.casefold()).strip()
+    similarity = SequenceMatcher(None, clean(expected), clean(actual)).ratio()
+    if similarity < .87:
+        raise ValueError('Whisper captions differ from the approved script. Review the local transcript.')
+    reel.execute(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', '1',
+                  '-i', context['render'], '-frames:v', '1', '-update', '1', job / 'thumbnail.png'],
+                 job / 'thumbnail.log', 20)
+    profiles = reel.read(PROFILES)
+    return reel.write(job / 'youtube-review.json', {
+        'channel': CHANNEL, 'profile_version': profiles['version'], 'format': 'short',
+        'state': 'pending_independent_creative_review', 'made_for_kids_proposed': profiles['channels'][CHANNEL]['made_for_kids'],
+        'disclosure_review': 'Label synthetic narration in the internal handoff. Owner must review platform disclosures.',
+        'license_review': 'Project-authored layout and example. Verify the installed Piper voice and local renderer terms before release.',
+        'technical_checks': proof, 'caption_similarity': round(similarity, 3), 'source': SOURCE,
+        'owner_approved': False, 'external_calls_enabled': False, 'publishing_enabled': False,
+        'audience_metrics': None, 'incremental_paid_provider_cost_ils': 0,
+    })

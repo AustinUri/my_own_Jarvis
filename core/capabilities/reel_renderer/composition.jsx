@@ -71,9 +71,43 @@ function IllustratedReel({title, scenes, captions, audio, style}) {
   </AbsoluteFill>;
 }
 
-const Reel = (props) => props.production ? <MotionReel {...props} /> : <IllustratedReel {...props} />;
+function Tutorial({scenes, captions, audio}) {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const ms = frame * 1000 / fps;
+  const index = scenes.findIndex(({end}) => ms < end);
+  const active = index < 0 ? scenes.length - 1 : index;
+  const scene = scenes[active];
+  const progress = Math.min(1, Math.max(0, (ms - scene.start) / (scene.label === 'Output' ? 1050 : 620)));
+  const caption = captions.find(({startMs, endMs}) => ms >= startMs && ms < endMs);
+  const accent = ['#82e9ff', '#f5d59a', '#a9edc0', '#b9ccff'][active];
+  return <AbsoluteFill style={{background:'radial-gradient(ellipse at top left,#183349,#0a121d 65%)',
+    color:'#eff7ff', fontFamily:'Arial,sans-serif', padding:'150px 85px', boxSizing:'border-box'}}>
+    <Audio src={staticFile(audio)} />
+    <div style={{fontSize:30, fontWeight:700, color:accent}}>AI &amp; Tech Academy</div>
+    <div style={{display:'flex', gap:12, marginTop:28}}>
+      {scenes.map((_, i) => <div key={i} style={{height:7,borderRadius:8,flex:1,
+        background:i <= active ? accent : '#24384c'}} />)}
+    </div>
+    <div style={{fontSize:76, lineHeight:1.08, fontWeight:800, marginTop:102, maxWidth:820}}>{scene.heading}</div>
+    <div style={{position:'absolute', top:660, left:85, right:100, border:'2px solid #31536d',
+      background:'#111f2d', borderRadius:28, overflow:'hidden'}}>
+      <div style={{background:'#1b3043', color:accent, padding:'24px 34px', fontSize:33, fontWeight:700}}>{scene.label}</div>
+      <pre style={{margin:0, padding:'32px 34px', minHeight:376, fontSize:active === 0 ? 34 : 38,
+        lineHeight:1.28, color:'#e8f2f7', whiteSpace:'pre-wrap', overflowWrap:'anywhere'}}>
+        {scene.code.slice(0, Math.ceil(progress * scene.code.length))}
+        {progress < 1 && <span style={{color:accent}}>▎</span>}
+      </pre>
+    </div>
+    {caption && <div style={{position:'absolute', bottom:295, left:85, right:145, textAlign:'center',
+      fontSize:46, lineHeight:1.2, padding:'16px 28px', background:'#101c29', borderRadius:20}}>{caption.text}</div>}
+  </AbsoluteFill>;
+}
+
+const Reel = (props) => props.tutorial ? <Tutorial {...props} />
+  : props.production ? <MotionReel {...props} /> : <IllustratedReel {...props} />;
 
 registerRoot(() => <Composition id="JarvisReel" component={Reel} width={720} height={1280}
   fps={30} durationInFrames={30}
   calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.durationMs * 30 / 1000),
-    ...(props.production ? {width:1080,height:1920} : {})})} />);
+    ...(props.production || props.tutorial ? {width:1080,height:1920} : {})})} />);

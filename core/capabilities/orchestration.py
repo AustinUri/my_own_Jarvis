@@ -113,7 +113,7 @@ def activity_snapshot(root: Path, *, include_catalog: bool = False) -> dict:
 ADAPTER_FAMILIES = {'website-factory', 'website-audit', 'business-research',
                     'video-factory', 'code-review', 'marketing', 'reel', 'reel-series',
                     'anime-edit', 'music', 'social-export', 'viral-radar', 'video-style', 'launch-proof',
-                    'whatsapp-simulation', 'business-center', 'learning-admin'}
+                    'whatsapp-simulation', 'business-center', 'learning-admin', 'youtube-pilot'}
 RUN_ID = re.compile(r'\d{8}-\d{6}-[a-f0-9]{8}')
 
 
@@ -173,6 +173,9 @@ RUNTIME_SKILLS = {
     'research': (('israel-site-scout', 'public URL'), ('agent-browser', 'local Chromium')),
     'code-review': (('code-review', 'Git, Python AST and compiler'),),
     'story': (('youtube-video-factory', 'loopback LM Studio or explicit offline library'),),
+    'youtube-pilot-script': (('youtube-video-factory', 'verified local demonstration and loopback LM Studio'),),
+    'youtube-pilot-render': (('youtube-video-factory', 'local Media Factory renderer'),),
+    'youtube-pilot-review': (('youtube-video-factory', 'FFmpeg, ffprobe and Whisper caption verification'),),
     'render': (('youtube-video-factory', 'Piper voice, Pillow, FFmpeg'),),
     'video-audit': (('youtube-video-factory', 'FFmpeg and ffprobe'),),
     'images': (('image-factory', 'Pillow, local GPU probe, optional licensed source or loopback ComfyUI'),),
@@ -446,7 +449,7 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                     context['story'] = (path.parent.parent, json.loads(path.read_text(encoding='utf-8')))
                 elif step.adapter == 'render':
                     output = path
-                elif step.adapter in ('reel-render', 'anime-render', 'music-master'):
+                elif step.adapter in ('reel-render', 'anime-render', 'music-master', 'youtube-pilot-render'):
                     output = path
             trace['steps'].append({**saved, 'status': 'reused'})
 
@@ -623,6 +626,17 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                 result = _review_code(root, request, job)
                 if (job / 'improvement.diff').is_file():
                     output = job / 'improvement.diff'
+            elif step.adapter.startswith('youtube-pilot-'):
+                from .youtube_autopilot import pilot
+                from .router import workstation_workflow
+                if workstation_workflow(request) != 'youtube-pilot':
+                    raise ValueError('Use the registered offline AI Tech Academy pilot request.')
+                if step.adapter == 'youtube-pilot-script':
+                    result = pilot.script(job, entry)
+                elif step.adapter == 'youtube-pilot-render':
+                    result = output = pilot.render(root, job, context)
+                else:
+                    result = pilot.review(job, context)
             elif step.adapter == 'story':
                 video_home = manager.setup(root / 'var' / 'youtube_autopilot')
                 backend = 'offline' if re.search(r'\boffline (?:library|curated)\b', request, re.I) else 'local-ai'

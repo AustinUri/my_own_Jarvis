@@ -235,7 +235,7 @@ def verify(video, job):
     props_path = video.parent / 'reel-props.json'
     props = read(props_path) if props_path.is_file() else {}
     production = props.get('production') is True
-    width, height = (1080, 1920) if production else (720, 1280)
+    width, height = (1080, 1920) if production or props.get('tutorial') is True else (720, 1280)
     probe = subprocess.run(['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', str(video)],
                            capture_output=True, check=True, timeout=25)
     metadata = json.loads(probe.stdout)

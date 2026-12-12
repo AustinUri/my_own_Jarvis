@@ -4,6 +4,8 @@ description: Generate original English Nori and Blink cartoon drafts locally wit
 ---
 # YouTube Video Factory
 
+For the pilot of AI & Tech Academy, ask JARVIS Shared chat **Create an offline YouTube Factory pilot for AI Tech Academy**. The Agent Router runs the private `youtube-pilot` workflow. Local LM Studio writes the script and metadata against a verified Python demonstration. Piper, Whisper, Remotion and FFmpeg produce the vertical MP4, thumbnail and QA receipt. Skill Fabric keeps the run ID and stage trace. Use **Retry workflow <run-id>** after correcting a failed dependency or interrupted stage. The preview awaits independent creative review and Owner approval. The workflow has no YouTube credential or network publishing action.
+
 Ask JARVIS “Create an English kids animation draft” or “תכין פרק חדש של נורי ובלינק”. On the Windows worker these commands run the local skill and return the finished preview path. The episode generator also runs directly from the repository.
 
 ```powershell
