@@ -174,6 +174,7 @@ RUNTIME_SKILLS = {
     'code-review': (('code-review', 'Git, Python AST and compiler'),),
     'story': (('youtube-video-factory', 'loopback LM Studio or explicit offline library'),),
     'youtube-pilot-script': (('youtube-video-factory', 'verified local demonstration and loopback LM Studio'),),
+    'youtube-pilot-captions': (('youtube-video-factory', 'local Whisper and per-scene narration alignment'),),
     'youtube-pilot-render': (('youtube-video-factory', 'local Media Factory renderer'),),
     'youtube-pilot-review': (('youtube-video-factory', 'FFmpeg, ffprobe and Whisper caption verification'),),
     'render': (('youtube-video-factory', 'Piper voice, Pillow, FFmpeg'),),
@@ -633,6 +634,8 @@ def run(root: Path, workflow: str, request: str, notify=lambda event: None, *, c
                     raise ValueError('Use the registered offline AI Tech Academy pilot request.')
                 if step.adapter == 'youtube-pilot-script':
                     result = pilot.script(job, entry)
+                elif step.adapter == 'youtube-pilot-captions':
+                    result = pilot.captions(root, job, context, entry)
                 elif step.adapter == 'youtube-pilot-render':
                     result = output = pilot.render(root, job, context)
                 else:

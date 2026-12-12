@@ -36,6 +36,8 @@ def script(job, receipt):
             if (set(scene) != {'heading', 'narration'} or not line(scene['heading'], 35)
                     or not line(scene['narration'], 110) or not 6 <= len(scene['narration'].split()) <= 17):
                 raise ValueError('Each scene needs a heading and a narration of 6 to 17 words.')
+        if re.search(r'\b(?:minus|dot|dash|json.tool)\b', data['scenes'][1]['narration'], re.I):
+            raise ValueError('Explain the purpose of the visible command without spelling it aloud.')
         if len({scene['heading'].casefold() for scene in data['scenes']}) != 4:
             raise ValueError('Give the four beats distinct headings.')
         return data
@@ -47,7 +49,8 @@ def script(job, receipt):
         'show the command; show indented output; note the original file is unmodified. '
         'The verified demonstration runs python -m json.tool input.json and prints the JSON with '
         'indentation. The sample data contains a task, a list of checks and a boolean. '
-        'Use ordinary spoken words while the exact command and data are shown on screen. '
+        'Explain what the visible command does without spelling it aloud. Use ordinary spoken words '
+        'while the exact command and data are shown on screen. '
         'Only explain these verified facts. No links, promotions, claims about speed or extra commands.',
         validate, receipt, job, 'youtube-tutorial', tokens=430, timeout=100,
     )
@@ -56,6 +59,27 @@ def script(job, receipt):
                                    'input.json  →  formatted output'), strict=True):
         scene.update(label=label, code=code)
     return reel.write(job / 'script.json', data)
+
+
+def captions(root, job, context, receipt):
+    narration = context['narration']
+    observed = reel.read(reel.captions(root, narration, job, receipt))
+    timeline = reel.read(narration.with_name('narration-timeline.json'))
+    scenes = reel.read(context['script'])['scenes']
+    cues = []
+    for scene, span in zip(scenes, timeline, strict=True):
+        matched = [item for item in observed if span['start'] <= (item['startMs'] + item['endMs']) / 2 < span['end']]
+        words = ' '.join(item['text'] for item in matched)
+        score = SequenceMatcher(None, _normalize(scene['narration']), _normalize(words)).ratio()
+        if not matched or score < .85:
+            raise ValueError(f'Whisper did not confirm the line for “{scene["heading"]}”. Review the narration.')
+        cues.append({'text': scene['narration'], 'startMs': max(span['start'], matched[0]['startMs']),
+                     'endMs': min(span['end'], matched[-1]['endMs']), 'whisper_similarity': round(score, 3)})
+    return reel.write(job / 'tutorial-captions.json', cues)
+
+
+def _normalize(text):
+    return re.sub(r'\W+', '', text.casefold())
 
 
 def render(root, job, context):
@@ -80,14 +104,9 @@ def render(root, job, context):
 
 def review(job, context):
     proof = reel.read(reel.verify(context['render'], job))
-    script_data = reel.read(context['script'])
     captions = reel.read(context['captions'])
-    expected = ' '.join(scene['narration'] for scene in script_data['scenes'])
-    actual = ' '.join(caption['text'] for caption in captions)
-    clean = lambda text: re.sub(r'\W+', ' ', text.casefold()).strip()
-    similarity = SequenceMatcher(None, clean(expected), clean(actual)).ratio()
-    if similarity < .87:
-        raise ValueError('Whisper captions differ from the approved script. Review the local transcript.')
+    if [cue['text'] for cue in captions] != [scene['narration'] for scene in reel.read(context['script'])['scenes']]:
+        raise ValueError('Caption text differs from the verified script.')
     reel.execute(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', '1',
                   '-i', context['render'], '-frames:v', '1', '-update', '1', job / 'thumbnail.png'],
                  job / 'thumbnail.log', 20)
@@ -97,7 +116,8 @@ def review(job, context):
         'state': 'pending_independent_creative_review', 'made_for_kids_proposed': profiles['channels'][CHANNEL]['made_for_kids'],
         'disclosure_review': 'Label synthetic narration in the internal handoff. Owner must review platform disclosures.',
         'license_review': 'Project-authored layout and example. Verify the installed Piper voice and local renderer terms before release.',
-        'technical_checks': proof, 'caption_similarity': round(similarity, 3), 'source': SOURCE,
+        'technical_checks': proof, 'caption_min_scene_similarity': min(cue['whisper_similarity'] for cue in captions),
+        'source': SOURCE,
         'owner_approved': False, 'external_calls_enabled': False, 'publishing_enabled': False,
         'audience_metrics': None, 'incremental_paid_provider_cost_ils': 0,
     })

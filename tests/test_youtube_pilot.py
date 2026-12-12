@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -32,5 +33,24 @@ class YouTubePilotTests(unittest.TestCase):
             evidence = pilot.reel.read(job / 'example-proof.json')
             self.assertEqual(script['scenes'][2]['code'], evidence['stdout'])
             self.assertEqual(evidence['exit_code'], 0)
-            self.assertEqual(pilot.reel.json.loads(evidence['stdout']), pilot.reel.json.loads(evidence['input']))
+            self.assertEqual(json.loads(evidence['stdout']), json.loads(evidence['input']))
             self.assertEqual(script['scenes'][0]['heading'], 'Tutorial step 0')
+
+    def test_caption_copy_uses_script_only_when_whisper_confirms_the_scene(self):
+        with TemporaryDirectory() as work:
+            job = Path(work)
+            narration = job / 'narration.wav'
+            script = pilot.reel.write(job / 'script.json', {'scenes': [
+                {'heading': 'Input', 'narration': 'See the JSON data.'},
+            ]})
+            pilot.reel.write(job / 'narration-timeline.json', [{'start': 100, 'end': 1800}])
+            transcript = pilot.reel.write(job / 'captions.json', [
+                {'text': 'See the json data', 'startMs': 80, 'endMs': 1680},
+            ])
+            context = {'script': script, 'narration': narration}
+            with patch.object(pilot.reel, 'captions', return_value=transcript):
+                cue, = pilot.reel.read(pilot.captions(job, job, context, {}))
+                self.assertEqual((cue['text'], cue['startMs'], cue['endMs']), ('See the JSON data.', 100, 1680))
+                pilot.reel.write(transcript, [{'text': 'Unrelated audio', 'startMs': 80, 'endMs': 1680}])
+                with self.assertRaisesRegex(ValueError, 'Whisper did not confirm'):
+                    pilot.captions(job, job, context, {})

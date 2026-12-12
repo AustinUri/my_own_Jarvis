@@ -112,7 +112,7 @@ def _runtime_plan(workflow: str, brief: str) -> tuple[RuntimeStep, ...]:
     if workflow == 'youtube-pilot':
         return (RuntimeStep('script', 'youtube-pilot-script'),
                 RuntimeStep('narration', 'reel-voice', ('script',)),
-                RuntimeStep('captions', 'reel-captions', ('narration',)),
+                RuntimeStep('captions', 'youtube-pilot-captions', ('script', 'narration')),
                 RuntimeStep('render', 'youtube-pilot-render', ('script', 'narration', 'captions')),
                 RuntimeStep('verify', 'youtube-pilot-review', ('render', 'script', 'captions')))
     if workflow == 'reel':
