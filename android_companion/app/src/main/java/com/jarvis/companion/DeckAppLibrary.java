@@ -47,6 +47,7 @@ final class DeckAppLibrary {
     private LinearLayout rows;
     private EditText query;
     private TextView status;
+    private Button refreshButton;
     private int category;
     private final Button[] filters = new Button[3];
     private boolean busy;
@@ -135,6 +136,9 @@ final class DeckAppLibrary {
         button(header, "Back", dialog::dismiss);
         TextView title = text(header, "App Library", 24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        refreshButton = button(header, "Refresh", this::refresh);
+        refreshButton.setEnabled(!busy);
 
         LinearLayout body = column();
         body.setPadding(dp(16), 0, dp(16), 0);
@@ -180,9 +184,14 @@ final class DeckAppLibrary {
     private void refresh() {
         exchange(null, reply -> {
             JSONArray found = reply.optJSONArray("apps");
-            items = found == null ? new JSONArray() : found;
+            if (found == null) {
+                reportInventory("Windows returned no application catalog. Use Refresh to retry.");
+                return;
+            }
+            items = found;
             if (dialog != null && dialog.isShowing()) {
-                status.setText(items.length() + " installed targets");
+                status.setText(items.length() == 0 ? "Windows reported no installed targets."
+                        : items.length() + " installed targets");
                 render();
             }
         });
@@ -388,17 +397,24 @@ final class DeckAppLibrary {
     private void exchange(JSONObject request, Consumer<JSONObject> finished) {
         if (busy) { report("Waiting for Windows."); return; }
         busy = true;
-        report("Waiting for Windows…");
+        if (refreshButton != null) refreshButton.setEnabled(false);
+        if (request == null) reportInventory("Checking Windows…");
+        else report("Waiting for Windows…");
         new Thread(() -> {
             JSONObject reply = null;
             String failure = null;
+            boolean denied = false;
             try { reply = api.deckApps(request); }
             catch (PhoneApiClient.DeckResponseException error) {
+                denied = switch (error.reason) {
+                    case "not-paired", "not-granted", "device-rejected", "lockdown" -> true;
+                    default -> false;
+                };
                 failure = switch (error.reason) {
                     case "not-paired", "not-granted", "device-rejected" -> "This device has no App Library access.";
                     case "desktop-locked", "desktop-unavailable" -> "Unlock the Windows desktop.";
                     case "worker-disconnected", "no-active-console" -> "The Windows desktop worker is offline.";
-                    case "app-not-discovered" -> "This app is no longer installed or registered. Reopen App Library.";
+                    case "app-not-discovered" -> "This app is no longer installed or registered. Use Refresh in App Library.";
                     case "app-window-not-found" -> "This app has no open window. Choose Launch.";
                     case "app-focus-denied" -> "Windows kept another window in front.";
                     case "app-focus-attention" -> "Windows kept another window in front. Check the flashing taskbar icon.";
@@ -406,20 +422,34 @@ final class DeckAppLibrary {
                     case "expired" -> "The application request expired.";
                     case "app-scan-timeout" -> "Windows did not finish checking installed applications. Try again.";
                     case "app-worker-busy" -> "Windows is still checking the App Library. Try again.";
-                    case "unconfirmed" -> "Windows did not reply in time. Reopen App Library to retry.";
+                    case "unconfirmed" -> request == null ? "Windows did not reply in time. Use Refresh to retry."
+                            : "Windows did not confirm the action. Check the PC before trying again.";
                     case "launch-failed" -> "Windows could not open this application.";
                     default -> "Windows did not confirm the application request.";
                 };
             } catch (Exception error) { failure = "Could not reach the App Library."; }
             JSONObject result = reply;
             String message = failure;
+            boolean clearInventory = denied;
             activity.runOnUiThread(() -> {
                 busy = false;
                 if (activity.isDestroyed() || activity.isFinishing()) return;
-                if (result == null) report(message);
-                else finished.accept(result);
+                if (refreshButton != null) refreshButton.setEnabled(true);
+                if (clearInventory) {
+                    items = new JSONArray();
+                    if (dialog != null && dialog.isShowing()) render();
+                }
+                if (result != null) finished.accept(result);
+                else if (request == null) reportInventory(message);
+                else report(message);
             });
         }, "jarvis-app-library").start();
+    }
+
+    private void reportInventory(String message) {
+        if (dialog != null && dialog.isShowing() && items.length() > 0) {
+            status.setText(message + " Showing " + items.length() + " previously scanned targets.");
+        } else report(message);
     }
 
     private void report(String message) {
