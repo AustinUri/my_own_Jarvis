@@ -40,6 +40,9 @@ final class CommandDeckView {
     private final Consumer<DeckMode.Surface> openSurface;
     private final SharedPreferences settings;
     private final DeckModes modes;
+    private final DeckAppLibrary appLibrary;
+    private final LinearLayout appPins;
+    private final Button appLibraryButton;
     private final TextView status;
     private final TextView outcome;
     private final LinearLayout grid;
@@ -118,6 +121,14 @@ final class CommandDeckView {
         mixerButton = openMixer == null ? null : control(shortcuts, "Audio Mixer", () -> {
             if (!monitorOnly() && mode().mixer) openMixer.run();
         });
+        appLibrary = new DeckAppLibrary(activity, api, modes, settings,
+                this::allowsApps, this::render, this::showOutcome);
+        LinearLayout library = new LinearLayout(activity);
+        root.addView(library);
+        appLibraryButton = control(library, "App Library", appLibrary::show);
+        appPins = new LinearLayout(activity);
+        appPins.setOrientation(LinearLayout.VERTICAL);
+        root.addView(appPins);
         LinearLayout macros = new LinearLayout(activity);
         root.addView(macros);
         runMacroButton = control(macros, "Run macro", this::reviewMacro);
@@ -688,6 +699,14 @@ final class CommandDeckView {
         return settings.getBoolean("monitorMode", false);
     }
 
+    private boolean allowsApps() {
+        if (!active || monitorOnly()) return false;
+        return switch (mode()) {
+            case FOCUS, SLEEP, AWAY, LOCKDOWN, PRIVACY -> false;
+            default -> mode().supported;
+        };
+    }
+
     private void chooseView() {
         boolean monitor = monitorOnly();
         new AlertDialog.Builder(activity).setTitle("Deck view")
@@ -755,6 +774,9 @@ final class CommandDeckView {
         editButtons.setVisibility(!monitor && hasShortcuts ? View.VISIBLE : View.GONE);
         runMacroButton.setEnabled(!busy);
         modeButton.setEnabled(!busy);
+        appLibraryButton.setVisibility(monitor ? View.GONE : View.VISIBLE);
+        appPins.setVisibility(monitor ? View.GONE : View.VISIBLE);
+        if (!monitor) appLibrary.renderPins(appPins, selection().id());
         if (mixerButton != null) mixerButton.setVisibility(!monitor && mode.mixer ? View.VISIBLE : View.GONE);
         boolean showGrid = false;
         boolean showMedia = false;

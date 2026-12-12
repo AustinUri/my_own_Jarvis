@@ -1,6 +1,7 @@
 """Private, opt-in commands for the existing interactive Windows worker."""
 
 import os
+import re
 from typing import Literal, get_args
 
 from fastapi import APIRouter, Header, HTTPException, Path, Response
@@ -92,6 +93,71 @@ async def mixer_state(response: Response, device: str = Path(pattern=DEVICE),
 async def mixer_action(body: MixerCommand, response: Response, device: str = Path(pattern=DEVICE),
                        authorization: str | None = Header(None)):
     return await mixer_request(device, authorization, response, body.model_dump(exclude_none=True))
+
+
+APP_KEY = re.compile(r'[a-f0-9]{24}')
+
+
+class AppCommand(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    action: Literal['app-launch', 'app-focus']
+    target: str = Field(pattern=r'^[a-f0-9]{24}$')
+
+
+async def request_apps(device, authorization, response, payload):
+    authorize(device, authorization)
+    response.headers['Cache-Control'] = 'no-store'
+    if identity.stopped():
+        raise HTTPException(423, 'Lockdown is active.')
+    action = payload['action']
+    if action != 'apps-catalog':
+        with identity.transaction(write=True) as db:
+            if not identity.throttle(db, 'command-deck:' + device, 24):
+                raise HTTPException(429, 'Wait before sending more Windows commands.')
+            identity.audit(db, device, 'deck-app-requested', action)
+    try:
+        result = await device_manager.request(HOST, 'command_deck', payload,
+                                              timeout=18 if action == 'apps-catalog' else 10)
+    except ConnectionError as error:
+        raise HTTPException(409, {'reason': 'worker-disconnected'}) from error
+    except (TimeoutError, RuntimeError) as error:
+        raise HTTPException(504, 'Windows did not confirm the application request.') from error
+    if action != 'apps-catalog':
+        with identity.transaction(write=True) as db:
+            identity.audit(db, device, 'deck-app-acknowledged' if result.get('ok') else 'deck-app-rejected', action)
+    if result.get('ok') is not True:
+        reason = result.get('reason')
+        if reason not in (*HOST_ISSUES, 'app-not-discovered', 'app-window-not-found', 'app-focus-denied',
+                          'app-worker-busy', 'app-scan-timeout'):
+            reason = 'apps-worker-error'
+        raise HTTPException(409, {'reason': reason})
+    return result
+
+
+@router.get('/{device}/apps')
+async def apps_catalog(response: Response, device: str = Path(pattern=DEVICE), authorization: str | None = Header(None)):
+    result = await request_apps(device, authorization, response, {'action': 'apps-catalog'})
+    items = []
+    for entry in result.get('apps', []):
+        if not isinstance(entry, dict):
+            continue
+        ident, name, kind, icon = (entry.get(field) for field in ('id', 'name', 'kind', 'icon'))
+        if not isinstance(ident, str) or not APP_KEY.fullmatch(ident) or not isinstance(name, str):
+            continue
+        if kind not in ('desktop', 'packaged', 'game'):
+            continue
+        item = {'id': ident, 'name': name[:100], 'kind': kind}
+        if isinstance(icon, str) and len(icon) <= 8192 and re.fullmatch(r'[A-Za-z0-9+/]+={0,2}', icon):
+            item['icon'] = icon
+        items.append(item)
+    return {'ok': True, 'apps': items}
+
+
+@router.post('/{device}/apps')
+async def apps_action(body: AppCommand, response: Response, device: str = Path(pattern=DEVICE),
+                      authorization: str | None = Header(None)):
+    await request_apps(device, authorization, response, body.model_dump())
+    return {'ok': True, 'action': body.action, 'target': body.target}
 
 
 @router.get('/{device}')

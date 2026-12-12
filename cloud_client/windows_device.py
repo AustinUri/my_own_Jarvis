@@ -309,7 +309,24 @@ async def process_job(
             from cloud_client.windows_deck import run
             sent_at = datetime.fromisoformat(job.get("created_at", ""))
             age = (datetime.now(timezone.utc) - sent_at).total_seconds()
-            if payload.get("action") == "catalog" or -1 <= age < 4:
+            action = payload.get("action")
+            if action in ("apps-catalog", "app-launch", "app-focus"):
+                remaining = (15 if action == "apps-catalog" else 8) - max(age, 0)
+                if age < -3 or remaining <= 0:
+                    result["reason"] = "expired"
+                else:
+                    executable = Path(sys.executable).with_name("python.exe")
+                    try:
+                        process = await asyncio.to_thread(
+                            subprocess.run, [executable, "-m", "cloud_client.windows_apps"],
+                            input=json.dumps({"payload": payload, "deadline": time.monotonic() + remaining}),
+                            capture_output=True, text=True, timeout=remaining,
+                            creationflags=subprocess.CREATE_NO_WINDOW, check=True,
+                        )
+                        result.update(json.loads(process.stdout))
+                    except subprocess.TimeoutExpired:
+                        result["reason"] = "app-scan-timeout"
+            elif action == "catalog" or -1 <= age < 4:
                 result.update(await asyncio.to_thread(run, payload))
             else:
                 result["reason"] = "expired"
@@ -439,6 +456,7 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                 tasks.append(asyncio.create_task(monitoring_loop()))
                 learning_job = None
                 mixer_job = None
+                apps_job = None
                 try:
                     async for raw in websocket:
                         try:
@@ -446,6 +464,15 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                         except (ValueError, TypeError):
                             continue
                         if isinstance(message, dict) and message.get("type") == "job":
+                            inputs = message.get("payload")
+                            if (message.get("job_type") == "command_deck" and isinstance(inputs, dict)
+                                    and inputs.get("action") in ("apps-catalog", "app-launch", "app-focus")):
+                                if apps_job and not apps_job.done():
+                                    await websocket.send(json.dumps({"type": "job_result", "ok": False,
+                                        "job_id": message.get("job_id"), "reason": "app-worker-busy"}))
+                                else:
+                                    apps_job = asyncio.create_task(process_job(websocket, message))
+                                continue
                             if message.get("job_type") == "audio_mixer":
                                 if mixer_job and not mixer_job.done():
                                     await websocket.send(json.dumps({"type": "job_result", "ok": False,
@@ -466,6 +493,10 @@ async def run(*, url=CLOUD_URL, retry_seconds=5, log=None):
                             )
                     log.warning("Oracle closed the connection. Reconnecting in %s seconds.", delay)
                 finally:
+                    if apps_job:
+                        apps_job.cancel()
+                        with suppress(asyncio.CancelledError, WebSocketException):
+                            await apps_job
                     if mixer_job:
                         mixer_job.cancel()
                         with suppress(asyncio.CancelledError, WebSocketException):

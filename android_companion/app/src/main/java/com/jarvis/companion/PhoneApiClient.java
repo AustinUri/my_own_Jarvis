@@ -185,6 +185,10 @@ public final class PhoneApiClient {
         return pairedRequest("/api/v1/command-deck/" + deviceId(), body, "Windows control");
     }
 
+    JSONObject deckApps(JSONObject body) throws Exception {
+        return pairedRequest("/api/v1/command-deck/" + deviceId() + "/apps", body, "App Library");
+    }
+
     JSONObject audioMixer(JSONObject body) throws Exception {
         return pairedRequest("/api/v1/command-deck/" + deviceId() + "/mixer", body, "Audio Mixer");
     }
@@ -219,7 +223,8 @@ public final class PhoneApiClient {
                 .header("Accept", "application/json");
         if (body == null) request.get();
         else request.post(RequestBody.create(body.toString(), JSON));
-        try (Response response = client.newBuilder().callTimeout(path.endsWith("/mixer") ? 27 : 15, TimeUnit.SECONDS)
+        int timeout = path.endsWith("/mixer") ? 27 : path.endsWith("/apps") && body == null ? 22 : 15;
+        try (Response response = client.newBuilder().callTimeout(timeout, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(!deck)
                 .followRedirects(false).followSslRedirects(false).build().newCall(request.build()).execute()) {
             if (deck && !response.isSuccessful()) {
