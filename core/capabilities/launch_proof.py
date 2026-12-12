@@ -76,15 +76,23 @@ def verify(root, job, request, browser_audit):
             browser_audit(root, job, dist, facts)
         except (OSError, ValueError, RuntimeError) as exc:
             browser_error = str(exc)[:350]
-        for folder in ('website-qa', 'alternate-qa'):
+        folders = ['website-qa']
+        if (facts.parent / 'alternate-facts.json').is_file():
+            folders.append('alternate-qa')
+        for folder in folders:
             report = job / folder / 'report.json'
-            if not report.is_file():
+            viewports = read(report).get('viewports', {}) if report.is_file() else {}
+            if not {'desktop', 'mobile', 'narrow'}.issubset(viewports):
+                browser_error = browser_error or f'Missing required browser evidence in {folder}/report.json.'
                 continue
-            data = read(report)
-            for view, evidence in data['viewports'].items():
+            for view, evidence in viewports.items():
+                observed = evidence.get('checks', {})
                 image = job / folder / f'{view}.png'
-                reports.append({'viewport': view, 'expected': 'All local browser acceptance checks pass',
-                                'actual': evidence['checks'], 'status': 'pass' if all(evidence['checks'].values()) else 'fail',
+                passed = (observed and all(observed.values()) and image.is_file()
+                          and (len(folders) == 1 or observed.get('locale_switch') is True))
+                reports.append({'locale': 'primary' if folder == 'website-qa' else 'alternate',
+                               'viewport': view, 'expected': 'Browser checks and screenshot evidence pass',
+                               'actual': observed, 'status': 'pass' if passed else 'fail',
                                 'report': report.relative_to(job).as_posix(),
                                 'screenshot': image.relative_to(job).as_posix() if image.is_file() else None})
     if not browser_error and reports:

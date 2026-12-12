@@ -239,13 +239,16 @@ def _audit(root: Path, job: Path, dist: Path, facts: Path) -> Path:
 
     chrome = Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'Google/Chrome/Application/chrome.exe'
     out = job / 'website-qa'
-    if not review(dist, facts, out, chrome if chrome.is_file() else None):
-        raise RuntimeError('Browser QA found failures. See website-qa/report.json.')
+    browser = chrome if chrome.is_file() else None
     alternate = facts.parent / 'alternate-facts.json'
-    if alternate.is_file() and (dist / 'alternate' / 'index.html').is_file():
-        if not review(dist, alternate, job / 'alternate-qa', chrome if chrome.is_file() else None,
-                      entry='alternate/index.html'):
-            raise RuntimeError('The second language failed browser QA. See alternate-qa/report.json.')
+    alternate_page = (dist / 'alternate' / 'index.html').is_file()
+    if alternate.is_file() != alternate_page:
+        raise RuntimeError('Bilingual QA requires both alternate-facts.json and the built alternate/index.html.')
+    if not review(dist, facts, out, browser, locale_target='alternate/index.html' if alternate_page else None):
+        raise RuntimeError('Browser QA found failures. See website-qa/report.json.')
+    if alternate_page and not review(dist, alternate, job / 'alternate-qa', browser,
+                                     entry='alternate/index.html', locale_target='index.html'):
+        raise RuntimeError('The second language failed browser QA. See alternate-qa/report.json.')
     return out / 'report.json'
 
 

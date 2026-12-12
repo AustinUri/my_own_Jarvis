@@ -64,6 +64,7 @@ DETAILS = r"""(async () => {
     unnamedLinks:links.filter(a=>!((a.textContent||'').trim()||a.getAttribute('aria-label'))).length,
     headings:[...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(el=>Number(el.tagName[1])),
     localeLink:document.querySelector('a[hreflang]')?.getAttribute('hreflang') || null,
+    localeHref:document.querySelector('a[hreflang]')?.href || null,
     contrastRatios:ratios,
     blockedImages:Array.from(document.images).some(img=>!img.complete||!img.naturalWidth),
     externalResources:entries.filter(e=>new URL(e.name).origin!==location.origin).length,
@@ -83,7 +84,7 @@ DETAILS = r"""(async () => {
 })()"""
 
 
-def review(dist: Path, evidence: Path, out: Path, executable=None, *, entry='index.html'):
+def review(dist: Path, evidence: Path, out: Path, executable=None, *, entry='index.html', locale_target=None):
     data = BusinessFacts.parse(strict_json(evidence.read_text(encoding='utf8'))).render_data()
     dist = dist.resolve(strict=True)
     if entry not in ('index.html', 'alternate/index.html') or not (dist / entry).is_file():
@@ -165,7 +166,17 @@ def review(dist: Path, evidence: Path, out: Path, executable=None, *, entry='ind
                 checks['contact_navigation'] = json.loads(run('eval', 'location.hash')) == '#contact'
                 run('eval', "document.activeElement.blur(); window.scrollTo({top:0,behavior:'instant'})")
                 run('screenshot', str(out / (label + '.png')), '--full')
-                if data.get('fictional') and details['localeLink']:
+                if locale_target:
+                    other_language = 'en' if data['language'] == 'he' else 'he'
+                    target_url = origin + '/' + locale_target
+                    checks['locale_switch'] = False
+                    if details['localeLink'] == other_language and details['localeHref'] == target_url:
+                        run('click', 'a[hreflang]')
+                        run('wait', 'h1')
+                        checks['locale_switch'] = json.loads(run(
+                            'eval', '[location.href, document.documentElement.lang, document.documentElement.dir]'
+                        )) == [target_url, other_language, 'rtl' if other_language == 'he' else 'ltr']
+                elif data.get('fictional') and details['localeLink']:
                     run('click', 'a[hreflang]')
                     run('wait', 'html[lang="' + details['localeLink'] + '"]')
                     checks['locale_switch'] = (json.loads(run('eval', 'document.documentElement.lang')) == details['localeLink']

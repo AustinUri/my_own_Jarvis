@@ -96,3 +96,14 @@ The adapter now verifies public Short, Reel and TikTok references and accepts no
 ## Master Roadmap V4 continuation
 
 The [mobile product specification and Reference A](docs/mobile/MASTER_CONTINUATION.md) extend the existing roadmap. [STATUS.md](STATUS.md#resume-here) records the current acceptance evidence and next action.
+
+### Parallel revenue track · PRE_LAUNCH
+
+1. **Website Factory.** Finish bilingual browser QA, rendered-site review and tenant-scoped artifact and export authorization. Rehearse retention and measure time per accepted handoff. Use the existing launch proof and delivery package.
+2. **Market evidence.** Refresh competitor offers, publicly observed prices and demand signals. Track dated sources, confidence and gaps in the existing competitor and financial records.
+3. **Local Business Discovery.** Use public business sources to prepare verified lead drafts and deduplicate them in EspoCRM. Keep outreach disabled.
+4. **Digital Product Factory.** Select two original pilot concepts using demand, rights, production time, support and rework costs. Demonstrate each with private quality acceptance before any launch decision.
+5. **Marketplace operations.** Extend existing Discovery, Listing Factory and Business Operations with tested profitability, personalization, fulfillment and refund drafts. Use synthetic orders.
+6. **Social Media Intelligence.** Reuse existing trend and analytics capture to plan acquisition and measure evidence. Keep external activation reserved for explicit approval.
+
+Use the existing Agent Router and marketing, SEO and design skills. Evaluate recurring improvements through Harness² where scoped baseline and regression evidence exists. Track labor, failed attempts, compute, licenses and ongoing support in the [financial model](docs/business/FINANCIAL_MODEL.md). The revenue track can progress independently of Command Deck.

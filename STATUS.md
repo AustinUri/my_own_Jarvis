@@ -4,6 +4,12 @@ Updated on 12 December 2026 on `feat/jarvis-unified-core`. Local previews and re
 
 ## Resume here
 
+### Revenue track · Website Factory
+
+- **INTERNALLY_VALIDATED · bilingual browser proof.** A missing alternate page or facts file blocks the build audit. Both language switches must reach the expected local URL and document language/direction. Launch proof requires desktop, mobile and narrow evidence, with screenshots, for both locales on bilingual builds. The existing JARVIS runtime reran Tav Orven Studio in Chromium. Six Hebrew and six English viewport checks passed, including the round trip. The proof took 19.918 seconds and used no paid provider or model inference. [Trace](var/skill-runs/20261212-121336-d6856b69/trace.json) · [Proof](var/skill-runs/20261212-121336-d6856b69/launch-proof.json)
+- **BLOCKED_PENDING_REVIEW · client delivery.** Independently review the two rendered pilots and their asset and dependency license receipts. Rehearse a tenant-scoped export and a denial from a second tenant. Verify retention and deletion before using real customer data. Time intake, review, revisions and handover, then add measured labor, energy and overhead to the existing financial model. The prior run measured automated stage and rebuild time. Cost per accepted delivery remains unknown.
+- **Continuation.** Follow the parallel track in [Master Roadmap V4](ROADMAP.md#parallel-revenue-track--pre_launch). Keep the Command Deck checkpoint at `317981c` in history and continue personal work separately. External commercial activity stays gated by PRE_LAUNCH and Owner approval.
+
 ### P0 · Push-to-Talk
 
 - Windows now defaults to holding **Right Alt**. Settings also supports the legacy Ctrl+Alt chord or disabling it. The shortcut uses a short beep, cancels on AltGr/other-key use and is suppressed when Windows reports a lock, fullscreen app or presentation. The live desktop opened capture on Right Alt and returned to Idle on release with no new message. Fullscreen-game and bilingual speech acceptance still need live tests.
