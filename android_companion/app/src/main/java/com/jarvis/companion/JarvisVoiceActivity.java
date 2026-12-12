@@ -60,6 +60,7 @@ public final class JarvisVoiceActivity extends Activity {
     private boolean recordingRequested;
     private boolean toggleTalk;
     private String pendingRecognition;
+    private boolean nativeSpeechStarted, pendingSpeechVerified;
     private ToneGenerator startTone;
     private long audioReadyAt;
     private boolean ownsAudio, speaker;
@@ -213,7 +214,7 @@ public final class JarvisVoiceActivity extends Activity {
         if (pendingRecognition != null) {
             String transcript = pendingRecognition;
             pendingRecognition = null;
-            reviewTranscript(transcript);
+            finishNativeTranscript(transcript, pendingSpeechVerified);
         } else if (!listening) {
             discardRecognizer();
             showState(R.string.phone_ready, VoiceWaveform.IDLE);
@@ -390,7 +391,9 @@ public final class JarvisVoiceActivity extends Activity {
     private void bindRecognition(SpeechRecognizer selected) {
         selected.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle params) {}
-            @Override public void onBeginningOfSpeech() {}
+            @Override public void onBeginningOfSpeech() {
+                if (recognizer == selected && listening) nativeSpeechStarted = true;
+            }
             @Override public void onRmsChanged(float value) {
                 if (recognizer == selected && listening) waveform.updateLevel(value);
             }
@@ -420,8 +423,15 @@ public final class JarvisVoiceActivity extends Activity {
                     if (transcript.isEmpty()) {
                         recordingRequested = false;
                         showState(R.string.jarvis_voice_no_speech, VoiceWaveform.IDLE);
-                    } else if (recordingRequested) pendingRecognition = transcript;
-                    else reviewTranscript(transcript);
+                    } else {
+                        float[] scores = result.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
+                        boolean verified = nativeSpeechStarted && scores != null && scores.length > 0
+                                && scores[0] >= 0.85f && scores[0] <= 1.0f;
+                        if (recordingRequested) {
+                            pendingRecognition = transcript;
+                            pendingSpeechVerified = verified;
+                        } else finishNativeTranscript(transcript, verified);
+                    }
                 }
             }
         });
@@ -445,6 +455,7 @@ public final class JarvisVoiceActivity extends Activity {
             return;
         }
         listening = true;
+        nativeSpeechStarted = false;
         listeningStarted = 0;
         showState(R.string.jarvis_voice_listening, VoiceWaveform.LISTENING);
         try {
@@ -469,6 +480,11 @@ public final class JarvisVoiceActivity extends Activity {
         }
         input.setText(transcript);
         showState(R.string.phone_voice_review, VoiceWaveform.IDLE);
+    }
+
+    private void finishNativeTranscript(String transcript, boolean verified) {
+        if (verified && input.getText().toString().trim().isEmpty()) submit(transcript);
+        else reviewTranscript(transcript);
     }
 
     private void submit(String transcript) {
@@ -630,6 +646,7 @@ public final class JarvisVoiceActivity extends Activity {
         listening = probing = false;
         recordingRequested = false;
         pendingRecognition = null;
+        pendingSpeechVerified = nativeSpeechStarted = false;
         if (previous != null) previous.destroy();
         if (whisper != null) whisper.cancel();
     }

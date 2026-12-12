@@ -892,7 +892,7 @@ function renderSettings(body){
     <label>Tone<select data-k="tone_mode"><option>Respectful</option><option>Neutral</option><option>Casual</option></select></label>
     <label>Language<select data-k="language_mode"><option>Auto</option><option>English</option><option>Hebrew</option></select></label>
     <label>Voice button<select data-k="toggle_to_talk"><option value="false">Hold to talk</option><option value="true">Toggle to talk</option></select></label>
-    <label>Windows shortcut · Ctrl+Alt+<input data-k="push_to_talk_key" value="${attr(state.config.push_to_talk_key??'Space')}" placeholder="Off"></label>
+    <label>Windows hold shortcut <input data-k="push_to_talk_key" value="${attr(state.config.push_to_talk_key??'Right Alt')}" placeholder="Off"><small>Right Alt, or Ctrl+Alt with a letter, digit or Space. Blank disables it.</small></label>
     <label>Weather location<input data-k="weather_location" placeholder="e.g. Netanya, Israel" value="${attr(state.config.weather_location||'')}"></label>
     <label>Wake threshold<input type="number" step="0.01" min="0.05" max="0.9" data-k="wake_word_threshold" value="${Number(state.config.wake_word_threshold||.15)}"></label>
     <label>Command silence (sec)<input type="number" step="0.1" min="0.8" max="4" data-k="command_silence_seconds" value="${Number(state.config.command_silence_seconds||2.2)}"></label>

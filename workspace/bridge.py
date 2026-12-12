@@ -51,8 +51,8 @@ class WorkspaceBridge(QObject):
                 continue
             if key == 'push_to_talk_key':
                 value = value.strip().upper()
-                if value not in ('', 'SPACE') and not (len(value) == 1 and value in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'):
-                    self.publish('log', 'Use a single letter, digit, Space, or leave the shortcut blank.')
+                if value not in ('', 'RIGHT ALT', 'SPACE') and not (len(value) == 1 and value in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'):
+                    self.publish('log', 'Use Right Alt, a letter or digit with Ctrl+Alt, Space, or leave the shortcut blank.')
                     self.publish('config', public_config(self.config))
                     continue
             if key == "start_with_windows" and value != current:

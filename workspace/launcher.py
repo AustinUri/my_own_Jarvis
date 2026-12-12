@@ -644,24 +644,52 @@ def main(argv: list[str] | None = None) -> int:
         import ctypes
 
         key_state = ctypes.windll.user32.GetAsyncKeyState
-        previous = False
         active_key = None
+        held_since = None
+        recording = False
+        cancelled = False
+
+        def key_down(key):
+            return bool(key_state(key) & 0x8000)
+
+        def keyboard_context_clear():
+            state = ctypes.c_int()
+            return (ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0
+                    and state.value == 5)
 
         def poll_talk_key():
-            nonlocal previous, active_key
+            nonlocal active_key, held_since, recording, cancelled
             key = config.push_to_talk_key.strip().upper()
-            key_code = (0x20 if key == 'SPACE' else ord(key)
+            right_alt = key == 'RIGHT ALT'
+            key_code = (0xA5 if right_alt else 0x20 if key == 'SPACE' else ord(key)
                         if len(key) == 1 and key in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' else 0)
+            pressed = bool(key_code and key_down(key_code) and (right_alt or all(key_down(code) for code in (0x11, 0x12))))
             if active_key != key:
                 orchestrator.handle_talk('keyboard', 'cancel')
                 active_key = key
-                previous = bool(key_code and key_state(key_code) & 0x8000)
+                held_since, recording, cancelled = None, False, pressed
                 return
-            pressed = bool(key_code and all(key_state(code) & 0x8000 for code in (0x11, 0x12, key_code)))
-            if pressed != previous:
-                if pressed or not config.toggle_to_talk:
-                    orchestrator.handle_talk('keyboard', 'press' if pressed else 'release')
-                previous = pressed
+            if not pressed:
+                if recording:
+                    orchestrator.handle_talk('keyboard', 'release' if keyboard_context_clear() else 'cancel')
+                held_since, recording, cancelled = None, False, False
+                return
+            if cancelled:
+                return
+            # AltGr can synthesize Left Ctrl. Any character key or other modifier cancels Right Alt capture.
+            chord = right_alt and any(key_down(code) for code in range(8, 255)
+                                      if code not in (0x11, 0x12, 0xA2, 0xA5))
+            if chord or not keyboard_context_clear():
+                if recording:
+                    orchestrator.handle_talk('keyboard', 'cancel')
+                cancelled, recording = True, False
+                return
+            now = time.monotonic()
+            if held_since is None:
+                held_since = now
+            if not recording and now - held_since >= (0.20 if right_alt else 0):
+                orchestrator.handle_talk('keyboard', 'press')
+                recording = True
 
         talk_timer = QTimer(app)
         talk_timer.timeout.connect(poll_talk_key)

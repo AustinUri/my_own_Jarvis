@@ -202,7 +202,7 @@ class Orchestrator(QObject):
         if self._talk_source == source:
             if action == 'cancel' and not self._talk_release.is_set():
                 self._talk_cancel.set()
-            if action == 'release' or (action == 'press' and self.config.toggle_to_talk):
+            if action == 'release' or (action == 'press' and source != 'keyboard' and self.config.toggle_to_talk):
                 self._talk_release.set()
             return
         if (action != 'press' or not self._enabled or self._talk_source is not None
@@ -353,13 +353,14 @@ class Orchestrator(QObject):
         self.log_ready.emit(f'Wake word detected ({event.score:.2f}). Listening now.')
         self._submit_request(self._capture_then_process_voice, True, self._voice_generation, event.detected_at)
 
-    def _play_wake_beep(self) -> None:
+    def _play_wake_beep(self, short: bool = False) -> None:
         try:
             import winsound
 
-            winsound.Beep(740, 120)
-            winsound.Beep(980, 140)
-            winsound.Beep(1220, 160)
+            winsound.Beep(740, 100 if short else 120)
+            if not short:
+                winsound.Beep(980, 140)
+                winsound.Beep(1220, 160)
         except Exception:
             try:
                 from PySide6.QtWidgets import QApplication
@@ -380,7 +381,7 @@ class Orchestrator(QObject):
         if cancelled() or (manual and self._talk_release.is_set()):
             return ''
         if manual:
-            self._play_wake_beep()
+            self._play_wake_beep(short=True)
             time.sleep(0.20)
             if cancelled() or self._talk_release.is_set():
                 return ''

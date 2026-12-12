@@ -7,7 +7,7 @@ from pathlib import Path
 
 @dataclass
 class AppConfig:
-    config_version: int = 301
+    config_version: int = 302
 
     # AI / agent provider
     ai_provider: str = "LM Studio"
@@ -26,7 +26,7 @@ class AppConfig:
     assistant_enabled: bool = True
     wake_word_enabled: bool = False
     toggle_to_talk: bool = False
-    push_to_talk_key: str = "Space"
+    push_to_talk_key: str = "Right Alt"
     require_confirmation: bool = True
     piper_model_path: str = ""
     notes_dir: str = "notes"
@@ -244,6 +244,10 @@ class AppConfig:
         if old_version < 301:
             cfg.config_version = 301
             cfg.wake_word_enabled = False
+        if old_version < 302:
+            cfg.config_version = 302
+            if str(cfg.push_to_talk_key).strip().upper() == 'SPACE':
+                cfg.push_to_talk_key = 'Right Alt'
         if not str(cfg.searxng_base_url).strip():
             cfg.searxng_base_url = "http://localhost:8888"
         if not str(cfg.ai_base_url).strip():
