@@ -24,7 +24,7 @@
     <string name="deck_action_sending">Sending %1$s to Windows…</string>
     <string name="deck_macro_sending">Sending macro actions…</string>
     <string name="deck_action_ack">Windows acknowledged %1$s.</string>
-    <string name="deck_macro_ack">Windows acknowledged both macro actions.</string>
+    <string name="deck_macro_ack">Windows acknowledged %1$d macro actions.</string>
     <string name="deck_macro_partial">%1$d of %2$d acknowledged. %3$s</string>
     <string name="phone_deck_security">Security &amp; approvals</string>
     <string name="phone_deck_display">Display &amp; fullscreen</string>

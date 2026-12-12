@@ -143,7 +143,7 @@ final class CommandDeckView {
         LinearLayout macros = new LinearLayout(activity);
         root.addView(macros);
         runMacroButton = control(macros, "Run macro", this::reviewMacro);
-        editMacroButton = control(macros, "Edit macro", () -> chooseMacroStep(-1));
+        editMacroButton = control(macros, "Edit macro", this::editMacro);
         grid = new LinearLayout(activity);
         grid.setOrientation(LinearLayout.VERTICAL);
         root.addView(grid);
@@ -779,36 +779,87 @@ final class CommandDeckView {
                         }).show()).show();
     }
 
-    private String macroKey() {
-        return DeckModes.key(selection().id(), "macro");
+    private void editMacro() {
+        if (busy || monitorOnly()) return;
+        String id = selection().id();
+        String key = DeckModes.key(id, "macro");
+        List<Integer> steps = new ArrayList<>();
+        for (int action : DeckMacro.decode(settings.getAll().get(key), ACTIONS)) steps.add(action);
+        List<Integer> allowed = new ArrayList<>();
+        DeckMode mode = mode();
+        for (int action = 0; action < ACTIONS.length; action++) {
+            if (showsShortcut(mode, action)) allowed.add(action);
+        }
+        showMacroEditor(key, steps, allowed);
     }
 
-    private void chooseMacroStep(int first) {
-        String[] choices = LABELS.clone();
-        new AlertDialog.Builder(activity).setTitle(first < 0 ? "First macro action" : "Second macro action")
-                .setItems(choices, (dialog, action) -> {
-                    if (first < 0) chooseMacroStep(action);
-                    else settings.edit().putInt(macroKey(), first * ACTIONS.length + action).apply();
-                }).setNegativeButton(android.R.string.cancel, null).show();
+    private void showMacroEditor(String key, List<Integer> steps, List<Integer> allowed) {
+        String[] names = new String[steps.size()];
+        for (int i = 0; i < steps.size(); i++) names[i] = (i + 1) + ". " + LABELS[steps.get(i)];
+        AlertDialog.Builder editor = new AlertDialog.Builder(activity)
+                .setTitle("Edit macro (" + steps.size() + "/" + DeckMacro.MAX_STEPS + ")")
+                .setItems(names, (dialog, index) -> editMacroAction(key, steps, allowed, index))
+                .setPositiveButton("Save", (dialog, which) ->
+                        settings.edit().putString(key, DeckMacro.encode(steps, ACTIONS)).apply())
+                .setNegativeButton(android.R.string.cancel, null);
+        if (steps.size() < DeckMacro.MAX_STEPS && !allowed.isEmpty()) {
+            editor.setNeutralButton("Add action", (dialog, which) -> {
+                String[] labels = allowed.stream().map(action -> LABELS[action]).toArray(String[]::new);
+                new AlertDialog.Builder(activity).setTitle("Choose a Windows action")
+                        .setItems(labels, (picker, action) -> {
+                            steps.add(allowed.get(action));
+                            showMacroEditor(key, steps, allowed);
+                        }).setNegativeButton(android.R.string.cancel, (picker, ignored) ->
+                                showMacroEditor(key, steps, allowed)).show();
+            });
+        }
+        editor.show();
+    }
+
+    private void editMacroAction(String key, List<Integer> steps, List<Integer> allowed, int index) {
+        List<String> choices = new ArrayList<>();
+        List<Runnable> changes = new ArrayList<>();
+        if (index > 0) {
+            choices.add("Move earlier");
+            changes.add(() -> java.util.Collections.swap(steps, index, index - 1));
+        }
+        if (index + 1 < steps.size()) {
+            choices.add("Move later");
+            changes.add(() -> java.util.Collections.swap(steps, index, index + 1));
+        }
+        choices.add("Remove action");
+        changes.add(() -> steps.remove(index));
+        new AlertDialog.Builder(activity).setTitle(LABELS[steps.get(index)])
+                .setItems(choices.toArray(new String[0]), (dialog, choice) -> {
+                    changes.get(choice).run();
+                    showMacroEditor(key, steps, allowed);
+                }).setNegativeButton(android.R.string.cancel, (dialog, which) ->
+                        showMacroEditor(key, steps, allowed)).show();
     }
 
     private void reviewMacro() {
-        if (busy || settings.getBoolean("monitorMode", false)) return;
-        int macro = settings.getInt(macroKey(), -1);
-        if (macro < 0) {
-            chooseMacroStep(-1);
+        if (busy || monitorOnly()) return;
+        String id = selection().id();
+        int[] steps = DeckMacro.decode(settings.getAll().get(DeckModes.key(id, "macro")), ACTIONS);
+        if (steps.length == 0) {
+            editMacro();
             return;
         }
-        int first = macro / ACTIONS.length;
-        int second = macro % ACTIONS.length;
-        if (!enabled(first) || !enabled(second)) {
-            status.setText("A macro action is unavailable. Edit the macro or reconnect to Windows.");
-            return;
+        StringBuilder review = new StringBuilder();
+        for (int index : steps) {
+            if (!enabled(index)) {
+                status.setText(LABELS[index] + " is unavailable in this mode or on Windows.");
+                return;
+            }
+            if (review.length() > 0) review.append('\n');
+            review.append(LABELS[index]);
         }
-        new AlertDialog.Builder(activity).setTitle("Run two Windows actions?")
-                .setMessage(LABELS[first] + "\n" + LABELS[second])
-                .setPositiveButton("Run", (dialog, which) -> execute(first, second))
-                .setNegativeButton(android.R.string.cancel, null).show();
+        new AlertDialog.Builder(activity).setTitle("Run this Windows macro?")
+                .setMessage(review)
+                .setPositiveButton("Run", (dialog, which) -> {
+                    if (id.equals(selection().id())) execute(steps);
+                    else status.setText("Mode changed. Review the macro again.");
+                }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void render() {
@@ -824,6 +875,7 @@ final class CommandDeckView {
         editMacroButton.setVisibility(!monitor && hasShortcuts ? View.VISIBLE : View.GONE);
         editButtons.setVisibility(!monitor && hasShortcuts ? View.VISIBLE : View.GONE);
         runMacroButton.setEnabled(!busy);
+        editMacroButton.setEnabled(!busy);
         modeButton.setEnabled(!busy);
         appLibraryButton.setVisibility(monitor ? View.GONE : View.VISIBLE);
         remotePcButton.setVisibility(allowsApps() ? View.VISIBLE : View.GONE);
@@ -943,6 +995,7 @@ final class CommandDeckView {
     private void execute(int... steps) {
         if (busy) return;
         for (int index : steps) if (!enabled(index)) return;
+        String modeId = selection().id();
         busy = true;
         render();
         outcome.setVisibility(View.VISIBLE);
@@ -954,7 +1007,7 @@ final class CommandDeckView {
             try {
                 for (int index : steps) {
                     if (!active) throw new IllegalStateException("Deck is closed.");
-                    if (monitorOnly() || !showsShortcut(mode(), index)) {
+                    if (!modeId.equals(selection().id()) || monitorOnly() || !showsShortcut(mode(), index)) {
                         throw new IllegalStateException("The current mode no longer allows this action.");
                     }
                     JSONObject reply = api.commandDeck(new JSONObject().put("action", ACTIONS[index]));
@@ -965,7 +1018,7 @@ final class CommandDeckView {
                     count++;
                 }
                 feedback = steps.length == 1 ? activity.getString(R.string.deck_action_ack, LABELS[steps[0]])
-                        : activity.getString(R.string.deck_macro_ack);
+                        : activity.getString(R.string.deck_macro_ack, steps.length);
             } catch (PhoneApiClient.DeckResponseException error) {
                 feedback = steps.length > 1 ? activity.getString(R.string.deck_macro_partial, count, steps.length,
                         reason(error.reason)) : reason(error.reason);

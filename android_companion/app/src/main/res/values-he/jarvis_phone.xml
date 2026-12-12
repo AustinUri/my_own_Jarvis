@@ -24,7 +24,7 @@
     <string name="deck_action_sending">שולח %1$s ל־Windows…</string>
     <string name="deck_macro_sending">שולח את פעולות המאקרו…</string>
     <string name="deck_action_ack">Windows אישר קבלת %1$s.</string>
-    <string name="deck_macro_ack">Windows אישר קבלת שתי פעולות המאקרו.</string>
+    <string name="deck_macro_ack">Windows אישר קבלה של %1$d פעולות מאקרו.</string>
     <string name="deck_macro_partial">התקבל אישור על %1$d מתוך %2$d פעולות. %3$s</string>
     <string name="phone_deck_security">אבטחה ואישורים</string>
     <string name="phone_deck_display">תצוגה ומסך מלא</string>
